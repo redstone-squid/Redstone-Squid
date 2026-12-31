@@ -4,7 +4,9 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from decimal import Decimal, InvalidOperation
+from functools import reduce
 from itertools import combinations, product
+from operator import and_
 
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag, serialize_category_value
 from squid.core.tags.official import OFFICIAL_TAGS
@@ -68,6 +70,69 @@ def restriction_combinations(
             if keys & OFFICIAL_TAGS.broader_keys(keys):
                 continue
             yield from product(*selected_groups)
+
+
+def decisive_combinations(
+    groups: tuple[tuple[CandidateTag, ...], ...],
+    rivals: Sequence[CandidateBuild],
+    *,
+    max_size: int,
+) -> Iterable[tuple[CandidateTag, ...]]:
+    """Choose restrictions as `restriction_combinations` does, where each one rules out some of `rivals`.
+
+    A restriction that rules out nobody leaves the result as it was, and so it does beside any
+    others. Skipping those early matters for builds with 20 restrictions, which have 400,000
+    combinations and few that differ.
+    """
+    # Every combination of a door compared by its tile needs the tile's restriction, so those start with it.
+    groups = tuple(sorted(groups, key=lambda group: not group[0].per_tile))
+    per_tile = bool(groups) and groups[0][0].per_tile
+    # Doors compared by their tile only compete where the category says so.
+    rivals = [rival for rival in rivals if per_tile or not rival.per_tile]
+    tags = [{tag.id: tag for tag in rival.restrictions} for rival in rivals]
+    meeting = [
+        [sum(1 << i for i, own in enumerate(tags) if _meets(own.get(choice.id), choice)) for choice in group]
+        for group in groups
+    ]
+    everyone = (1 << len(rivals)) - 1
+    if not per_tile:
+        yield ()
+    # Each entry has the next group to choose from, the choices, and the rivals that meet each choice.
+    level: list[tuple[int, tuple[CandidateTag, ...], tuple[int, ...]]] = [(0, (), ())]
+    while level:
+        longer: list[tuple[int, tuple[CandidateTag, ...], tuple[int, ...]]] = []
+        for start, selected, met in level:
+            for index in range(start, len(groups)):
+                group = groups[index]
+                if per_tile and not selected and not group[0].per_tile:
+                    break
+                keys = {tag.stable_key for tag in (*selected, group[0])}
+                if (
+                    len(keys - {OFFICIAL_TAGS.trapdoor.key}) > max_size
+                    or len(keys & OFFICIAL_TAGS.expansion_keys) > 1
+                    or keys & OFFICIAL_TAGS.broader_keys(keys)
+                ):
+                    continue
+                for choice, meets in zip(group, meeting[index], strict=True):
+                    combination, masks = (*selected, choice), (*met, meets)
+                    if all(
+                        # A door compared by its tile can't do without that restriction.
+                        (per_tile and sum(tag.per_tile for tag in combination) == 1 and combination[i].per_tile)
+                        or reduce(and_, masks[:i] + masks[i + 1 :], everyone) & ~masks[i]
+                        for i in range(len(masks))
+                    ):
+                        yield tuple(sorted(combination, key=lambda tag: tag.id))
+                        longer.append((index + 1, combination, masks))
+        level = longer
+
+
+def _meets(tag: CandidateTag | None, choice: CandidateTag) -> bool:
+    """Whether a build with `tag` qualifies for a category with `choice`."""
+    if tag is None:
+        return False
+    if choice.category_value is None:
+        return tag.assigned_value is None
+    return tag.record_operator == choice.record_operator and _satisfies(tag, choice.category_value)
 
 
 def _satisfies(tag: CandidateTag, limit: Decimal | str | bool) -> bool:

@@ -139,11 +139,14 @@ class RecordComputationService(RecordCalculator):
         snapshot: RecordSnapshot,
         proposed: CandidateBuild,
         releases: Mapping[int, RecordRelease],
+        *,
+        other: CandidateBuild | None = None,
     ) -> tuple[tuple[RecordKey, PreviewRecord], ...]:
         """Resolve categories twice, before and after replacing the proposed build.
 
         `releases` names each version the snapshot ranks. Rows come with their title's
-        key and no `record_id`.
+        key and no `record_id`. A category with the same competitors as a broader one is left out,
+        unless only one of `proposed` and `other`, the build on the far side of an edit, enters it.
         """
 
         def compare_edition(snapshot: RecordSnapshot, edition: Edition) -> tuple[tuple[RecordKey, PreviewRecord], ...]:
@@ -152,11 +155,12 @@ class RecordComputationService(RecordCalculator):
             build_id = proposed.candidate.build_id
             competitors = (source for source in snapshot.sources if source.candidate.build_id != build_id)
             after = replace(snapshot, sources=(*competitors, proposed.for_edition(edition)))
+            opposite = other.for_edition(edition) if other is not None and edition in other.editions else None
             rows: list[tuple[RecordKey, PreviewRecord]] = []
             for version in snapshot.version_ids:
                 before = self.planner.pool(snapshot, version, edition)
                 for key, category in self.planner.build_categories(
-                    self.planner.pool(after, version, edition), build_id
+                    self.planner.pool(after, version, edition), build_id, decisive=True, other=opposite
                 ).items():
                     previous = self.planner.category(before, key)
                     existing = (

@@ -197,7 +197,7 @@ class CategoryIdentity:
 
         It has the same shape and a subset of `other`'s restrictions, each limit equal or looser.
         """
-        if self == other or self.without_restrictions() != other.without_restrictions():
+        if self == other or self.edition != other.edition or self.shape != other.shape:
             return False
         if not set(self.restriction_ids) <= set(other.restriction_ids):
             return False

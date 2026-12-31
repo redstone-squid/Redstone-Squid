@@ -1,8 +1,9 @@
 """Plan catalogue records and regional door computation for one edition."""
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
+from decimal import Decimal
 
 from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import DataIntegrityError
@@ -13,6 +14,7 @@ from squid.core.records.application.computation.results import CategoryCandidate
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import family_at_category
 from squid.core.records.application.restrictions import (
+    decisive_combinations,
     matching_restrictions,
     observed_limits,
     restriction_choice_groups,
@@ -224,12 +226,18 @@ class RecordPlanner:
             requested_bases=pool.requested_bases,
         )
 
-    def build_categories(self, pool: ScopePool, build_id: int) -> dict[CategoryIdentity, CategoryCandidates]:
+    def build_categories(
+        self, pool: ScopePool, build_id: int, *, decisive: bool = False, other: CandidateBuild | None = None
+    ) -> dict[CategoryIdentity, CategoryCandidates]:
         """Find the categories `scope_categories` would give one build, without planning the rest of the scope.
 
         Each category comes out with the same members as there. A category's
         limits can come from builds outside it, so those are still gathered
         from the whole scope.
+
+        `decisive` leaves out categories with the same competitors as a broader one,
+        whose results are the same. `other` is the build before or after an edit. It counts as
+        a competitor, so categories only one of the two enters stay.
         """
         target = next((c for c in pool.candidates if c.candidate.build_id == build_id), None)
         if target is None:
@@ -252,7 +260,11 @@ class RecordPlanner:
         eager = {
             category_identity(t, pool.edition, selected)
             for t in targets
-            for selected in restriction_combinations(restriction_choice_groups(t, limits), max_size=self.category_limit)
+            for selected in (
+                self._decisive_combinations(t, limits, pool, other)
+                if decisive
+                else restriction_combinations(restriction_choice_groups(t, limits), max_size=self.category_limit)
+            )
         }
         bases = {i.without_restrictions() for i in eager}
         requested = {i for i in pool.requested if i.without_restrictions() in bases}
@@ -262,6 +274,21 @@ class RecordPlanner:
             if category is not None and any(c.build_id == build_id for c in category.candidates):
                 categories[identity] = category
         return categories
+
+    def _decisive_combinations(
+        self,
+        target: CandidateBuild,
+        limits: dict[int, tuple[Decimal | str | bool, ...]],
+        pool: ScopePool,
+        other: CandidateBuild | None,
+    ) -> Iterable[tuple[CandidateTag, ...]]:
+        base = category_identity(target, pool.edition)
+        rivals = [c for c in pool.contributors(base) if c.candidate.build_id != target.candidate.build_id]
+        if other is not None and other.formulas is not None:
+            other = family_at_category(other, base, competing_only=True)
+        if other is not None and category_identity(other, pool.edition) == base:
+            rivals.append(other)
+        return decisive_combinations(restriction_choice_groups(target, limits), rivals, max_size=self.category_limit)
 
     def _eager_categories(
         self,

@@ -200,11 +200,18 @@ class RecordImpact:
     @classmethod
     def _headlines(cls, rows: Sequence[PreviewRow]) -> tuple[PreviewRow, ...]:
         """Drop titles that follow from another with the same result; best results, then broadest, come first."""
-        headlines = [
-            (key, record)
-            for key, record in rows
-            if not any(record.outcome == other.outcome and cls._settles(other_key, key) for other_key, other in rows)
-        ]
+        # A build with many restrictions competes in thousands of titles, too many to compare in pairs.
+        # Whatever settles a title that was dropped also settles the titles below it, so comparing
+        # with the kept ones is enough. Broad titles go first because they settle the most.
+        kept: dict[PreviewOutcome, list[PreviewRow]] = {}
+        for row in sorted(rows, key=lambda row: (len(row[0][0].restriction_ids), len(_SETTLED_BY.get(row[0][1], ())))):
+            peers = kept.setdefault(row[1].outcome, [])
+            if any(cls._settles(peer, row[0]) for peer, _ in peers):
+                continue
+            # Limits differ between categories of equally many restrictions, so a later one can be broader.
+            peers[:] = [peer for peer in peers if not cls._settles(row[0], peer[0])]
+            peers.append(row)
+        headlines = [row for peers in kept.values() for row in peers]
         return tuple(
             sorted(
                 headlines,
@@ -468,10 +475,10 @@ class RecordPreviews:
         )
 
     async def _submission(self, subject: PreviewSubject) -> RecordPreview:
-        inputs, rows = await self._evaluate(subject)
+        inputs = await self._capture(subject)
         if isinstance(inputs, RecordPreview):
             return inputs
-        impact = RecordImpact.of_submission(rows)
+        impact = RecordImpact.of_submission(await self._evaluate(inputs))
         return RecordPreview(
             inputs.revision,
             inputs.snapshot.captured_at,
@@ -481,14 +488,13 @@ class RecordPreviews:
         )
 
     async def _edit(self, subject: PreviewSubject, original: PreviewSubject) -> RecordPreview:
-        inputs, rows = await self._evaluate(subject)
-        before, current = await self._evaluate(original)
+        inputs, before = await self._capture(subject), await self._capture(original)
         # Either side can lack what it takes to enter a category, and then it has no rows.
         source = inputs if isinstance(inputs, PreviewInputs) else before
         if isinstance(source, RecordPreview):
             assert isinstance(inputs, RecordPreview)
             return replace(inputs, compared=True)
-        impact = RecordImpact.of_edit(rows, current)
+        impact = RecordImpact.of_edit(await self._evaluate(inputs, before), await self._evaluate(before, inputs))
         return RecordPreview(
             inputs.revision,
             source.snapshot.captured_at,
@@ -499,14 +505,24 @@ class RecordPreviews:
             left=await self._describe(impact.left, dates=False),
         )
 
-    async def _evaluate(self, subject: PreviewSubject) -> tuple[RecordPreview | PreviewInputs, tuple[PreviewRow, ...]]:
-        """Every size or speed title `subject` competes for, or a preview without records when it cannot enter a category."""
+    async def _capture(self, subject: PreviewSubject) -> RecordPreview | PreviewInputs:
+        """What ranks `subject`, or a preview without records when it cannot enter a category."""
         async with self._uow_factory() as uow:
-            inputs = await uow.record_previews.capture(subject, self._candidates)
+            return await uow.record_previews.capture(subject, self._candidates)
+
+    async def _evaluate(
+        self, inputs: RecordPreview | PreviewInputs, other: RecordPreview | PreviewInputs | None = None
+    ) -> tuple[PreviewRow, ...]:
+        """The size and speed titles a build competes for. `other` is the build on the far side of an edit."""
         if isinstance(inputs, RecordPreview):
-            return inputs, ()
-        rows = await self.engine.preview(inputs.snapshot, inputs.candidate, inputs.releases)
-        return inputs, tuple((key, record) for key, record in rows if record.criterion is not RecordCriterion.FIRST)
+            return ()
+        rows = await self.engine.preview(
+            inputs.snapshot,
+            inputs.candidate,
+            inputs.releases,
+            other=other.candidate if isinstance(other, PreviewInputs) else None,
+        )
+        return tuple((key, record) for key, record in rows if record.criterion is not RecordCriterion.FIRST)
 
     async def _describe(self, rows: Sequence[PreviewRow], *, dates: bool = True) -> tuple[PreviewRecord, ...]:
         """Fill in each title's ID and its holders' names, without `dates` leaving out completion dates."""
