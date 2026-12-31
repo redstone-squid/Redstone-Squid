@@ -202,6 +202,7 @@ const title = m.submissionReviewQueue();
             />
           ) : listing.tab === "issues" ? (
             <CatalogueIssues
+              canMerge={Astro.locals.session?.permissions.includes("build.submission.reject")}
               issue={listing.items[0]!}
               skip={page.pagination.nextHref ?? reviewRoute.href({ query: { tab: "issues" } })}
             />

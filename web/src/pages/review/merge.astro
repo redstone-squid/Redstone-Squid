@@ -1,0 +1,35 @@
+---
+import DuplicateReview from "@/features/catalogue/review/DuplicateReview.svelte";
+import { ApiError } from "@/api-client/api-error";
+import { buildsGet } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { mergeReviewRoute, reviewRoute } from "@/navigation/review";
+import { load } from "@/server/api";
+import { requireSession } from "@/server/session";
+import Button from "@/ui/actions/Button.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+const headers = { Cookie: requireSession(Astro) };
+const session = Astro.locals.session;
+if (
+  session?.counts.review_queues?.issues === undefined ||
+  !session.permissions.includes("build.submission.reject")
+)
+  throw new ApiError(403);
+const { build, other } = mergeReviewRoute.read(Astro.url);
+if (!build || !other || build < 1 || other < 1) throw new ApiError(400);
+const read = (id: number) =>
+  load(buildsGet({ client: Astro.locals.api, headers, path: { build_id: id } }));
+const [first, second] = await Promise.all([read(build), read(other)]);
+const title = m.issueMerge();
+---
+
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="lg">
+    <PageHeader {title} description={m.issueMergeHelp()} />
+    <DuplicateReview {first} {second} />
+    <Button href={reviewRoute.href({ query: { tab: "issues", build } })}>{m.draftCancel()}</Button>
+  </Layout>
+</CatalogueLayout>

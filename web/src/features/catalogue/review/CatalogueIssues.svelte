@@ -1,9 +1,9 @@
 <script lang="ts">
   import { metricLabel } from "@/features/catalogue/measurements";
   import { formatList } from "@/locales/format";
-  import { originalFileRoute } from "@/navigation/review";
+  import { mergeReviewRoute, reviewRoute, originalFileRoute } from "@/navigation/review";
   import type { CatalogueIssue } from "@/generated/types.gen";
-  import { buildRoute, buildEditRoute } from "@/navigation/builds";
+  import { buildRoute, buildEditRoute, myBuildsRoute } from "@/navigation/builds";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Card from "@/ui/data/Card.svelte";
@@ -12,7 +12,11 @@
   import TextField from "@/ui/forms/TextField.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
 
-  let { issue, skip }: { issue: CatalogueIssue; skip: string } = $props();
+  let {
+    issue,
+    skip,
+    canMerge = false,
+  }: { canMerge?: boolean; issue: CatalogueIssue; skip: string } = $props();
   const fields = {
     width: m.issueWidth,
     height: m.issueHeight,
@@ -59,7 +63,39 @@
     <a href={buildRoute({ id: issue.id }).href()}>#{issue.id} · {issue.title}</a>
   </h3>
   <Button href={buildEditRoute({ id: issue.id }).href()}>{m.issueEdit()}</Button>
+  <Button href={myBuildsRoute.href({ fragment: "start" })}>{m.issueCreate()}</Button>
   <Button href={skip}>{m.issueSkip()}</Button>
+</Layout>
+<Layout pattern="cluster" wrap align="start">
+  <details>
+    <summary class="cursor-pointer font-medium underline">{m.issueSplit()}</summary>
+    <form method="post" class="max-w-md">
+      <Layout pattern="stack" gap="sm">
+        <p>{m.issueSplitHelp()}</p>
+        {@render identity()}
+        <input type="hidden" name="category" value={issue.category} />
+        <Button type="submit" name="action" value="split">{m.issueSplit()}</Button>
+      </Layout>
+    </form>
+  </details>
+  {#if canMerge}
+    <details>
+      <summary class="cursor-pointer font-medium underline">{m.issueMerge()}</summary>
+      <form method="get" action={mergeReviewRoute.href()}>
+        <Layout pattern="cluster" wrap align="end">
+          <input type="hidden" name="build" value={issue.id} />
+          <TextField
+            name="other"
+            label={m.issueOther()}
+            inputmode="numeric"
+            pattern="[1-9][0-9]*"
+            required
+          />
+          <Button type="submit">{m.issueCompare()}</Button>
+        </Layout>
+      </form>
+    </details>
+  {/if}
 </Layout>
 <Layout pattern="panes" align="start" gap="lg">
   <Card
@@ -91,8 +127,22 @@
           ><Layout pattern="stack" gap="sm">
             <h5 class="font-medium wrap-anywhere">{file.filename}</h5>
             <p class="text-sm wrap-anywhere text-fg-muted">{file.detail}</p>
+            {#if file.shared_with?.length}
+              <Layout pattern="cluster" wrap gap="xs">
+                <span class="text-sm">{m.issueShared()}</span>
+                {#each file.shared_with as id (id)}
+                  <a
+                    class="underline"
+                    href={reviewRoute.href({ query: { tab: "issues", build: id } })}>#{id}</a
+                  >
+                {/each}
+              </Layout>
+            {/if}
             {#if file.mime}
               {@render preview(src, file.mime.startsWith("video/"), file.filename)}
+              <a class="text-sm underline" href={src} target="_blank" rel="noopener noreferrer"
+                >{m.issueOpen()} ↗</a
+              >
               <form method="post" data-assign>
                 <Layout pattern="stack" gap="xs">
                   {@render identity(i)}

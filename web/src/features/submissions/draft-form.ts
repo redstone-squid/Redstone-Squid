@@ -24,19 +24,7 @@ export type DraftField = FormFieldResponse;
 /** Choices for fields with an `option_source`, keyed by source. */
 export type OptionSets = Record<string, ChoiceOptionResponse[]>;
 
-/**
- * What this site's editor can render, sent when it creates a draft. The server refuses a
- * draft whose required fields need a capability the client lacks.
- */
-export const WEB_CAPABILITIES = [
-  "typed_credits",
-  "repeatable_text",
-  "showcase_tag_values",
-  "link_list",
-  "release_claims",
-  "door_expansion",
-  "build",
-];
+export { WEB_CAPABILITIES } from "@/api-client/draft-capabilities";
 
 /** Lists this long or shorter show every option at once; longer ones become a combobox. */
 const INLINE_OPTIONS = 7;

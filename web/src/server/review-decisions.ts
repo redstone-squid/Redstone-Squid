@@ -1,3 +1,5 @@
+import { draftRoute } from "@/navigation/builds";
+import { WEB_CAPABILITIES } from "@/api-client/draft-capabilities";
 import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
 import type { Client } from "@/generated/client";
@@ -5,6 +7,8 @@ import { errorMessage } from "@/api-client/mutation";
 import { reviewRoute, type ReviewTab } from "@/navigation/review";
 import {
   catalogueIssueDecide,
+  catalogueMergeDuplicate,
+  submissionDraftCreate,
   catalogueReportResolve,
   catalogueReportResolveRecord,
   catalogueReportTakeDown,
@@ -29,6 +33,7 @@ const BUILD_REPORT_KINDS: readonly ReportKind[] = ["incorrect_data", "wrong_cate
 
 /** Confirmations for the `done` query a decision redirects with. */
 const DONE = {
+  merge: { tab: "issues", notice: m.issueMerged },
   measurements: { tab: "issues", notice: m.issueSaved },
   resolve: { tab: "issues", notice: m.issueSaved },
   exclude: { tab: "issues", notice: m.issueSaved },
@@ -67,9 +72,26 @@ export async function answerDecision(context: Context): Promise<Response | Decis
   if (!writes) throw new ApiError(403);
   const form = await PostedForm.read(context.request);
   const action = form.text("action");
-  if (!isDecision(action)) return new Response(null, { status: 400 });
+
   const inPlace = context.request.headers.get("Accept") === "application/json";
   try {
+    if (action === "split") {
+      const draft = await load(
+        submissionDraftCreate({
+          client: context.locals.api,
+          headers: writes,
+          body: {
+            origin: "web",
+            category: form.required("category"),
+            source_build_id: form.id("build_id"),
+            split_revision: form.id("revision"),
+            client_capabilities: WEB_CAPABILITIES,
+          },
+        }),
+      );
+      return context.redirect(draftRoute({ id: draft.id }).href(), 303);
+    }
+    if (!isDecision(action)) return new Response(null, { status: 400 });
     const failed = await decide(context.locals.api, action, form, writes);
     if (action === "assign" && failed > 0) {
       if (inPlace) return new Response(null, { status: 202 });
@@ -110,6 +132,20 @@ async function decide(
   writes: Record<string, string>,
 ): Promise<number> {
   switch (action) {
+    case "merge": {
+      await load(
+        catalogueMergeDuplicate({
+          client,
+          headers: writes,
+          path: { keep: form.id("keep"), duplicate: form.id("duplicate") },
+          body: {
+            keep_revision: form.id("keep_revision"),
+            duplicate_revision: form.id("duplicate_revision"),
+          },
+        }),
+      );
+      return 0;
+    }
     case "assign":
     case "resolve":
     case "exclude":

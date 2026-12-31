@@ -56,3 +56,8 @@ export function readReviewState(params: URLSearchParams): ReviewState {
   const { tab, unvoted } = reviewRoute.read(params);
   return { tab: tab ?? null, unvoted: unvoted === "1" };
 }
+
+export const mergeReviewRoute = defineRoute("/review/merge", {
+  build: integer,
+  other: integer,
+});
