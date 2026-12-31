@@ -7,13 +7,13 @@ import RecordVariants from "@/features/catalogue/records/RecordVariants.svelte";
 import CollectionAction from "@/layouts/CollectionAction.astro";
 import { addToCollectionRoute } from "@/navigation/accounts";
 import { isFavourite, writeFavourite } from "@/server/favourites";
-import { canFollowScope, recordFollow, writeRecordFollow } from "@/server/record-follows";
+import { recordFollowScope, recordFollow, writeRecordFollow } from "@/server/record-follows";
 import { signInHref } from "@/server/session";
 import RecordFrontierChart from "@/features/catalogue/records/RecordFrontierChart.svelte";
 import { buildShareImage } from "@/features/catalogue/builds/presentation";
 import { releaseNumber } from "@/features/catalogue/releases";
 import { recordDestination } from "@/features/catalogue/records/presentation";
-import { recordsGet } from "@/generated/sdk.gen";
+import { recordsGet, recordsVersions } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { formatList } from "@/locales/format";
 import { recordDetail } from "@/features/catalogue/records/records-route";
@@ -37,10 +37,14 @@ const record = await load(
 );
 const scope = version ?? "all_time";
 const destination = recordDestination(record);
+const followScope = recordFollowScope(scope, record.release?.version_id);
 if (Astro.request.method === "POST") {
   const form = await PostedForm.read(Astro.request);
   if (form.data.has("follow"))
-    await writeRecordFollow(Astro, form, { scope, recordId: () => Promise.resolve(id) });
+    await writeRecordFollow(Astro, form, {
+      scope: followScope,
+      recordId: () => Promise.resolve(id),
+    });
   else await writeFavourite(Astro, form);
   return Astro.redirect(destination.from(Astro.url), 303);
 }
@@ -72,6 +76,9 @@ if (
     },
   });
 }
+const aliases = (await load(recordsVersions({ client: Astro.locals.api })).catch(() => [])).find(
+  (entry) => entry.edition === record.edition,
+)?.aliases;
 const details = record.catalogue_name.formal.second_line ?? record.catalogue_name.formal.first_line;
 const creators = formatList(
   uniq(record.holder_builds.flatMap((build) => build.creators.map((creator) => creator.name))),
@@ -103,8 +110,9 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
 >
   <RecordDetail
     {record}
+    {aliases}
     requestedScope={version}
-    follow={canFollowScope(scope) ? recordFollow(Astro, record.viewer) : undefined}
+    follow={followScope !== undefined ? recordFollow(Astro, record.viewer) : undefined}
     schematicUrl={downloadUrl}
     {collectionHref}
     {holderCollectionHref}

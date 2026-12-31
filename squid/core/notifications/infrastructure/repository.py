@@ -13,6 +13,7 @@ from sqlalchemy import (
     BigInteger,
     ColumnElement,
     Select,
+    String,
     and_,
     case,
     cast,
@@ -454,7 +455,8 @@ class PostgresNotificationRepository:
         )
         label = func.coalesce(latest.c.title, aliases.c.name)
         rows = await self._active_session().execute(
-            select(NotificationSubscription.id, label, latest.c.title_parts, latest.c.edition)
+            select(NotificationSubscription.id, label, latest.c.title_parts, latest.c.edition, Version.label)
+            .outerjoin(Version, cast(Version.id, String) == NotificationSubscription.record_scope)
             .outerjoin(
                 latest,
                 latest.c.record_id == NotificationSubscription.record_id,
@@ -467,10 +469,11 @@ class PostgresNotificationRepository:
         )
         return {
             subscription_id: (
-                FormattedTitle.from_parts(parts).render().inline if parts else name,
+                (FormattedTitle.from_parts(parts).render().inline if parts else name)
+                + (f" · {release}" if release else ""),
                 type_cast(Edition | None, edition),
             )
-            for subscription_id, name, parts, edition in rows
+            for subscription_id, name, parts, edition, release in rows
         }
 
     async def tag_names(self, tag_ids: set[int]) -> Mapping[int, str]:

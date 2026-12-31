@@ -5,7 +5,12 @@
   import ListPlus from "@lucide/svelte/icons/list-plus";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
-  import type { CatalogueName, RecordView, ReleaseRun } from "@/generated/types.gen";
+  import type {
+    CatalogueName,
+    RecordReleaseAlias,
+    RecordView,
+    ReleaseRun,
+  } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import {
@@ -83,6 +88,7 @@
 
   type Props = {
     record: RecordView;
+    aliases?: RecordReleaseAlias[];
     requestedScope?: string;
     /** Omitted when the scope can't be followed. */
     follow?: RecordFollow;
@@ -105,6 +111,7 @@
   // eslint-disable-next-line svelte/no-unused-props -- `children` exists only for Astro's type check.
   let {
     record,
+    aliases = [],
     requestedScope,
     follow,
     schematicUrl,
@@ -219,7 +226,9 @@
   );
   // A scope is all-time or one release. Switching criterion keeps the scope; the version menu
   // stays on this criterion, so each switch changes one thing.
-  const version = $derived(record.release?.version_id ?? null);
+  const selected = $derived(
+    requestedScope ?? (record.release ? releaseNumber(record.release) : "all_time"),
+  );
   const scoped = (link: { record_id: number; catalogue_name: CatalogueName }, scope: string) =>
     recordHref(
       {
@@ -236,10 +245,7 @@
       )
       .map((tab) => ({
         label: recordCriterionLabel(tab.criterion),
-        href: scoped(
-          tab,
-          requestedScope ?? (record.release == null ? "all_time" : releaseNumber(record.release)),
-        ),
+        href: scoped(tab, selected),
         current: tab.record_id === record.record_id,
       })),
   );
@@ -251,14 +257,19 @@
     {
       label: versionScopeLabel("all_time"),
       href: scoped(record, "all_time"),
-      current: version === null,
+      current: selected === "all_time",
     },
+    ...aliases.map(({ key, release }) => ({
+      label: `${key === "up_to_date" ? versionScopeLabel(key) : key} (${releaseNumber(release)})`,
+      href: scoped(record, key),
+      current: selected === key,
+    })),
     ...runs
       .flatMap((run) => run.releases)
       .map((release) => ({
         label: releaseNumber(release),
         href: scoped(record, releaseNumber(release)),
-        current: release.version_id === version,
+        current: selected === releaseNumber(release),
       })),
   ]);
   const runColumns: DataTableColumn<ReleaseRun>[] = $derived([
@@ -290,7 +301,7 @@
   {#if versions.length > 1}
     <Picker
       label={m.recordVersionScope()}
-      trigger={{ label: versions.find(({ current }) => current)?.label ?? "", size: "sm" }}
+      trigger={{ label: versions.find(({ current }) => current)?.label ?? selected, size: "sm" }}
       labels={{ search: m.recordsScopeSearch(), empty: m.recordsScopeEmpty() }}
       items={versions}
     />

@@ -43,7 +43,7 @@ BUILD_KINDS: Mapping[BuildKind, Text] = {
 
 VERSION_SCOPES: Mapping[RecordVersionShortcut, Text] = {
     RecordVersionShortcut.ALL_TIME: tr(t"vocabulary-version-scope-all-time = All time"),
-    RecordVersionShortcut.UP_TO_DATE: tr(t"vocabulary-version-scope-up-to-date = Current version"),
+    RecordVersionShortcut.UP_TO_DATE: tr(t"vocabulary-version-scope-up-to-date = Latest"),
 }
 
 OPENING_SHAPES: Mapping[OpeningShape, Text] = {

@@ -6,6 +6,7 @@
   import type { LucideIcon } from "@lucide/svelte";
   import { onMount, tick } from "svelte";
   import type { NotificationSubscriptionDetail, SubscriptionKind } from "@/generated/types.gen";
+  import { versionScopeLabel } from "@/locales/vocabulary.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import InlineButton from "@/ui/actions/InlineButton.svelte";
@@ -63,8 +64,17 @@
     }
   }
 
-  const title = (item: NotificationSubscriptionDetail) =>
-    item.subject_label ?? item.filter_summary ?? item.search_query ?? m.settingsFollowUnnamed();
+  const title = (item: NotificationSubscriptionDetail) => {
+    const name =
+      item.subject_label ?? item.filter_summary ?? item.search_query ?? m.settingsFollowUnnamed();
+    const scope = item.record_scope;
+    if (!scope || /^\d+$/.test(scope)) return name;
+    return (
+      name +
+      " · " +
+      (scope === "all_time" || scope === "up_to_date" ? versionScopeLabel(scope) : scope)
+    );
+  };
   // The follow's own fields, so Undo can create it again.
   const followFields = (item: NotificationSubscriptionDetail): [string, string][] =>
     [

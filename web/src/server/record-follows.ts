@@ -13,8 +13,9 @@ import { requireWriteSession, signInHref } from "./session";
 
 type Context = Pick<APIContext, "cookies" | "locals">;
 
-/** Follows are kept for all-time and for aliases such as up_to_date, not for a numbered release. */
-export const canFollowScope = (scope: string): boolean => /^[a-z]/.test(scope);
+/** Preserve aliases even when they point to the selected release today. */
+export const recordFollowScope = (scope: string, versionId?: number | null): string | undefined =>
+  scope.includes(".") ? (versionId == null ? undefined : String(versionId)) : scope;
 
 export const recordFollow = (
   context: Context,
@@ -28,12 +29,12 @@ export const recordFollow = (
 export async function writeRecordFollow(
   context: Context,
   form: PostedForm,
-  { scope, recordId }: { scope: string; recordId: () => Promise<number> },
+  { scope, recordId }: { scope: string | undefined; recordId: () => Promise<number> },
 ): Promise<void> {
   const client = context.locals.api;
   const headers = requireWriteSession(context);
   const action = form.text("follow");
-  if (action === "add" && canFollowScope(scope)) {
+  if (action === "add" && scope !== undefined) {
     await load(
       notificationSubscriptionCreate({
         client,

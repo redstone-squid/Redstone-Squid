@@ -13,7 +13,7 @@ import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { fromLowercase } from "@/navigation/query";
 import { load } from "@/server/api";
 import { PostedForm } from "@/server/posted-form";
-import { canFollowScope, recordFollow, writeRecordFollow } from "@/server/record-follows";
+import { recordFollowScope, recordFollow, writeRecordFollow } from "@/server/record-follows";
 import { requireWriteSession } from "@/server/session";
 
 // The address names the category instead of a record, so it works before Squid keeps the record.
@@ -42,9 +42,10 @@ const record = await load(
   }),
 );
 const recordId = record.record_id;
+const followScope = recordFollowScope(scope, record.category.version_id);
 if (Astro.request.method === "POST") {
   await writeRecordFollow(Astro, await PostedForm.read(Astro.request), {
-    scope,
+    scope: followScope,
     recordId: async () =>
       recordId ??
       (
@@ -81,6 +82,6 @@ const { first_line, second_line } = record.catalogue_name.formal;
   <OpeningRecordDetail
     {record}
     recordScope={{ edition, scope }}
-    follow={canFollowScope(scope) ? recordFollow(Astro, record.viewer) : undefined}
+    follow={followScope !== undefined ? recordFollow(Astro, record.viewer) : undefined}
   />
 </CatalogueLayout>

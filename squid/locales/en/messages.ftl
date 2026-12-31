@@ -6713,7 +6713,7 @@ vocabulary-submission-origin-web = Website
 
 vocabulary-version-scope-all-time = All time
 
-vocabulary-version-scope-up-to-date = Current version
+vocabulary-version-scope-up-to-date = Latest
 
 volume-action = Measure volume
 
