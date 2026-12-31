@@ -10,22 +10,14 @@ import {
   DEFAULT_RESTRICTIONS,
   isDefaultRestrictions,
 } from "@/features/catalogue/filters/restriction-names";
-import type { RecordCriterion, RecordEditionReleases, RecordView } from "@/generated/types.gen";
+import type { RecordCriterion, RecordEditionReleases } from "@/generated/types.gen";
 import { isReleaseNumber, releaseNumber } from "@/features/catalogue/releases";
+import { EDITIONS } from "@/navigation/records";
 import { integer, oneOf, repeated, scalar, text } from "@/navigation/query";
 import { defineDynamicRoute, defineRoute } from "@/navigation/route";
 
-export type Edition = RecordView["edition"];
-const EDITIONS = ["Java", "Bedrock"] as const satisfies readonly Edition[];
-/** `scope` is `all_time`, a release number or an alias such as `up_to_date`; `version` in addresses. */
-export type RecordScope = { edition: Edition; scope: string };
-
-declare module "@/navigation/route" {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- Context keys use interface merging.
-  interface NavigationContext {
-    recordScope?: RecordScope;
-  }
-}
+export type Edition = (typeof EDITIONS)[number];
+export type { RecordScope } from "@/navigation/records";
 
 export const recordsEntry = defineRoute("/records", { version: text });
 
