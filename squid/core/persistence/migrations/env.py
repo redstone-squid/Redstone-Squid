@@ -1,16 +1,13 @@
 """Alembic environment for the application-owned PostgreSQL schema."""
 
 import logging
-import time
 from collections.abc import MutableMapping
 from typing import Literal
 
 from alembic import context
 from alembic_utils.replaceable_entity import register_entities
-from psycopg2.errors import DeadlockDetected
 from sqlalchemy import Connection, create_engine, make_url, pool
 from sqlalchemy.engine import URL
-from sqlalchemy.exc import OperationalError
 from sqlalchemy.schema import SchemaItem
 
 import squid.core.persistence.model_registry  # noqa: F401
@@ -109,23 +106,14 @@ def run_migrations_online() -> None:
     """Run migrations through the configured synchronous database driver."""
     connectable = create_engine(database_url(), poolclass=pool.NullPool)
 
-    for attempt in range(3):
-        try:
-            with connectable.connect() as connection:
-                configure_context(connection)
-                with context.begin_transaction():
-                    create_history_table(connection)
-                    verify_script_digests(connection, context.script)
-                    context.run_migrations()
-        except OperationalError as error:
-            if not isinstance(error.orig, DeadlockDetected) or attempt == 2:
-                raise
-            # PostgreSQL aborted the entire batch. Give the other transaction time to finish.
-            delay = 2**attempt
-            logging.warning("Migration deadlock. Retrying the transaction in %s seconds.", delay)
-            time.sleep(delay)
-        else:
-            return
+    with connectable.connect() as connection:
+        configure_context(connection)
+        with context.begin_transaction():
+            # Older databases may not have the history table yet. Create it before verifying
+            # recorded script hashes, in the same transaction as the migrations.
+            create_history_table(connection)
+            verify_script_digests(connection, context.script)
+            context.run_migrations()
 
 
 if context.is_offline_mode():
