@@ -6,6 +6,7 @@ import { parseUuid } from "@/navigation/query";
 import { reviewCounts, submissionQueueRoute } from "@/navigation/review";
 import { load } from "@/server/api";
 import { pageLinks, readPageAddress } from "@/server/pagination";
+import { PostedForm } from "@/server/posted-form";
 import { reviewListHidden } from "@/server/review-list";
 import { requireSession } from "@/server/session";
 import { loadSubmission, type SubmissionOutcome } from "@/pages/submissions/_submission";
@@ -38,6 +39,14 @@ export async function loadSubmissionQueue(
   const navigation = submissionQueueRoute.at(context.url);
   const hidden = reviewListHidden(context, list);
 
+  // The queue moves while someone reads, so a form acts on the submission it was shown with and
+  // never on whichever is first now.
+  const posting = context.request.method === "POST";
+  const posted = posting
+    ? parseUuid((await PostedForm.read(context.request.clone())).required("submission_id"))
+    : undefined;
+  if (posting && posted === undefined) throw new ApiError(400);
+
   const address = readPageAddress(context.url.searchParams, PAGE_SIZE);
   const listing = await load(
     reviewQueueItems({
@@ -49,12 +58,12 @@ export async function loadSubmissionQueue(
   );
   const { last, ...pagination } = pageLinks(context.url, address, listing);
   // Deciding the last item of the last page comes back to a page past the end.
-  if (listing.items.length === 0 && address.offset > 0) {
+  if (!posting && listing.items.length === 0 && address.offset > 0) {
     const page = last !== null && last.page <= address.offset / PAGE_SIZE ? last.page : 1;
     return context.redirect(navigation.update({ page: page === 1 ? null : page }), 303);
   }
   const href = (id: string | null) => navigation.update({ item: id, done: null, list: null });
-  const chosen = parseUuid(item) ?? listing.items[0]?.id;
+  const chosen = posted ?? parseUuid(item) ?? listing.items[0]?.id;
   const index = listing.items.findIndex(({ id }) => id === chosen);
   const previous = index > 0 ? listing.items[index - 1] : undefined;
   // From a submission no longer listed, Next goes back to the start.
@@ -88,6 +97,6 @@ export async function loadSubmissionQueue(
     hidden,
     toggleHref: navigation.update({ list: hidden ? "shown" : "hidden", done: null }),
     // A refused form posts to the address of the one before it, whose outcome is old news.
-    notice: context.request.method !== "POST" && isOutcome(done) ? NOTICES[done]() : null,
+    notice: !posting && isOutcome(done) ? NOTICES[done]() : null,
   };
 }

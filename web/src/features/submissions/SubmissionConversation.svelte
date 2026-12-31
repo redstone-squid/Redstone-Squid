@@ -135,6 +135,7 @@
         </Timeline>
       {/if}
       {#if !readOnly}<form method="post">
+          <input type="hidden" name="submission_id" value={detail.submission.id} />
           <input type="hidden" name="action" value="converse" />
           <Layout pattern="stack" gap="md">
             {#if failure}

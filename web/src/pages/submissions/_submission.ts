@@ -86,6 +86,7 @@ async function answer(
   if (!writes) throw new ApiError(403);
   const path = { submission_id: detail.submission.id };
   const form = await PostedForm.read(context.request);
+  if (form.text("submission_id") !== detail.submission.id) throw new ApiError(400);
   const refusal = (caught: unknown): ApiError => {
     const error = ApiError.from(caught);
     if (error.status === 401) throw error;

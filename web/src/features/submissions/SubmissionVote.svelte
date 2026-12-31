@@ -97,6 +97,7 @@
       {/if}
       {#if detail.can_approve === true}
         <form method="post">
+          <input type="hidden" name="submission_id" value={detail.submission.id} />
           <input type="hidden" name="revision" value={detail.review_revision} />
           <!-- Not FormActions: its container query inside this narrow panel kept Chromium
                    relaying out the page for seconds at phone widths. -->
@@ -133,6 +134,7 @@
         {/snippet}
         <Disclosure summary={decision.summary} open={failure?.decision === decision.value}>
           <form method="post">
+            <input type="hidden" name="submission_id" value={detail.submission.id} />
             <input type="hidden" name="revision" value={detail.review_revision} />
             <Layout pattern="stack" gap="md">
               <ChoiceGroup
@@ -207,6 +209,7 @@
       {/if}
       {#if vote?.viewer?.eligible === true}
         <form method="post" data-hotkey-focus="v" data-hotkey-label={m.shortcutsVote()}>
+          <input type="hidden" name="submission_id" value={detail.submission.id} />
           <input type="hidden" name="vote_session_id" value={vote.id} />
           <Layout pattern="cluster" gap="xs">
             {#each vote.options as option (option.id)}

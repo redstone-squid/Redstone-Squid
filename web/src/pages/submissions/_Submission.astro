@@ -46,7 +46,12 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
 
 <SubmissionLayout {detail} {vote} {historical} {failure} {queued} {correctable}>
   {correctable && build && (
-    <SubmissionMeasurements slot="measurements" {build} failure={failure.correction} />
+    <SubmissionMeasurements
+      slot="measurements"
+      submission={detail.submission.id}
+      {build}
+      failure={failure.correction}
+    />
   )}
   {row.kind === "edit" ? (
     <SubmissionEdit

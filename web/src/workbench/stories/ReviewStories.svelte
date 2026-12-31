@@ -100,7 +100,7 @@
   source="features/catalogue/review/SubmissionMeasurements.svelte"
   inert
 >
-  <SubmissionMeasurements build={buildDetailScenarios().door} />
+  <SubmissionMeasurements submission="story" build={buildDetailScenarios().door} />
 </Story>
 
 <Story name="ReportList" source="features/catalogue/review/ReportList.svelte" inert>

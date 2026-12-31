@@ -26,7 +26,9 @@ test("a moderator corrects and approves a submission, takes a meme down and maps
   await page.getByRole("textbox", { name: m.catalogueVolume("en"), exact: true }).fill("250");
   const approve = page.waitForRequest((request) => request.method() === "POST");
   await page.getByRole("button", { name: m.submissionDecideApprove("en"), exact: true }).click();
-  expect((await approve).postData()).toContain("250");
+  const approved = (await approve).postData();
+  expect(approved).toContain("250");
+  expect(approved).toContain("00000000-0000-4000-8000-000000000031");
   await expect(
     page.getByRole("status").filter({ hasText: m.reviewDoneApproved("en") }),
   ).toBeVisible();

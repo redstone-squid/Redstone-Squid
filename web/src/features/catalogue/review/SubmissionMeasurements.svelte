@@ -18,10 +18,12 @@
    */
   type Props = {
     build: BuildDetail;
+    /** The submission the build is under review in. */
+    submission: string;
     /** Why the last correction was refused, with what was entered. */
     failure?: { message: string; values: Record<string, string> };
   };
-  let { build, failure }: Props = $props();
+  let { build, submission, failure }: Props = $props();
   const rows = $derived(measuredRows(build));
 </script>
 
@@ -35,6 +37,7 @@
 
 <Section title={m.submissionMeasurements()} panel actions={editor}>
   <form method="post" id={MEASUREMENTS_FORM}>
+    <input type="hidden" name="submission_id" value={submission} />
     <input type="hidden" name="revision" value={build.revision} />
     <Layout pattern="stack" gap="sm">
       {#if failure}<Notice tone="danger" role="alert">{failure.message}</Notice>{/if}
