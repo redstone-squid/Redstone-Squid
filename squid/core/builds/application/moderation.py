@@ -70,6 +70,7 @@ class ModerationRepository(Protocol):
     async def issues(self, selector: PageSelector, page_size: int) -> Page[int]: ...
     async def issue_position(self, build_id: int) -> int | None: ...
     async def door_needs(self) -> list[DoorMissingFacts]: ...
+    async def shared_attachments(self, build: Build) -> dict[str, list[int]]: ...
     async def source_contents(self, build_id: int) -> dict[int, str | None]: ...
     async def copy_credits(self, keep: Build, duplicate: Build) -> None: ...
 
@@ -125,7 +126,7 @@ class BuildModeration:
             doors = await uow.moderation.door_needs()
         return offset_page(doors, offset=selector.offset, page_size=page_size)
 
-    async def issue_evidence(self, build: Build) -> tuple[int, list[IssueSource]]:
+    async def issue_evidence(self, build: Build) -> tuple[int, list[IssueSource], dict[str, list[int]]]:
         """Return the one-based queue position and server sources in submission order."""
         async with self._factory() as uow:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
@@ -134,7 +135,8 @@ class BuildModeration:
                 raise NotFoundError
             links = [(ref.id, link) for ref in build.source_messages if (link := ref.link) is not None]
             contents = await uow.moderation.source_contents(build.id) if links else {}
-            return position, [IssueSource(link=link, content=contents.get(key)) for key, link in links]
+            sources = [IssueSource(link=link, content=contents.get(key)) for key, link in links]
+            return position, sources, await uow.moderation.shared_attachments(build)
 
     async def preview(self, keep: int, duplicate: int) -> DuplicatePair:
         async with self._factory() as uow:
@@ -143,6 +145,13 @@ class BuildModeration:
             if len(builds) != 2:
                 raise ValidationError(tr(t"moderation-missing = One of these builds no longer exists."))
             return DuplicatePair(builds[0], builds[1])
+
+    async def merge_revisions(self, keep: int, duplicate: int, keep_revision: int, duplicate_revision: int) -> None:
+        pair = await self.preview(keep, duplicate)
+        for build, expected in ((pair.keep, keep_revision), (pair.duplicate, duplicate_revision)):
+            if build.revision != expected:
+                raise BuildRevisionMismatchError(build.id, expected=expected, current=build.revision)
+        await self.merge(pair)
 
     async def merge(self, preview: DuplicatePair) -> None:
         """Reject only the duplicate, giving the kept build as the `duplicate` reason.

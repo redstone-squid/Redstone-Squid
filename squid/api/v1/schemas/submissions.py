@@ -309,6 +309,8 @@ class DraftCreateRequest(StrictSchema):
     """Request an empty account-owned draft pinned to the current form revision."""
 
     category: StableIdentifier
+    split_revision: int | None = Field(default=None, ge=1)
+    """Start an independent draft from this published revision (staff only)."""
     iteration_note: str | None = Field(default=None, min_length=1, max_length=500)
     source_build_id: int | None = Field(default=None, ge=1)
     origin: SubmissionOrigin

@@ -749,6 +749,7 @@ export type CaseNotification = {
  * CatalogueIssue
  */
 export type CatalogueIssue = {
+    category: BuildKind;
     id: number;
     revision: number;
     title: string;
@@ -1876,6 +1877,7 @@ export type DraftChangeResponse = {
  */
 export type DraftCreateRequest = {
     category: string;
+    split_revision?: number | null;
     iteration_note?: string | null;
     source_build_id?: number | null;
     origin: SubmissionOrigin;
@@ -2109,6 +2111,14 @@ export type DraftViewer = {
 export type DropNameRequest = {
     kind: 'restriction' | 'pattern' | 'showcase';
     name: string;
+};
+
+/**
+ * DuplicateDecision
+ */
+export type DuplicateDecision = {
+    keep_revision: number;
+    duplicate_revision: number;
 };
 
 /**
@@ -2968,6 +2978,7 @@ export type IntakeStatus = 'pending' | 'ready' | 'failed' | 'discarded';
  * IssueAttachment
  */
 export type IssueAttachment = {
+    shared_with?: Array<number>;
     filename: string;
     detail: string;
     mime: string | null;
@@ -17554,6 +17565,44 @@ export type RecordsDriftResponses = {
 };
 
 export type RecordsDriftResponse = RecordsDriftResponses[keyof RecordsDriftResponses];
+
+export type CatalogueMergeDuplicateData = {
+    body: DuplicateDecision;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        keep: number;
+        duplicate: number;
+    };
+    query?: never;
+    url: '/v1/review-queues/duplicates/{keep}/{duplicate}';
+};
+
+export type CatalogueMergeDuplicateErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CatalogueMergeDuplicateError = CatalogueMergeDuplicateErrors[keyof CatalogueMergeDuplicateErrors];
+
+export type CatalogueMergeDuplicateResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: void;
+};
+
+export type CatalogueMergeDuplicateResponse = CatalogueMergeDuplicateResponses[keyof CatalogueMergeDuplicateResponses];
 
 export type CatalogueIssueData = {
     body?: never;

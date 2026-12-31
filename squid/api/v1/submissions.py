@@ -492,8 +492,8 @@ async def create_draft(
     origin = _submission_origin(caller)
     if data.origin is not origin:
         raise AuthorizationError
-    if data.iteration_note is not None and data.source_build_id is None:
-        message = "An iteration requires a source build."
+    if (data.iteration_note is not None or data.split_revision is not None) and data.source_build_id is None:
+        message = "An iteration or split requires a source build."
         raise ValidationError(message)
     if data.source_build_id is not None:
         editor = finalization.editor
@@ -505,6 +505,7 @@ async def create_draft(
             frozenset(data.client_capabilities),
             locale_for_request(request),
             iteration_note=data.iteration_note,
+            split_revision=data.split_revision,
             draft_id=data.draft_id,
         )
     else:

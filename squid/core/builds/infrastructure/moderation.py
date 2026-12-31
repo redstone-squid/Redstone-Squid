@@ -73,6 +73,23 @@ class PostgresModeration:
         # The first look at every door's formulas can take a second.
         return await asyncio.to_thread(lacking)
 
+    async def shared_attachments(self, build: Build) -> dict[str, list[int]]:
+        candidates: dict[str, list[int]] = {
+            f["attachment_id"]: [] for f in build.extra_info.get("attachment_failures", [])
+        }
+        if not candidates:
+            return {}
+        rows = await self._session().execute(
+            select(Build.id, Build.extra_info["attachment_failures"])
+            .where(Build.submission_status == BuildStatus.APPROVED, Build.id != build.id, _ATTACHMENTS)
+            .order_by(Build.id)
+        )
+        for other, files in rows:
+            for file in files:
+                if file["attachment_id"] in candidates:
+                    candidates[file["attachment_id"]].append(other)
+        return candidates
+
     async def source_contents(self, build_id: int) -> dict[int, str | None]:
         rows = await self._session().execute(
             select(Message.id, Message.content)

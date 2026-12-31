@@ -24,7 +24,13 @@ from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.conversations.domain import MESSAGE_LIMIT
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.errors import NotFoundError
-from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT, REPORT_LIST, REPORT_RESOLVE, REPORT_SUBMIT
+from squid.core.permissions.domain.catalogue import (
+    BUILD_SUBMISSION_EDIT,
+    BUILD_SUBMISSION_REJECT,
+    REPORT_LIST,
+    REPORT_RESOLVE,
+    REPORT_SUBMIT,
+)
 from squid.core.reports.application import ReportCase
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport
@@ -342,12 +348,14 @@ async def list_history(
 
 
 class IssueAttachment(BaseModel):
+    shared_with: list[int] = Field(default_factory=list)
     filename: str
     detail: str
     mime: str | None
 
 
 class CatalogueIssue(BaseModel):
+    category: BuildKind
     id: int
     revision: int
     title: str
@@ -379,10 +387,11 @@ async def catalogue_issue(application: Application, caller: CurrentCaller, build
     """Read the evidence for a published catalogue issue."""
     caller.require_account_id()
     build = await issue_build(application.builds, build_id)
-    position, sources = await application.build_moderation.issue_evidence(build)
+    position, sources, shared = await application.build_moderation.issue_evidence(build)
     gallery = await application.published_build_media.gallery(build) if application.published_build_media else []
     size = build.pictured_size
     return CatalogueIssue(
+        category=build.category,
         id=build_id,
         revision=build.revision,
         title=build.catalogue_name.reference,
@@ -399,7 +408,12 @@ async def catalogue_issue(application: Application, caller: CurrentCaller, build
         notes=build.extra_info.get("inference_review_notes", []),
         sources=sources,
         attachments=[
-            IssueAttachment(filename=f["filename"], detail=f["detail"], mime=preview_type(f["filename"]))
+            IssueAttachment(
+                shared_with=shared[f["attachment_id"]],
+                filename=f["filename"],
+                detail=f["detail"],
+                mime=preview_type(f["filename"]),
+            )
             for f in build.extra_info.get("attachment_failures", [])
         ],
         images=[m.medium_url or m.url for m in gallery if m.kind == "image" and m.url != m.source_url],
@@ -441,6 +455,32 @@ async def issue_file(
     )
 
 
+class DuplicateDecision(BaseModel):
+    keep_revision: int = Field(ge=1)
+    duplicate_revision: int = Field(ge=1)
+
+
+@post(
+    "/duplicates/{keep:int}/{duplicate:int}",
+    operation_id="catalogue_merge_duplicate",
+    security=[WEB_WRITE, DEVICE],
+    guards=[requires(BUILD_SUBMISSION_EDIT), requires(BUILD_SUBMISSION_REJECT)],
+    opt=contract(cli=transport_only(), scopes=(BUILD_SUBMISSION_EDIT.name, BUILD_SUBMISSION_REJECT.name)),
+    before_request=reserve_idempotent_before_request,
+    status_code=204,
+)
+async def merge_duplicate(
+    application: Application,
+    caller: CurrentCaller,
+    keep: FromPath[int],
+    duplicate: FromPath[int],
+    data: JSONBody[DuplicateDecision],
+) -> None:
+    """Copy credits and reject the duplicate, preserving each build's evidence and history."""
+    caller.require_account_id()
+    await application.build_moderation.merge_revisions(keep, duplicate, data.keep_revision, data.duplicate_revision)
+
+
 class IssueResult(BaseModel):
     saved: bool
 
@@ -467,6 +507,7 @@ router = Router(
     tags=["catalogue"],
     opt={PRIVATE_RESPONSE: True},
     route_handlers=[
+        merge_duplicate,
         catalogue_issue,
         issue_file,
         decide_issue,

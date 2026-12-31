@@ -45326,6 +45326,140 @@
         ]
       }
     },
+    "/v1/review-queues/duplicates/{keep}/{duplicate}": {
+      "post": {
+        "tags": [
+          "catalogue"
+        ],
+        "summary": "MergeDuplicate",
+        "description": "Copy credits and reject the duplicate, preserving each build's evidence and history.",
+        "operationId": "catalogue_merge_duplicate",
+        "parameters": [
+          {
+            "name": "keep",
+            "in": "path",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "duplicate",
+            "in": "path",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7e]+$"
+            },
+            "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Request fulfilled, nothing follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": [],
+            "CsrfToken": []
+          },
+          {
+            "DeviceSession": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        },
+        "x-required-api-scopes": [
+          "build.submission.edit",
+          "build.submission.reject"
+        ]
+      }
+    },
     "/v1/review-queues/catalogue-issues/{build_id}": {
       "get": {
         "tags": [
@@ -71760,6 +71894,9 @@
       },
       "CatalogueIssue": {
         "properties": {
+          "category": {
+            "$ref": "#/components/schemas/BuildKind"
+          },
           "id": {
             "type": "integer"
           },
@@ -71882,6 +72019,7 @@
         "required": [
           "attachments",
           "calculated",
+          "category",
           "conflict",
           "credits",
           "depth",
@@ -75870,6 +76008,17 @@
           "category": {
             "type": "string"
           },
+          "split_revision": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "minimum": 1
+          },
           "iteration_note": {
             "oneOf": [
               {
@@ -76588,6 +76737,24 @@
           "name"
         ],
         "title": "DropNameRequest"
+      },
+      "DuplicateDecision": {
+        "properties": {
+          "keep_revision": {
+            "type": "integer",
+            "minimum": 1.0
+          },
+          "duplicate_revision": {
+            "type": "integer",
+            "minimum": 1.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "duplicate_revision",
+          "keep_revision"
+        ],
+        "title": "DuplicateDecision"
       },
       "EditDraftResponse": {
         "properties": {
@@ -80143,6 +80310,12 @@
       },
       "IssueAttachment": {
         "properties": {
+          "shared_with": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
           "filename": {
             "type": "string"
           },

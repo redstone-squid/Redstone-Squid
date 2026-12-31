@@ -32,6 +32,7 @@
     <CatalogueIssues
       skip="#buildvotelist"
       issue={{
+        category: "door",
         id: 1,
         revision: 3,
         title: m.storyCopperBolt55(),
