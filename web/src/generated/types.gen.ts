@@ -768,6 +768,7 @@ export type CatalogueIssue = {
     calculated: number | null;
     conflict: boolean;
     notes: Array<string>;
+    questions: Array<CleanupQuestion>;
     sources: Array<IssueSource>;
     attachments: Array<IssueAttachment>;
     images: Array<string>;
@@ -954,6 +955,14 @@ export type ClaimantIdentity = {
     subject: string;
     display_name: string | null;
     verified_at: string | null;
+};
+
+/**
+ * CleanupQuestion
+ */
+export type CleanupQuestion = {
+    question: string;
+    excerpt?: string | null;
 };
 
 /**
@@ -4500,6 +4509,7 @@ export type QueueBuild = {
     sources: Array<string>;
     attachments: Array<string>;
     notes: Array<string>;
+    questions: Array<CleanupQuestion>;
     conflict: boolean;
 };
 
@@ -5351,6 +5361,7 @@ export type ReviewPatch = {
         [key: string]: string;
     };
     resolve?: Array<number>;
+    questions?: 'actioned' | 'dismissed' | null;
     size?: ReviewSize | null;
     timing?: ReviewTiming | null;
 };

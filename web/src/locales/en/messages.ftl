@@ -3273,3 +3273,4 @@ files-split-cancel = Don’t split
 files-moved = Moved to a new build
 files-new-ready = The new build is a draft until you finish it. It has its files and won’t expire.
 files-new-open = Finish the new build
+questions-excerpt = The description says: “{ $text }”

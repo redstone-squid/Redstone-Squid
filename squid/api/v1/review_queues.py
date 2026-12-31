@@ -17,10 +17,10 @@ from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, 
 from squid.api.private_responses import PRIVATE_RESPONSE
 from squid.api.security import requires
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.builds.application.issues import ReviewBatch, ReviewCandidate, issue_build
+from squid.core.builds.application.issues import ReviewBatch, ReviewCandidate, published_build
 from squid.core.builds.application.moderation import IssueSource
 from squid.core.builds.application.queries import PublicBuildSummary
-from squid.core.builds.application.review_groups import ReviewIndex
+from squid.core.builds.application.review_groups import CleanupQuestion, ReviewIndex
 from squid.core.builds.archive import preview_type, retained_bytes
 from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.timing import TimingConvention
@@ -390,6 +390,7 @@ class CatalogueIssue(BaseModel):
     calculated: int | None
     conflict: bool
     notes: list[str]
+    questions: list[CleanupQuestion]
     sources: list[IssueSource]
     attachments: list[IssueAttachment]
     images: list[str]
@@ -406,8 +407,8 @@ class CatalogueIssue(BaseModel):
 async def catalogue_issue(application: Application, caller: CurrentCaller, build_id: FromPath[int]) -> CatalogueIssue:
     """Read the evidence for a published catalogue issue."""
     caller.require_account_id()
-    build = await issue_build(application.builds, build_id)
-    position, sources, shared = await application.build_moderation.issue_evidence(build)
+    build = await published_build(application.builds, build_id)
+    evidence = await application.build_moderation.issue_evidence(build)
     gallery = await application.published_build_media.gallery(build) if application.published_build_media else []
     size = build.pictured_size
     return CatalogueIssue(
@@ -420,7 +421,7 @@ async def catalogue_issue(application: Application, caller: CurrentCaller, build
         description=build.description,
         credits=list(build.creators_ign),
         timings={field: ticks for field, ticks, _ in build.timings()},
-        position=position,
+        position=evidence.position,
         width=size.dimensions[0],
         height=size.dimensions[1],
         depth=size.dimensions[2],
@@ -428,11 +429,12 @@ async def catalogue_issue(application: Application, caller: CurrentCaller, build
         calculated=size.calculated_volume,
         conflict=size.volume_conflict,
         notes=build.extra_info.get("inference_review_notes", []),
-        sources=sources,
+        questions=evidence.questions,
+        sources=evidence.sources,
         attachments=[
             IssueAttachment(
                 identity=f["attachment_id"],
-                shared_with=shared[f["attachment_id"]],
+                shared_with=evidence.shared[f["attachment_id"]],
                 filename=f["filename"],
                 detail=f["detail"],
                 mime=preview_type(f["filename"]),
@@ -461,7 +463,7 @@ async def issue_file(
 ) -> Response[bytes]:
     """Preview a verified original still awaiting a decision at this revision."""
     caller.require_account_id()
-    build = await issue_build(application.builds, build_id)
+    build = await published_build(application.builds, build_id)
     files = build.extra_info.get("attachment_failures", [])
     if revision != build.revision or not 0 <= index < len(files):
         raise NotFoundError

@@ -3099,3 +3099,4 @@ files-split-cancel = 不拆分
 files-moved = 已移至新作品
 files-new-ready = 新作品在完成之前是草稿。其文件已附上，且不会过期。
 files-new-open = 完成新作品
+questions-excerpt = 描述写道：“{ $text }”

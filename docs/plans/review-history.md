@@ -29,10 +29,10 @@ use their workflow queries. The other views read [retained records](../../squid/
 | --- | --- | --- |
 | Submissions | Open builds and edits needing a decision, vote or reply, or whose passed edit was never applied | With author and Decided. A submission link with `review_session_id` shows a past round and its result separately from the current status. |
 | Attention | Drafts needing help | Live only. Drafts can expire, be discarded or return to the inbox. |
-| Cleanup: Files and Questions | Unsorted files by post, builds whose post and facts disagree, and doors without the sizes they support | Recent actions shows recorded catalogue issue edits and revision numbers. Ordinary edits can clear an issue too. |
+| Cleanup: Files and Questions | Unsorted files by post, builds whose post and facts disagree, what the description cleanup asked, and doors without the sizes they support | Recent actions shows recorded catalogue issue edits and revision numbers. Ordinary edits can clear an issue too. Answers to the description cleanup are under Reports. |
 | Cleanup: One-off tags | Unmatched tag names that only one build uses and nobody proposed | With the Tags history: each saved row is a tag decision. |
 | Corrections | Unapplied, unexpired proposals | Applied and expired proposals with field comparisons. |
-| Reports | Open reports grouped by subject and kind | Individual actioned or dismissed reports. A resolution ID connects reports handled together, including takedowns across kinds. |
+| Reports | Members' open reports grouped by subject and kind | Individual actioned or dismissed reports. A resolution ID connects reports handled together, including takedowns across kinds. |
 | Versions | Pending results grouped by build and release | Settled results with their shared decision and settlement ID. |
 | Tags | Unresolved names and pending proposals | Every decision on a name, proposal or community tag, with per-build results. Separate filters show proposals by current moderation status. |
 | Claims | Pending claims | Approved and rejected claims with the original selection and granted subset. Linked identities stay in the pending review form. |

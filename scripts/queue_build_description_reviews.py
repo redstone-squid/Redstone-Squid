@@ -1,4 +1,4 @@
-"""Queue unresolved build descriptions in the catalogue's existing Reports inbox."""
+"""Queue unresolved build descriptions as questions under Cleanup in the review queues."""
 
 import argparse
 import asyncio

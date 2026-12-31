@@ -72636,6 +72636,12 @@
             },
             "type": "array"
           },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/CleanupQuestion"
+            },
+            "type": "array"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/IssueSource"
@@ -72675,6 +72681,7 @@
           "images",
           "notes",
           "position",
+          "questions",
           "reported",
           "revision",
           "sources",
@@ -73368,6 +73375,28 @@
           "verified_at"
         ],
         "title": "ClaimantIdentity"
+      },
+      "CleanupQuestion": {
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "excerpt": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "CleanupQuestion"
       },
       "CliDeviceResponse": {
         "properties": {
@@ -86565,6 +86594,12 @@
             },
             "type": "array"
           },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/CleanupQuestion"
+            },
+            "type": "array"
+          },
           "conflict": {
             "type": "boolean"
           }
@@ -86577,6 +86612,7 @@
           "date",
           "id",
           "notes",
+          "questions",
           "revision",
           "sources"
         ],
@@ -89309,6 +89345,17 @@
             },
             "type": "array",
             "default": []
+          },
+          "questions": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "enum": [
+              "actioned",
+              "dismissed",
+              null
+            ]
           },
           "size": {
             "oneOf": [

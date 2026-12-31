@@ -6,7 +6,7 @@ from uuid import UUID, uuid5
 
 from pydantic import BaseModel, Field
 
-from squid.core.builds.application.issues import issue_build
+from squid.core.builds.application.issues import published_build
 from squid.core.builds.application.services import BuildService
 from squid.core.builds.archive import preview_type, retained_bytes
 from squid.core.errors import ValidationError
@@ -54,10 +54,10 @@ class BuildSplits:
 
         The files stay open on their builds until a review settles them.
         """
-        source = await issue_build(self._builds, build_id)
+        source = await published_build(self._builds, build_id)
         chosen = []
         for file in files:
-            holder = await issue_build(self._builds, file.build_id)
+            holder = await published_build(self._builds, file.build_id)
             failures = holder.extra_info.get("attachment_failures", [])
             failure = next((item for item in failures if item["attachment_id"] == file.attachment), None)
             mime = None if failure is None else preview_type(failure["filename"])

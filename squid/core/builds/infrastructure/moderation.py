@@ -5,13 +5,14 @@ from collections.abc import Callable
 from uuid import UUID
 
 from sqlalchemy import BigInteger, NotNullable, func, insert, or_, select, update
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from whenever import Instant
 
 from squid.core.builds.application.issues import PreviousReview
 from squid.core.builds.application.moderation import PAGE_SIZE, DoorMissingFacts, Inbox, Queue, ReviewItem
-from squid.core.builds.application.review_groups import QueueBuild
+from squid.core.builds.application.review_groups import CleanupQuestion, QueueBuild
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_needs import MissingDoorFact
 from squid.core.builds.domain.events import BuildEdited
@@ -23,6 +24,8 @@ from squid.core.media.models import BuildImageMirror
 from squid.core.messages.models import Message
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
+from squid.core.reports.domain import ReportStatus
+from squid.core.reports.models import CatalogueReport
 from squid.core.schematics.models import BuildSchematic
 from squid.core.submissions.application.reviews import SubmissionStatus
 from squid.core.submissions.models.reviews import BuildSubmission
@@ -34,7 +37,9 @@ _CONFLICT = (
 )
 _NOTES = func.jsonb_array_length(Build.extra_info["inference_review_notes"]) > 0
 _ATTACHMENTS = func.jsonb_array_length(Build.extra_info["attachment_failures"]) > 0
-_ISSUE = (Build.submission_status == BuildStatus.APPROVED) & (_CONFLICT | _NOTES | _ATTACHMENTS)
+_OPEN_QUESTION = (CatalogueReport.status == ReportStatus.OPEN) & CatalogueReport.cleanup_revision.is_not(None)
+_QUESTIONS = select(CatalogueReport.id).where(CatalogueReport.build_id == Build.id, _OPEN_QUESTION).exists()
+_ISSUE = (Build.submission_status == BuildStatus.APPROVED) & (_CONFLICT | _NOTES | _ATTACHMENTS | _QUESTIONS)
 
 
 class PostgresModeration:
@@ -102,6 +107,11 @@ class PostgresModeration:
             .where(BuildSourceMessage.build_id == Build.id)
             .scalar_subquery()
         )
+        questions = (
+            select(func.array_agg(aggregate_order_by(CatalogueReport.note, CatalogueReport.id)))
+            .where(CatalogueReport.build_id == Build.id, _OPEN_QUESTION)
+            .scalar_subquery()
+        )
         rows = await self._session().execute(
             select(
                 Build.id,
@@ -111,6 +121,7 @@ class PostgresModeration:
                 messages,
                 Build.extra_info["attachment_failures"],
                 Build.extra_info["inference_review_notes"],
+                questions,
                 _CONFLICT,
             )
             .where(_ISSUE)
@@ -125,10 +136,36 @@ class PostgresModeration:
                 sources=[str(message) for message in links or []],
                 attachments=[f["attachment_id"] for f in files or []],
                 notes=notes or [],
+                questions=[CleanupQuestion.from_note(note) for note in asked or []],
                 conflict=bool(conflict),
             )
-            for key, revision, date, names, links, files, notes, conflict in rows
+            for key, revision, date, names, links, files, notes, asked, conflict in rows
         ]
+
+    async def questions(self, build_id: int) -> list[CleanupQuestion]:
+        notes = await self._session().scalars(
+            select(CatalogueReport.note)
+            .where(CatalogueReport.build_id == build_id, _OPEN_QUESTION)
+            .order_by(CatalogueReport.id)
+        )
+        return [CleanupQuestion.from_note(note or "") for note in notes]
+
+    async def close_questions(self, build_id: int, status: ReportStatus, reviewer: int, receipt: UUID) -> None:
+        await self._session().execute(
+            update(CatalogueReport)
+            .where(CatalogueReport.build_id == build_id, _OPEN_QUESTION)
+            .values(status=status, reviewer_id=reviewer, resolved_at=func.now(), resolution_id=receipt)
+        )
+
+    async def reopen_questions(self, receipt: UUID, reviewer: int) -> bool:
+        """Reopen what a save closed, and say whether it had closed any."""
+        reopened = await self._session().scalars(
+            update(CatalogueReport)
+            .where(CatalogueReport.resolution_id == receipt, CatalogueReport.reviewer_id == reviewer)
+            .values(status=ReportStatus.OPEN, reviewer_id=None, resolved_at=None, resolution_id=None)
+            .returning(CatalogueReport.id)
+        )
+        return bool(reopened.all())
 
     async def shared_attachments(self, build: Build) -> dict[str, list[int]]:
         candidates: dict[str, list[int]] = {

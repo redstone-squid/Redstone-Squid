@@ -61,10 +61,12 @@ class PostgresCatalogueReportRepository:
         return report_id
 
     def _group_keys(self):
+        # Staff answer the description cleanup's own questions elsewhere, unless a member reported the same.
         return (
             select(_GROUP[0], _GROUP[1].label("subject_id"))
             .where(CatalogueReport.status == ReportStatus.OPEN)
             .group_by(*_GROUP)
+            .having(func.bool_or(CatalogueReport.cleanup_revision.is_(None)))
             .order_by(func.min(CatalogueReport.id))
         )
 

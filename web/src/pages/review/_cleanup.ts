@@ -24,7 +24,13 @@ import {
   reviewQueueItems,
   submissionDraftCreate,
 } from "@/generated/sdk.gen";
-import type { BuildDetail, CatalogueIssue, ReviewItem, ReviewPatch } from "@/generated/types.gen";
+import type {
+  BuildDetail,
+  CatalogueIssue,
+  QueueBuild,
+  ReviewItem,
+  ReviewPatch,
+} from "@/generated/types.gen";
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages-workspace.gen";
 import { draftRoute } from "@/navigation/builds";
@@ -305,9 +311,12 @@ export async function loadFiles(context: Context) {
   };
 }
 
+const isAsked = ({ notes, questions, conflict }: QueueBuild) =>
+  notes.length > 0 || questions.length > 0 || conflict;
+
 type Question = {
   build: BuildDetail;
-  /** What the catalogue import couldn't settle, and the evidence for it. Null for a door without its sizes. */
+  /** What the import or the description cleanup couldn't settle, and the evidence for it. Null for a door without its sizes. */
   issue: CatalogueIssue | null;
   needs: NonNullable<ReviewItem["needs"]>;
 };
@@ -320,7 +329,7 @@ export async function loadQuestions(context: Context) {
   const cleanup = cleanupPage(context, questionsRoute);
   const { client, headers, page, at } = cleanup;
   const index = await load(catalogueReviewIndex({ client, headers }));
-  const asked = index.builds.filter(({ notes, conflict }) => notes.length > 0 || conflict);
+  const asked = index.builds.filter(isAsked);
   const start = Math.floor((page - 1) / LISTED) * LISTED;
   const doors = (offset: number, page_size: number) =>
     load(
@@ -382,17 +391,21 @@ export async function loadQuestions(context: Context) {
       }
       if (failure === null) {
         const resolve = issue.notes.map((_, note) => note);
-        // The last note takes the build out of the queue unless its volumes still disagree.
+        const questions =
+          issue.questions.length === 0
+            ? null
+            : form.text("action") === "answer"
+              ? "actioned"
+              : "dismissed";
+        // This takes the build out of the queue unless its volumes still disagree.
         const receipt =
-          resolve.length > 0
-            ? await save(client, writes, [{ build_id: build.id, revision, resolve }])
+          resolve.length > 0 || questions !== null
+            ? await save(client, writes, [{ build_id: build.id, revision, resolve, questions }])
             : null;
         const corrected = revision !== build.revision;
         const saved = corrected || receipt !== null;
         const after = await load(catalogueReviewIndex({ client, headers }));
-        const stays = after.builds.some(
-          (item) => item.id === build.id && (item.notes.length > 0 || item.conflict),
-        );
+        const stays = after.builds.some((item) => item.id === build.id && isAsked(item));
         return context.redirect(
           at(stays ? (page % total) + 1 : page, {
             done: saved ? "saved" : undefined,
@@ -408,10 +421,10 @@ export async function loadQuestions(context: Context) {
   }
   const view = cleanup.view(total);
   const rows = [
-    ...asked.slice(view.list.start, view.list.end).map(({ id: build_id, notes }) => ({
+    ...asked.slice(view.list.start, view.list.end).map(({ id: build_id, notes, questions }) => ({
       id: build_id,
       title: `#${build_id}`,
-      detail: notes[0] ?? m.issueConflict(),
+      detail: notes[0] ?? questions[0]?.question ?? m.issueConflict(),
     })),
     ...listed.items.flatMap(({ build: listedDoor }) =>
       listedDoor

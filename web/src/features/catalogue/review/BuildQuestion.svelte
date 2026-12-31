@@ -89,6 +89,14 @@
       {/snippet}
     </PageHeader>
     {#each issue?.notes ?? [] as note, index (index)}<Notice tone="warning">{note}</Notice>{/each}
+    {#each issue?.questions ?? [] as { question, excerpt }, index (index)}
+      <Notice tone="warning">
+        <Layout pattern="stack" gap="xs">
+          <Text>{question}</Text>
+          {#if excerpt}<Text size="sm">{m.questionsExcerpt({ text: excerpt })}</Text>{/if}
+        </Layout>
+      </Notice>
+    {/each}
     {#if issue?.conflict}<Notice tone="warning">{m.issueConflict()}</Notice>{/if}
     {#if needs.length > 0}
       <Notice tone="warning"
@@ -106,7 +114,7 @@
             <Button type="submit" name="action" value="answer" variant="primary" size="sm"
               >{m.workspaceSave()}</Button
             >
-            {#if issue.notes.length > 0}<Text as="span" size="sm"
+            {#if issue.notes.length + issue.questions.length > 0}<Text as="span" size="sm"
                 ><InlineButton type="submit" name="action" value="unclear"
                   >{m.questionsUnclear()}</InlineButton
                 ></Text

@@ -1955,6 +1955,15 @@ function catalogueIssue(id: number) {
     calculated: 252,
     conflict: false,
     notes: id === 2 ? ["The post says 0.4 s to close, but its reply says 0.6 s."] : [],
+    questions:
+      id === 2
+        ? [
+            {
+              question: "Decide whether the floor counts towards the volume.",
+              excerpt: "40 blocks excluding floor; 50 including floor.",
+            },
+          ]
+        : [],
     sources: [
       {
         link: "https://discord.com/channels/1/2/3",
@@ -2169,6 +2178,7 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
         sources: ["3"],
         attachments: ["first", "second"],
         notes,
+        questions: catalogueIssue(id).questions,
         conflict: false,
       });
       return json({

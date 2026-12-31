@@ -59,6 +59,7 @@ test("a moderator corrects and approves a submission, takes a meme down and maps
   await expect(page.getByRole("link", { name: workspace.filesNewOpen("en") })).toBeVisible();
   await page.getByRole("link", { name: m.reviewTabQuestions("en") }).click();
   await expect(page.getByText("its reply says 0.6 s").first()).toBeVisible();
+  await expect(page.getByText("whether the floor counts")).toBeVisible();
   await expect(page).toPassAxe();
 
   await page.getByRole("link", { name: m.reviewTabNames("en") }).click();

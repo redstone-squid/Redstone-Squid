@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from squid.core.actors import Actor
 from squid.core.builds.application.issues import PreparedReview, PreviousReview, ReviewBatch, ReviewCandidate
 from squid.core.builds.application.ports import BuildUnitOfWork
-from squid.core.builds.application.review_groups import QueueBuild, ReviewIndex
+from squid.core.builds.application.review_groups import CleanupQuestion, QueueBuild, ReviewIndex
 from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_needs import MissingDoorFact
@@ -29,6 +29,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_REJECT,
     BUILD_SUBMISSION_VIEW_PENDING,
 )
+from squid.core.reports.domain import ReportStatus
 from squid.core.unit_of_work import UnitOfWorkFactory
 
 PAGE_SIZE = 4
@@ -70,6 +71,17 @@ class IssueSource(BaseModel):
     content: str | None
 
 
+@dataclass(frozen=True, slots=True)
+class IssueEvidence:
+    position: int
+    """Its one-based place in the queue."""
+    sources: list[IssueSource]
+    """Its Discord posts, in submission order."""
+    shared: dict[str, list[int]]
+    """The other builds each unsorted file is open on."""
+    questions: list[CleanupQuestion]
+
+
 class ModerationRepository(Protocol):
     async def inbox(self, category: Queue, offset: int) -> Inbox: ...
     async def issues(self, selector: PageSelector, page_size: int) -> Page[int]: ...
@@ -79,6 +91,9 @@ class ModerationRepository(Protocol):
     async def queue_builds(self) -> list[QueueBuild]: ...
     async def shared_attachments(self, build: Build) -> dict[str, list[int]]: ...
     async def source_contents(self, build_id: int) -> dict[int, str | None]: ...
+    async def questions(self, build_id: int) -> list[CleanupQuestion]: ...
+    async def close_questions(self, build_id: int, status: ReportStatus, reviewer: int, receipt: UUID) -> None: ...
+    async def reopen_questions(self, receipt: UUID, reviewer: int) -> bool: ...
     async def copy_credits(self, keep: Build, duplicate: Build) -> None: ...
 
 
@@ -181,12 +196,10 @@ class BuildModeration:
         async with self._factory() as uow:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
             previous = await uow.moderation.previous_reviews(receipt, self._actor.require_account_id())
-        if not previous:
-            raise NotFoundError
-        await self._save_reviews([await state.restore(builds) for state in previous], undo=True)
+        await self._save_reviews([await state.restore(builds) for state in previous], undoing=receipt)
 
     async def _save_reviews(
-        self, prepared: list[PreparedReview], *, evidence: Build | None = None, undo: bool = False
+        self, prepared: list[PreparedReview], *, evidence: Build | None = None, undoing: UUID | None = None
     ) -> UUID:
         actor = self._actor.require_account_id()
         receipt = uuid4()
@@ -195,6 +208,9 @@ class BuildModeration:
             checked.append(evidence)
         async with self._factory() as uow:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
+            # A save that only answered a question changed no build.
+            if undoing and not await uow.moderation.reopen_questions(undoing, actor) and not prepared:
+                raise NotFoundError
             for build in sorted(checked, key=lambda b: b.id):
                 current = await uow.builds.get_for_update(build.id)
                 if (
@@ -207,19 +223,26 @@ class BuildModeration:
                     )
             async with uow.builds.editing(
                 actor=actor,
-                source="catalogue_issue_undo" if undo else "catalogue_issue_batch",
+                source="catalogue_issue_batch" if undoing is None else "catalogue_issue_undo",
                 correlation_kind="catalogue_review",
                 correlation_id=str(receipt),
             ):
                 for item in prepared:
-                    await uow.builds.save(item.build)
+                    if item.changed:
+                        await uow.builds.save(item.build)
                     if item.files:
                         await uow.builds.apply_files(item.build, item.files, actor)
+                    if item.questions:
+                        await uow.moderation.close_questions(item.build.id, item.questions, actor, receipt)
             await uow.commit()
         return receipt
 
-    async def issue_evidence(self, build: Build) -> tuple[int, list[IssueSource], dict[str, list[int]]]:
-        """Return the one-based queue position and server sources in submission order."""
+    async def issue_evidence(self, build: Build) -> IssueEvidence:
+        """Read what staff decide a queued build's issues by.
+
+        Raises:
+            NotFoundError: The build has no open issue.
+        """
         async with self._factory() as uow:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
             position = await uow.moderation.issue_position(build.id)
@@ -228,7 +251,12 @@ class BuildModeration:
             links = [(ref.id, link) for ref in build.source_messages if (link := ref.link) is not None]
             contents = await uow.moderation.source_contents(build.id) if links else {}
             sources = [IssueSource(link=link, content=contents.get(key)) for key, link in links]
-            return position, sources, await uow.moderation.shared_attachments(build)
+            return IssueEvidence(
+                position,
+                sources,
+                await uow.moderation.shared_attachments(build),
+                await uow.moderation.questions(build.id),
+            )
 
     async def preview(self, keep: int, duplicate: int) -> DuplicatePair:
         async with self._factory() as uow:

@@ -3,7 +3,7 @@
 import asyncio
 import hashlib
 from dataclasses import dataclass, replace
-from typing import cast
+from typing import Literal, cast
 from uuid import UUID, uuid5
 
 from pydantic import BaseModel, Field, JsonValue
@@ -21,20 +21,13 @@ from squid.core.errors import NotFoundError, ValidationError
 from squid.core.media.application.jobs import MediaProcessingJobService, MediaUploadSubmission, ReviewedUpload
 from squid.core.media.domain import MediaKind
 from squid.core.media.domain.jobs import MediaJobStatus
+from squid.core.reports.domain import ReportStatus
 from squid.core.submissions.domain.build_edit import DraftFileEdit, EditFileSelection
 
 
-async def issue_build(builds: BuildService, key: int) -> Build:
+async def published_build(builds: BuildService, key: int) -> Build:
     build = await builds.get(key)
-    if (
-        build is None
-        or build.submission_status != BuildStatus.APPROVED
-        or not (
-            build.pictured_size.volume_conflict
-            or build.extra_info.get("attachment_failures")
-            or build.extra_info.get("inference_review_notes")
-        )
-    ):
+    if build is None or build.submission_status != BuildStatus.APPROVED:
         raise NotFoundError
     return build
 
@@ -91,6 +84,9 @@ class ReviewTiming(BaseModel):
 class PreparedReview:
     build: Build
     files: DraftFileEdit | None = None
+    questions: ReportStatus | None = None
+    changed: bool = True
+    """Whether to save the build, which a review that only answers questions leaves alone."""
 
 
 class ReviewPatch(BaseModel, extra="forbid"):
@@ -99,16 +95,19 @@ class ReviewPatch(BaseModel, extra="forbid"):
     assign: list[str] = []
     exclude: dict[str, str] = {}
     resolve: list[int] = []
+    questions: Literal[ReportStatus.ACTIONED, ReportStatus.DISMISSED] | None = None
+    """How to close the description cleanup's questions about the build, if at all."""
     size: ReviewSize | None = None
     timing: ReviewTiming | None = None
 
     async def prepare(self, builds: BuildService, jobs: MediaProcessingJobService | None) -> PreparedReview | None:
-        build = await issue_build(builds, self.build_id)
+        build = await published_build(builds, self.build_id)
         if self.revision != build.revision:
             raise BuildRevisionMismatchError(self.build_id, expected=self.revision, current=build.revision)
         info = build.extra_info.copy()
         requested = set(self.assign) | self.exclude.keys()
-        if not (requested or self.resolve or self.size or self.timing):
+        changed = bool(requested or self.resolve or self.size or self.timing)
+        if not (changed or self.questions):
             raise ValidationError
         if len(requested) != len(self.assign) + len(self.exclude) or any(
             not reason.strip() or len(reason) > 400 for reason in self.exclude.values()
@@ -154,7 +153,7 @@ class ReviewPatch(BaseModel, extra="forbid"):
         if self.timing or self.size:
             await builds.prepare_edit(build, replace(BuildState.of(build), spec=spec))
 
-        result = PreparedReview(build)
+        result = PreparedReview(build, questions=self.questions, changed=changed)
         if selected:
             uploads = []
             resolutions = list(info.get("attachment_resolutions", []))

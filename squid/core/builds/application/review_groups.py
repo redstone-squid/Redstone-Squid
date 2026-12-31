@@ -42,6 +42,22 @@ _TOPICS = [
 ]
 
 
+class CleanupQuestion(BaseModel):
+    """What the description cleanup asked staff to decide, and the text of the description it is about."""
+
+    question: str
+    excerpt: str | None = None
+
+    @classmethod
+    def from_note(cls, note: str) -> CleanupQuestion:
+        """Read a note `scripts/queue_build_description_reviews.py` filed, without the facts it repeats."""
+        _, asked, rest = note.partition("\nDecision needed: ")
+        if not asked:
+            return cls(question=note)
+        question, _, excerpt = rest.partition("\n\n")
+        return cls(question=question, excerpt=excerpt or None)
+
+
 class QueueBuild(BaseModel):
     id: int
     revision: int
@@ -50,6 +66,7 @@ class QueueBuild(BaseModel):
     sources: list[str]
     attachments: list[str]
     notes: list[str]
+    questions: list[CleanupQuestion]
     conflict: bool
 
 
