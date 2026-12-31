@@ -429,13 +429,14 @@ class PollComposer(Screen[None]):
         else:
             self.posted = True
 
-    def posted_notice(self) -> ui.semantic.Status:
+    def posted_notice(self, request: Request | None = None) -> ui.semantic.Status:
         """Confirm the poll. A worker sends its card, so there is no message to link yet."""
         channel = mention(self.channel_id, kind="channel")
         if self.draft.starts:
             when = ui.timestamp(self.draft.starts.to_stdlib())
+            command = (request or self).mention("polls")
             return ui.status(
-                tr(t"poll-scheduled = Scheduled for {when} in {channel}. Manage it in /polls."), tone=ui.Tone.SUCCESS
+                tr(t"poll-scheduled = Scheduled for {when} in {channel}. Manage it in {command}."), tone=ui.Tone.SUCCESS
             )
         return ui.status(
             tr(t"poll-posted = Posting poll in {channel}…"),

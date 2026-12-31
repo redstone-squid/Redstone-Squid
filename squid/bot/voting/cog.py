@@ -315,7 +315,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         if edit is None and composer.ready and not composer.shortened and not preview:
             await composer.post()
             if composer.posted:
-                return Response(composer.posted_notice(), audience="personal")
+                return Response(composer.posted_notice(request), audience="personal")
         return composer
 
     @sd.command(

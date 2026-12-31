@@ -4488,7 +4488,7 @@ poll-review-why = Some poll messages were deleted or are inaccessible.
 
 poll-schedule-stale = This schedule has changed or already opened.
 
-poll-scheduled = Scheduled for { $when } in { $channel }. Manage it in /polls.
+poll-scheduled = Scheduled for { $when } in { $channel }. Manage it in { $command }.
 
 poll-setup-duration-out-of-range = Voting must last between 1 minute and 30 days.
 
