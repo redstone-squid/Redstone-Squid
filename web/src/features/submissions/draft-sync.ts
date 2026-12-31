@@ -52,6 +52,11 @@ export type DraftSyncOptions = {
   transport: DraftTransport;
   /** The draft exists only in this page until the first edit or `save()` creates it. */
   unsaved?: boolean;
+  /**
+   * Keep edits in this tab, stored under this name, instead of sending them as they are made.
+   * They go out with `flush()`, which an upload also calls.
+   */
+  hold?: string;
   onChange: (snapshot: DraftSnapshot) => void;
   /** Called once an unsaved draft is saved, with the draft it became. */
   onSaved?: (draft: StoredDraftResponse) => void;
@@ -114,11 +119,18 @@ export class DraftSync {
     const saved = this.#read(this.#storageKey);
     const restored = saved === undefined ? undefined : (JSON.parse(saved) as Saved);
     if (restored) {
-      this.#inFlight = restored.inFlight;
-      this.#pending = new Map(restored.pending.map((op) => [op.field_id, op]));
+      const held = options.hold !== undefined;
+      // Held edits can come back to another draft of the same build, which never saw the batch.
+      this.#inFlight = held ? null : restored.inFlight;
+      this.#pending = new Map(
+        [...(held ? (restored.inFlight?.operations ?? []) : []), ...restored.pending].map((op) => [
+          op.field_id,
+          op,
+        ]),
+      );
       for (const op of restored.conflicts ?? []) this.#conflicts.set(op.field_id, op);
     }
-    if (restored && this.unsent) {
+    if (restored && this.unsent && options.hold === undefined) {
       // The saved base may be older than the page's draft; sending against it then conflicts
       // and rebases, which needs the answers that base had.
       this.#revision = restored.revision;
@@ -147,6 +159,11 @@ export class DraftSync {
   /** The draft's ID, which saving can change to that of the owner's existing draft. */
   get id(): string {
     return this.#id;
+  }
+
+  /** What this tab keeps the draft's edits under. */
+  get key(): string {
+    return this.#options.hold ?? this.#id;
   }
 
   /**
@@ -287,13 +304,16 @@ export class DraftSync {
    * online, and ask before leaving while edits are unsent or in conflict. Returns the cleanup.
    */
   connect(target: Window): () => void {
-    const online = (): void => void this.flush();
+    const held = this.#options.hold !== undefined;
+    const online = (): void => {
+      if (!held) void this.flush();
+    };
     const leaving = (event: BeforeUnloadEvent): void => {
       if (this.unsent || this.#conflicts.size > 0) event.preventDefault();
     };
     target.addEventListener("online", online);
     target.addEventListener("beforeunload", leaving);
-    if (this.unsent) void this.flush();
+    if (this.unsent && !held) void this.flush();
     return () => {
       clearTimeout(this.#timer);
       target.removeEventListener("online", online);
@@ -367,6 +387,7 @@ export class DraftSync {
   }
 
   #schedule(delay: number): void {
+    if (this.#options.hold !== undefined) return;
     clearTimeout(this.#timer);
     this.#timer = setTimeout(() => void this.flush(), delay);
   }
@@ -388,7 +409,7 @@ export class DraftSync {
   }
 
   get #storageKey(): string {
-    return `squid:draft:${this.#id}`;
+    return `squid:draft:${this.key}`;
   }
 
   // Storage can throw when the visitor blocks site data; the queue then just isn't mirrored.

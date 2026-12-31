@@ -9,18 +9,11 @@
   import DraftSharing from "./DraftSharing.svelte";
   import Eye from "@lucide/svelte/icons/eye";
   import Pencil from "@lucide/svelte/icons/pencil";
-  import { partition } from "es-toolkit";
   import Dimensions from "./Dimensions.svelte";
   import { onMount, tick, untrack, type Snippet } from "svelte";
-  import { SvelteSet } from "svelte/reactivity";
   import { ApiError } from "@/api-client/api-error";
   import { BrowserApi, errorMessage } from "@/api-client/mutation";
-  import type {
-    DraftMediaListResponse,
-    DraftSchematicResponse,
-    FormManifestResponse,
-    StoredDraftResponse,
-  } from "@/generated/types.gen";
+  import type { FormManifestResponse, StoredDraftResponse } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import { submissionOriginLabel } from "@/locales/vocabulary.gen";
@@ -44,33 +37,23 @@
   import DraftEditChanges from "./DraftEditChanges.svelte";
   import EditSchematics from "./EditSchematics.svelte";
   import DraftCategory from "./DraftCategory.svelte";
-  import DraftField from "./DraftField.svelte";
+  import DraftFieldCell from "./DraftFieldCell.svelte";
   import DraftPreview from "./DraftPreview.svelte";
   import DraftRecords from "./DraftRecords.svelte";
-  import DraftCompatibility from "./DraftCompatibility.svelte";
-  import DraftTags from "./DraftTags.svelte";
   import DraftTimings from "./DraftTimings.svelte";
-  import { DraftActions } from "./draft-actions.svelte";
-  import { DraftAnswers } from "./draft-answers.svelte";
   import { formCards } from "./draft-layout";
   import {
-    DraftForm,
     FILES_ANCHOR,
-    WEB_CAPABILITIES,
+    SCHEMATIC_RIGHTS,
     fieldAnchor,
-    readStrings,
     cardAnchor,
     type DraftField as Field,
     type OptionSets,
   } from "./draft-form";
   import DraftChecklist from "./DraftChecklist.svelte";
-  import { compatibilityConflicts, validateDraft } from "./draft-validation";
-  import { EditChanges } from "./edit-changes.svelte";
   import type { EditTarget } from "./edit-target";
-  import { OPENING_AXES, readAxis, readExpansion, type Opening } from "./expansion";
-  import { publicLookups } from "./public-lookups";
-  import { SchematicSuggestions } from "./schematic-suggestions.svelte";
-  import { DraftSync, draftTransport, type DraftSnapshot, type SyncStatus } from "./draft-sync";
+  import { DraftSession, type DraftFiles } from "./draft-session.svelte";
+  import type { SyncStatus } from "./draft-sync";
 
   /**
    * The draft editor: the schematic and media, then the form's sections in the manifest's
@@ -94,7 +77,7 @@
     options: OptionSets;
     categoryLabel: string;
     edit?: EditTarget;
-    files?: { schematics: DraftSchematicResponse[]; media: DraftMediaListResponse };
+    files?: DraftFiles;
     records?: Snippet;
     recordsUrl?: string;
     preview?: Snippet;
@@ -116,91 +99,38 @@
     generatedTitle,
   }: Props = $props();
 
-  const SCHEMATIC_RIGHTS = new Set([
-    "schematic_visibility",
-    "schematic_license",
-    "rights_attestation",
-  ]);
-
   /** Width in pixels from which the preview sits beside the form; Tailwind's `@5xl`. */
   const WIDE_EDITOR = 1024;
 
-  // Saving replaces the address but not the page, so the editor tracks the draft from here.
-  const opened = untrack(() => ({ draft, unsaved }));
-  const form = untrack(() => new DraftForm(manifest, draft, options));
   const api = untrack(() => new BrowserApi(baseUrl));
-  let draftId = $state(opened.draft.id);
-  let saved = $state(!opened.unsaved);
-  const sync = new DraftSync(opened.draft, {
-    transport: draftTransport(
-      api,
-      opened.unsaved
-        ? {
-            origin: "web",
-            category: opened.draft.category,
-            source_build_id: opened.draft.source_build_id,
-            client_capabilities: WEB_CAPABILITIES,
-          }
-        : undefined,
-    ),
-    unsaved: opened.unsaved,
-    onChange: (next) => (snapshot = next),
-    onSaved: (next) => {
-      draftId = next.id;
-      saved = true;
-      history.replaceState(history.state, "", draftRoute({ id: next.id }).href());
-    },
-    storage: typeof sessionStorage === "undefined" ? null : sessionStorage,
-  });
-  let snapshot = $state<DraftSnapshot>(sync.snapshot);
-  onMount(() => sync.connect(window));
-
-  const answers = new DraftAnswers({
-    form,
-    sync,
-    snapshot: () => snapshot,
-    editions: () => conflicts.selectedEditions,
-    error: (field): string | undefined => fieldError(field),
-    onEdit: (field) => draftActions.clearIssues(field.id),
-  });
   let view = $state<"edit" | "preview">("edit");
-  let attachments = $state<DraftAttachments>();
-  const changes = untrack(() => edit && new EditChanges(edit, baseUrl));
-  const draftActions = new DraftActions({
-    api,
-    sync,
-    changes,
-    attachments: () => attachments,
-    blocked: (): boolean => held,
-    // What stopped the submission is explained beside the form, which the preview can hide.
-    onStopped: () => (view = "edit"),
-  });
-
-  onMount(() => changes?.restore(draftId));
-  $effect(() => changes?.keep(draftId));
-
-  const owner = $derived(draft.viewer.role !== "editor");
-  const readonly = $derived(!draft.viewer.can_edit || draftActions.submitting);
-  const values = $derived(snapshot.values);
-  const additions = $derived(attachments?.selection());
-  // Only a draft with a schematic is asked how to share it.
-  const sharesSchematic = $derived(
-    additions !== undefined
-      ? additions.schematics.length > 0
-      : (files?.schematics ?? []).some((item) => !item.discarded),
+  const session = untrack(
+    () =>
+      new DraftSession({
+        api,
+        baseUrl,
+        draft,
+        unsaved,
+        manifest,
+        options,
+        edit,
+        files,
+        // Saving replaces the address but not the page.
+        onSaved: (next) =>
+          history.replaceState(history.state, "", draftRoute({ id: next.id }).href()),
+        // What stopped the submission is explained beside the form, which the preview can hide.
+        onStopped: () => (view = "edit"),
+      }),
   );
-  const visible = (field: Field) =>
-    form.visible(field, values) && (sharesSchematic || !SCHEMATIC_RIGHTS.has(field.id));
-  const visibleFields = $derived(
-    form.sections.flatMap((section) => section.fields.filter(visible)),
-  );
-  // Companions render inside their owner's control.
-  const shownFields = $derived(visibleFields.filter((field) => !form.companion(field)));
-  /**
-   * The detail fields that are open; the others show as their toggle button alone. One with a
-   * problem stays open.
-   */
-  const openDetails = new SvelteSet<string>();
+  const { form, sync, answers, changes, suggestions, owner, openDetails } = session;
+  const draftActions = session.actions;
+  onMount(() => session.connect());
+  $effect(() => session.keep());
+
+  const snapshot = $derived(session.snapshot);
+  const values = $derived(session.values);
+  const readonly = $derived(session.readonly);
+  const { draftId, saved, additions, shownFields } = $derived(session);
   const links = $derived(files ? shownFields.filter((field) => field.id === "links") : []);
   const publishing = $derived(
     files ? shownFields.filter((field) => SCHEMATIC_RIGHTS.has(field.id)) : [],
@@ -212,14 +142,6 @@
       shownFields.filter((field) => !publishing.includes(field) && !links.includes(field)),
     ),
   );
-  function issue(field: Field) {
-    return (
-      fieldError(field) !== undefined ||
-      answers.unsaved.has(field.id) ||
-      snapshot.conflicts.has(field.id)
-    );
-  }
-
   async function focusField(id: string) {
     view = "edit";
     const field = shownFields.find((item) => fieldAnchor(item.id) === id);
@@ -231,95 +153,13 @@
       preventScroll: true,
     });
   }
-  const unresolved = $derived(draft.unresolved_fields ?? []);
-  const conflicts = $derived(
-    compatibilityConflicts(form, values, visibleFields, edit?.testedReleases),
-  );
-  const { blockers, held, fieldError } = $derived(
-    validateDraft({
-      form,
-      fields: shownFields,
-      snapshot,
-      local: answers.unsaved,
-      attempted: draftActions.attempted,
-      attemptIssues: draftActions.issues,
-      unresolved,
-      compatibilityIssues: conflicts.compatibilityIssues,
-    }),
-  );
+  const { blockers } = $derived(session.validation);
 
-  const measured = $derived(
-    (["opening_width", "opening_height", "opening_depth"] as const).map((id) => {
-      const size = values[id];
-      return typeof size === "number" && Number.isInteger(size) && size > 0 ? size : null;
-    }) as Opening,
-  );
-  const restrictions = form.field("restrictions");
-  /** The restrictions the question about a door's sizes sets, which the picker leaves out. */
-  const tiers =
-    restrictions && form.field("door_form")
-      ? form.options(restrictions).filter((option) => option.door_form != null)
-      : [];
-  const isTier = (tag: string) => tiers.some((option) => option.value === tag);
-  const [tierTags, pickedTags] = $derived(partition(readStrings(values.restrictions), isTier));
-  const lookups = publicLookups(api, opened.draft.source_build_id);
-  const expansion = {
-    get measured() {
-      return measured;
-    },
-    get unbounded() {
-      const document = readExpansion(values.door_expansion);
-      return OPENING_AXES.some((axis) => {
-        const size = readAxis(document, axis);
-        return size.kind === "adjustable" && size.maximum_kind === "unbounded";
-      });
-    },
-    tiers,
-    get tags() {
-      return tierTags;
-    },
-    ontags: (next: string[]) => {
-      if (restrictions) answers.edit(restrictions, [...pickedTags, ...next], "now");
-    },
-    review: lookups.reviewExpansion,
-  };
-
-  function approximate(field: Field) {
-    const flag = form.companionOf(field.approximate_field);
-    return (
-      flag && {
-        checked: answers.value(flag) === true,
-        onchange: (checked: boolean) => answers.edit(flag, checked || null, "now"),
-      }
-    );
-  }
-
-  function proposals(field: Field) {
-    const names = form.companionOf(field.proposals_field);
-    return (
-      names && {
-        names: readStrings(answers.value(names)),
-        onchange: (next: string[]) => answers.edit(names, next, "now"),
-      }
-    );
-  }
-
-  // Answers the draft came with and fields staff asked about start open.
-  untrack(() => {
-    for (const field of shownFields)
-      if (
-        (field.detail || field.control === "duration") &&
-        (form.display(field, answers.value(field)) !== null ||
-          edit?.requested?.fields[field.id] !== undefined)
-      )
-        openDetails.add(field.id);
-  });
   // A field opened by its problem stays open while the reader fixes it.
   $effect(() => {
-    for (const field of shownFields) if (issue(field)) openDetails.add(field.id);
+    for (const field of shownFields) if (session.issue(field)) openDetails.add(field.id);
   });
 
-  const suggestions = new SchematicSuggestions(answers, visible);
   const measuredFields = $derived(shownFields.filter((field) => suggestions.filled(field)));
 
   /** The saved revision, or null while answers are unsent. */
@@ -644,7 +484,7 @@
               <EditSchematics {changes} adding={newSchematics} {owner} disabled={readonly} />
             {/if}
             <DraftAttachments
-              bind:this={attachments}
+              bind:this={session.attachments}
               published={changes?.media.map((item) => ({ ...item, removable: owner }))}
               onpublished={togglePublished}
               {baseUrl}
@@ -670,7 +510,8 @@
                   <Button
                     size="sm"
                     disabled={readonly}
-                    onclick={() => suggestions.undo(visibleFields)}>{m.draftMeasuredUndo()}</Button
+                    onclick={() => suggestions.undo(session.visibleFields)}
+                    >{m.draftMeasuredUndo()}</Button
                   >
                 {/snippet}
               </Notice>
@@ -692,7 +533,7 @@
                 more={card.more}
                 category={draft.category}
                 {openDetails}
-                {issue}
+                issue={(field) => session.issue(field)}
                 {fieldCell}
               />
             </Layout>
@@ -702,10 +543,8 @@
         {#if edit && changes}
           <DraftEditChanges
             name={edit.name}
-            category={edit.category}
-            answers={form.changes(draft.source_answers ?? {}, values)}
+            diff={session.diff}
             {changes}
-            {additions}
             canComment={owner && draft.viewer.can_edit}
             {readonly}
           />
@@ -733,71 +572,5 @@
 {/snippet}
 
 {#snippet fieldCell(field: Field, tabled = false, axis?: string, calculated?: string)}
-  <div id={fieldAnchor(field.id)} tabindex="-1" onfocusout={() => void sync.flush()}>
-    <Layout pattern="stack" gap="xs">
-      {#if field.id === "community_tags"}
-        <DraftTags {answers} {field} disabled={readonly} />
-      {:else if field.control === "compatibility"}
-        <DraftCompatibility
-          {answers}
-          {field}
-          {conflicts}
-          submitting={edit === undefined}
-          reportsHref={edit && `${edit.href.replace(/#.*$/, "")}#versions`}
-          disabled={readonly}
-        />
-      {:else}
-        {@const restricts = field === restrictions}
-        <DraftField
-          {baseUrl}
-          {form}
-          {field}
-          {tabled}
-          {axis}
-          {calculated}
-          measured={suggestions.filled(field)}
-          value={restricts ? pickedTags : answers.value(field)}
-          choices={answers.available(field).filter((option) => !restricts || !isTier(option.value))}
-          error={fieldError(field)}
-          disabled={readonly}
-          onedit={(value, when) =>
-            answers.edit(field, restricts ? [...tierTags, ...readStrings(value)] : value, when)}
-          onerror={(message) => answers.reject(field, message)}
-          approximate={approximate(field)}
-          proposals={proposals(field)}
-          {expansion}
-          builds={lookups.builds}
-        />
-      {/if}
-      {#each [field, ...form.companions(field)] as item (item.id)}
-        {#if edit?.requested?.fields[item.id]}
-          <Notice tone="warning">{edit.requested.fields[item.id]}</Notice>
-        {/if}
-      {/each}
-      {#each [field, ...form.companions(field)] as item (item.id)}
-        {#if snapshot.conflicts.has(item.id)}
-          <Notice
-            tone="warning"
-            title={item === field
-              ? m.draftConflictTitle()
-              : m.draftConflictField({ field: item.label })}
-          >
-            <Text>
-              {m.draftConflictTheirs({
-                value: form.display(item, values[item.id]) ?? m.draftEmpty(),
-              })}
-            </Text>
-            {#snippet actions()}
-              <Button size="sm" onclick={() => sync.resolve(item.id, "mine")}>
-                {m.draftConflictMine()}
-              </Button>
-              <Button size="sm" variant="quiet" onclick={() => sync.resolve(item.id, "theirs")}>
-                {m.draftConflictUseTheirs()}
-              </Button>
-            {/snippet}
-          </Notice>
-        {/if}
-      {/each}
-    </Layout>
-  </div>
+  <DraftFieldCell {session} {baseUrl} {field} {tabled} {axis} {calculated} />
 {/snippet}

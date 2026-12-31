@@ -32,6 +32,13 @@ const INLINE_OPTIONS = 7;
 /** Answers the community tag picker also fills in. */
 const TAG_ANSWERS = ["new_community_tags", "measurements"];
 
+/** The questions about sharing a new build's schematic. */
+export const SCHEMATIC_RIGHTS: ReadonlySet<string> = new Set([
+  "schematic_visibility",
+  "schematic_license",
+  "rights_attestation",
+]);
+
 /** The texts of a picker's list. */
 export const pickerLabels = (create?: (name: string) => string) => ({
   toggle: m.draftShowOptions(),

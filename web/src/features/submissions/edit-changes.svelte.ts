@@ -3,13 +3,17 @@ import type {
   EditFileSelection,
   FormFieldResponse,
   SchematicRightsPolicy,
+  SchematicSharing,
   SchematicSharingChange,
   SchematicSharingSummary,
   SubmissionSchematicLicense,
   SubmissionSchematicVisibility,
 } from "@/generated/types.gen";
+import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
-import { mediaSource } from "./draft-form";
+import { schematicLicenseLabel } from "@/locales/vocabulary.gen";
+import type { AttachmentSelection } from "./draft-actions.svelte";
+import { mediaSource, type DraftForm } from "./draft-form";
 import type { EditTarget } from "./edit-target";
 
 /** What an edit does to a schematic the build already has. */
@@ -20,6 +24,13 @@ export type SharingPlan = {
 };
 
 const KEEP: SharingPlan = { action: "keep", license: null, attested: false };
+
+const sharingLabel = (sharing: SchematicSharing, license: SubmissionSchematicLicense | null) =>
+  sharing === "view"
+    ? m.draftSchematicView()
+    : sharing === "public" && license !== null
+      ? m.draftSchematicPublic({ license: schematicLicenseLabel(license) })
+      : m.draftSchematicReviewers();
 
 type KeptChanges = {
   comment: string;
@@ -172,6 +183,45 @@ export class EditChanges {
     this.removedMedia = this.removedMedia.includes(id)
       ? this.removedMedia.filter((item) => item !== id)
       : [...this.removedMedia, id];
+  }
+
+  /** Everything the edit changes, as `Diff` rows: its category, `answers`, files and their sharing. */
+  diff(answers: ReturnType<DraftForm["changes"]>, additions?: AttachmentSelection) {
+    const removed = this.media.filter((item) => item.status === "removed");
+    const rows = [...answers];
+    if (this.#edit.category)
+      rows.unshift({ label: m.draftCategory(), ...this.#edit.category, kind: "changed" });
+    for (const [label, deleted, added] of [
+      [m.draftMedia(), removed, additions?.media ?? []],
+      [
+        m.draftSchematic(),
+        this.planned.flatMap(({ item, plan }) =>
+          plan.action === "remove" ? [{ name: m.draftSchematicNumber({ id: item.id }) }] : [],
+        ),
+        additions?.schematics ?? [],
+      ],
+    ] as const) {
+      if (deleted.length > 0 || added.length > 0)
+        rows.push({
+          label,
+          before: deleted.length > 0 ? formatList(deleted.map((item) => item.name)) : null,
+          after: added.length > 0 ? formatList([...added]) : null,
+          kind: deleted.length === 0 ? "added" : added.length === 0 ? "removed" : "changed",
+        });
+    }
+    for (const { item, plan } of this.planned) {
+      if (plan.action === "remove") continue;
+      rows.push({
+        label: m.draftSchematicDownloads({ name: m.draftSchematicNumber({ id: item.id }) }),
+        before: sharingLabel(item.sharing, item.license),
+        after: sharingLabel(
+          plan.action === "publish" ? "public" : plan.action === "view" ? "view" : "reviewers",
+          plan.license,
+        ),
+        kind: "changed",
+      });
+    }
+    return rows;
   }
 
   /**

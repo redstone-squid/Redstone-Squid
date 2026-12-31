@@ -12,7 +12,7 @@ import { draftRoute, myBuildsRoute } from "@/navigation/builds";
 import { WEB_CAPABILITIES } from "./draft-form";
 import type { DraftSync } from "./draft-sync";
 import type { EditChanges } from "./edit-changes.svelte";
-import { finalizedPath } from "./finalization";
+import { finalizedPath, type FinalizationOutcome } from "./finalization";
 
 /** The names of a draft's files, without removed ones. */
 export type AttachmentSelection = {
@@ -36,6 +36,10 @@ type Options = {
   blocked: () => boolean;
   /** Called when a submission ends without leaving the page. */
   onStopped: () => void;
+  /** Takes over from opening the submission or build the finished draft led to. */
+  onFinished?: (outcome: FinalizationOutcome) => void;
+  /** Takes over from opening the user's builds once the draft is deleted. */
+  onDiscarded?: () => void;
 };
 
 /** Submitting, updating, copying and deleting a draft, with what the page shows about each. */
@@ -142,8 +146,9 @@ export class DraftActions {
     );
     const path = finalizedPath(data);
     if (path !== null) {
-      changes?.forget(sync.id);
-      location.assign(path);
+      changes?.forget(sync.key);
+      if (this.#options.onFinished) this.#options.onFinished(data);
+      else location.assign(path);
       return true;
     }
     if ("status" in data && (data.status === "needs_attention" || data.status === "dead")) {
@@ -211,7 +216,7 @@ export class DraftActions {
     }
   }
 
-  /** Delete the draft and go to the user's builds. Rethrows a failure for `ConfirmDialog`. */
+  /** Delete the draft, then go to the user's builds. Rethrows a failure for `ConfirmDialog`. */
   async discard(): Promise<void> {
     const { api, sync, changes } = this.#options;
     try {
@@ -225,7 +230,8 @@ export class DraftActions {
       throw caught;
     }
     sync.clear();
-    changes?.forget(sync.id);
-    location.assign(myBuildsRoute.href({ query: { done: "deleted" } }));
+    changes?.forget(sync.key);
+    if (this.#options.onDiscarded) this.#options.onDiscarded();
+    else location.assign(myBuildsRoute.href({ query: { done: "deleted" } }));
   }
 }
