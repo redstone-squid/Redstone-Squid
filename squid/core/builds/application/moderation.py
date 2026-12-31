@@ -3,12 +3,15 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
+from uuid import UUID, uuid4
 
 from pydantic import BaseModel
 
 from squid.core.actors import Actor
+from squid.core.builds.application.issues import PreparedReview, PreviousReview, ReviewBatch, ReviewCandidate
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.application.review_groups import QueueBuild, ReviewIndex
+from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_needs import MissingDoorFact
 from squid.core.builds.errors import BuildRevisionMismatchError
@@ -18,6 +21,7 @@ from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subj
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.errors import NotFoundError, ValidationError
 from squid.core.i18n import tr
+from squid.core.media.application.jobs import MediaProcessingJobService
 from squid.core.pagination import Page, PageSelector, offset_page
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
@@ -71,6 +75,7 @@ class ModerationRepository(Protocol):
     async def issues(self, selector: PageSelector, page_size: int) -> Page[int]: ...
     async def issue_position(self, build_id: int) -> int | None: ...
     async def door_needs(self) -> list[DoorMissingFacts]: ...
+    async def previous_reviews(self, receipt: UUID, actor: int) -> list[PreviousReview]: ...
     async def queue_builds(self) -> list[QueueBuild]: ...
     async def shared_attachments(self, build: Build) -> dict[str, list[int]]: ...
     async def source_contents(self, build_id: int) -> dict[int, str | None]: ...
@@ -132,6 +137,86 @@ class BuildModeration:
         async with self._factory() as uow:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
             return ReviewIndex.from_builds(await uow.moderation.queue_builds())
+
+    async def review_batch(
+        self, batch: ReviewBatch, builds: BuildService, jobs: MediaProcessingJobService | None
+    ) -> UUID | None:
+        await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT)
+        if len({c.build_id for c in batch.changes}) != len(batch.changes):
+            raise ValidationError
+        # Start every requested upload before returning to poll. Nothing is published until all are ready.
+        ready = []
+        for change in batch.changes:
+            result = await change.prepare(builds, jobs)
+            if result:
+                ready.append(result)
+        if len(ready) != len(batch.changes):
+            return None
+        return await self._save_reviews(ready)
+
+    async def add_candidate(self, request: ReviewCandidate, builds: BuildService) -> UUID:
+        """Extend the candidate list using an open original, never a caller-supplied filename."""
+        await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT)
+        source = await builds.get(request.source)
+        target = await builds.get(request.target)
+        if not source or not target or not target.source_submission_draft_id:
+            raise NotFoundError
+        for build, revision in ((source, request.source_revision), (target, request.target_revision)):
+            if build.submission_status != BuildStatus.APPROVED:
+                raise NotFoundError
+            if build.revision != revision:
+                raise BuildRevisionMismatchError(build.id, expected=revision, current=build.revision)
+        file = next(
+            (f for f in source.extra_info.get("attachment_failures", []) if f["attachment_id"] == request.attachment),
+            None,
+        )
+        pending = target.extra_info.get("attachment_failures", [])
+        if not file or any(f["attachment_id"] == request.attachment for f in pending):
+            raise ValidationError
+        target.extra_info = target.extra_info.copy()
+        target.extra_info["attachment_failures"] = [*pending, file]
+        return await self._save_reviews([PreparedReview(target)], evidence=source)
+
+    async def undo_reviews(self, receipt: UUID, builds: BuildService) -> None:
+        async with self._factory() as uow:
+            await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
+            previous = await uow.moderation.previous_reviews(receipt, self._actor.require_account_id())
+        if not previous:
+            raise NotFoundError
+        await self._save_reviews([await state.restore(builds) for state in previous], undo=True)
+
+    async def _save_reviews(
+        self, prepared: list[PreparedReview], *, evidence: Build | None = None, undo: bool = False
+    ) -> UUID:
+        actor = self._actor.require_account_id()
+        receipt = uuid4()
+        checked = [item.build for item in prepared]
+        if evidence:
+            checked.append(evidence)
+        async with self._factory() as uow:
+            await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
+            for build in sorted(checked, key=lambda b: b.id):
+                current = await uow.builds.get_for_update(build.id)
+                if (
+                    not current
+                    or current.revision != build.revision
+                    or current.submission_status != BuildStatus.APPROVED
+                ):
+                    raise BuildRevisionMismatchError(
+                        build.id, expected=build.revision, current=current.revision if current else None
+                    )
+            async with uow.builds.editing(
+                actor=actor,
+                source="catalogue_issue_undo" if undo else "catalogue_issue_batch",
+                correlation_kind="catalogue_review",
+                correlation_id=str(receipt),
+            ):
+                for item in prepared:
+                    await uow.builds.save(item.build)
+                    if item.files:
+                        await uow.builds.apply_files(item.build, item.files, actor)
+            await uow.commit()
+        return receipt
 
     async def issue_evidence(self, build: Build) -> tuple[int, list[IssueSource], dict[str, list[int]]]:
         """Return the one-based queue position and server sources in submission order."""

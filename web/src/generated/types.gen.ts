@@ -750,6 +750,8 @@ export type CaseNotification = {
  */
 export type CatalogueIssue = {
     category: BuildKind;
+    convention?: TimingConvention | null;
+    fixed?: boolean;
     id: number;
     revision: number;
     title: string;
@@ -2978,6 +2980,7 @@ export type IntakeStatus = 'pending' | 'ready' | 'failed' | 'discarded';
  * IssueAttachment
  */
 export type IssueAttachment = {
+    identity: string;
     shared_with?: Array<number>;
     filename: string;
     detail: string;
@@ -4478,6 +4481,20 @@ export type PublicServerSummary = {
 export type PublishedRecordLookup = DoorPointQuery | DoorRecordQuery;
 
 /**
+ * QueueBuild
+ */
+export type QueueBuild = {
+    id: number;
+    revision: number;
+    date: string;
+    creators: Array<string>;
+    sources: Array<string>;
+    attachments: Array<string>;
+    notes: Array<string>;
+    conflict: boolean;
+};
+
+/**
  * QueueLinks
  */
 export type QueueLinks = {
@@ -5259,6 +5276,42 @@ export type RestrictionGroup = {
 };
 
 /**
+ * ReviewBatch
+ */
+export type ReviewBatch = {
+    changes: Array<ReviewPatch>;
+};
+
+/**
+ * ReviewCandidate
+ */
+export type ReviewCandidate = {
+    source: number;
+    source_revision: number;
+    attachment: string;
+    target: number;
+    target_revision: number;
+};
+
+/**
+ * ReviewGroup
+ */
+export type ReviewGroup = {
+    topic: ReviewTopic;
+    builds: Array<number>;
+    count: number;
+    notes?: Array<number>;
+};
+
+/**
+ * ReviewIndex
+ */
+export type ReviewIndex = {
+    builds: Array<QueueBuild>;
+    groups: Array<ReviewGroup>;
+};
+
+/**
  * ReviewItem
  */
 export type ReviewItem = {
@@ -5276,6 +5329,28 @@ export type ReviewItem = {
  * A vote that reviews a build: its submission or an edit to it.
  */
 export type ReviewKind = 'build' | 'build_edit';
+
+/**
+ * ReviewPatch
+ */
+export type ReviewPatch = {
+    build_id: number;
+    revision: number;
+    assign?: Array<string>;
+    exclude?: {
+        [key: string]: string;
+    };
+    resolve?: Array<number>;
+    size?: ReviewSize | null;
+    timing?: ReviewTiming | null;
+};
+
+/**
+ * ReviewReceipt
+ */
+export type ReviewReceipt = {
+    receipt: string | null;
+};
 
 /**
  * ReviewRecord
@@ -5301,11 +5376,35 @@ export type ReviewRecord = {
 };
 
 /**
+ * ReviewSize
+ */
+export type ReviewSize = {
+    width: number;
+    height: number;
+    depth: number;
+    reported: number | null;
+};
+
+/**
  * ReviewSort
  *
  * Review listing orders. Session IDs follow creation.
  */
 export type ReviewSort = 'id' | 'decided' | 'newest' | 'oldest';
+
+/**
+ * ReviewTiming
+ */
+export type ReviewTiming = {
+    opening: number | null;
+    closing: number | null;
+    convention: TimingConvention | null;
+};
+
+/**
+ * ReviewTopic
+ */
+export type ReviewTopic = 'attachments' | 'size' | 'timings' | 'variants' | 'type' | 'restrictions' | 'credits' | 'other';
 
 /**
  * ReviewVoteSummary
@@ -17565,6 +17664,138 @@ export type RecordsDriftResponses = {
 };
 
 export type RecordsDriftResponse = RecordsDriftResponses[keyof RecordsDriftResponses];
+
+export type CatalogueReviewIndexData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/review-queues/catalogue';
+};
+
+export type CatalogueReviewIndexErrors = {
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CatalogueReviewIndexError = CatalogueReviewIndexErrors[keyof CatalogueReviewIndexErrors];
+
+export type CatalogueReviewIndexResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: ReviewIndex;
+};
+
+export type CatalogueReviewIndexResponse = CatalogueReviewIndexResponses[keyof CatalogueReviewIndexResponses];
+
+export type CatalogueReviewSaveData = {
+    body: ReviewBatch;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/review-queues/catalogue/save';
+};
+
+export type CatalogueReviewSaveErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CatalogueReviewSaveError = CatalogueReviewSaveErrors[keyof CatalogueReviewSaveErrors];
+
+export type CatalogueReviewSaveResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: ReviewReceipt;
+};
+
+export type CatalogueReviewSaveResponse = CatalogueReviewSaveResponses[keyof CatalogueReviewSaveResponses];
+
+export type CatalogueReviewCandidateData = {
+    body: ReviewCandidate;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/review-queues/catalogue/candidate';
+};
+
+export type CatalogueReviewCandidateErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CatalogueReviewCandidateError = CatalogueReviewCandidateErrors[keyof CatalogueReviewCandidateErrors];
+
+export type CatalogueReviewCandidateResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: ReviewReceipt;
+};
+
+export type CatalogueReviewCandidateResponse = CatalogueReviewCandidateResponses[keyof CatalogueReviewCandidateResponses];
+
+export type CatalogueReviewUndoData = {
+    body?: never;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        receipt: string;
+    };
+    query?: never;
+    url: '/v1/review-queues/catalogue/undo/{receipt}';
+};
+
+export type CatalogueReviewUndoErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CatalogueReviewUndoError = CatalogueReviewUndoErrors[keyof CatalogueReviewUndoErrors];
+
+export type CatalogueReviewUndoResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: void;
+};
+
+export type CatalogueReviewUndoResponse = CatalogueReviewUndoResponses[keyof CatalogueReviewUndoResponses];
 
 export type CatalogueMergeDuplicateData = {
     body: DuplicateDecision;

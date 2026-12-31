@@ -48,7 +48,14 @@
         conflict: true,
         notes: [m.storyEvidenceVideoMissing()],
         sources: [{ link: "#catalogueissues", content: m.storyMotionMeasured() }],
-        attachments: [{ filename: "copper-bolt.zip", detail: m.storyUploadFailed(), mime: null }],
+        attachments: [
+          {
+            identity: "example",
+            filename: "copper-bolt.zip",
+            detail: m.storyUploadFailed(),
+            mime: null,
+          },
+        ],
         images: ["/fixtures/copper-door.svg"],
         videos: [],
       }}

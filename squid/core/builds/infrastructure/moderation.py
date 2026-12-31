@@ -2,17 +2,20 @@
 
 import asyncio
 from collections.abc import Callable
+from uuid import UUID
 
 from sqlalchemy import BigInteger, NotNullable, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from whenever import Instant
 
+from squid.core.builds.application.issues import PreviousReview
 from squid.core.builds.application.moderation import PAGE_SIZE, DoorMissingFacts, Inbox, Queue, ReviewItem
 from squid.core.builds.application.review_groups import QueueBuild
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_needs import MissingDoorFact
 from squid.core.builds.domain.events import BuildEdited
+from squid.core.builds.history_models import BuildHistoryEntry, BuildHistorySnapshot
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build, BuildCredit, BuildLink, BuildSourceMessage, Door
 from squid.core.events.infrastructure.repository import publish_domain_event
@@ -74,14 +77,38 @@ class PostgresModeration:
         # The first look at every door's formulas can take a second.
         return await asyncio.to_thread(lacking)
 
+    async def previous_reviews(self, receipt: UUID, actor: int) -> list[PreviousReview]:
+        before = aliased(BuildHistorySnapshot)
+        after = aliased(BuildHistorySnapshot)
+        rows = await self._session().execute(
+            select(BuildHistoryEntry.build_id, after.build_revision, before.snapshot)
+            .join(before, before.id == BuildHistoryEntry.before_state_id)
+            .join(after, after.id == BuildHistoryEntry.after_state_id)
+            .where(
+                BuildHistoryEntry.actor_account_id == actor,
+                BuildHistoryEntry.source == "catalogue_issue_batch",
+                BuildHistoryEntry.correlation_kind == "catalogue_review",
+                BuildHistoryEntry.correlation_id == str(receipt),
+            )
+        )
+        return [PreviousReview(key, revision, snapshot) for key, revision, snapshot in rows]
+
     async def queue_builds(self) -> list[QueueBuild]:
         creators = select(func.array_agg(BuildCredit.name)).where(BuildCredit.build_id == Build.id).scalar_subquery()
+        messages = (
+            select(func.array_agg(BuildSourceMessage.message_id))
+            .join(Message, Message.id == BuildSourceMessage.message_id)
+            .where(Message.guild_id.is_not(None), Message.channel_id.is_not(None), Message.deleted_at.is_(None))
+            .where(BuildSourceMessage.build_id == Build.id)
+            .scalar_subquery()
+        )
         rows = await self._session().execute(
             select(
                 Build.id,
                 Build.revision,
                 Build.submission_time,
                 creators,
+                messages,
                 Build.extra_info["attachment_failures"],
                 Build.extra_info["inference_review_notes"],
                 _CONFLICT,
@@ -95,11 +122,12 @@ class PostgresModeration:
                 revision=revision,
                 date=str(date)[:10] if date else "",
                 creators=names or [],
+                sources=[str(message) for message in links or []],
                 attachments=[f["attachment_id"] for f in files or []],
                 notes=notes or [],
                 conflict=bool(conflict),
             )
-            for key, revision, date, names, files, notes, conflict in rows
+            for key, revision, date, names, links, files, notes, conflict in rows
         ]
 
     async def shared_attachments(self, build: Build) -> dict[str, list[int]]:

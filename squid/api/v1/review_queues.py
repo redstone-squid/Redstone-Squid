@@ -2,6 +2,7 @@
 
 import asyncio
 from typing import Literal, Self
+from uuid import UUID
 
 from litestar import Response, Router, get, post
 from litestar.params import FromPath, FromQuery, JSONBody
@@ -15,11 +16,14 @@ from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, 
 from squid.api.private_responses import PRIVATE_RESPONSE
 from squid.api.security import requires
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.builds.application.issues import IssueDecision, issue_build
+from squid.core.builds.application.issues import IssueDecision, ReviewBatch, ReviewCandidate, issue_build
 from squid.core.builds.application.moderation import IssueSource
 from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.builds.application.review_groups import ReviewIndex
 from squid.core.builds.archive import preview_type, retained_bytes
 from squid.core.builds.domain.models import BuildKind
+from squid.core.builds.domain.timing import TimingConvention
+from squid.core.builds.models import Door
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.conversations.domain import MESSAGE_LIMIT
 from squid.core.conversations.reasons import ReasonChoice
@@ -348,6 +352,7 @@ async def list_history(
 
 
 class IssueAttachment(BaseModel):
+    identity: str
     shared_with: list[int] = Field(default_factory=list)
     filename: str
     detail: str
@@ -356,6 +361,8 @@ class IssueAttachment(BaseModel):
 
 class CatalogueIssue(BaseModel):
     category: BuildKind
+    convention: TimingConvention | None = None
+    fixed: bool = True
     id: int
     revision: int
     title: str
@@ -392,6 +399,8 @@ async def catalogue_issue(application: Application, caller: CurrentCaller, build
     size = build.pictured_size
     return CatalogueIssue(
         category=build.category,
+        convention=build.timing_convention,
+        fixed=not isinstance(build, Door) or build.scaling is None,
         id=build_id,
         revision=build.revision,
         title=build.catalogue_name.reference,
@@ -409,6 +418,7 @@ async def catalogue_issue(application: Application, caller: CurrentCaller, build
         sources=sources,
         attachments=[
             IssueAttachment(
+                identity=f["attachment_id"],
                 shared_with=shared[f["attachment_id"]],
                 filename=f["filename"],
                 detail=f["detail"],
@@ -481,6 +491,72 @@ async def merge_duplicate(
     await application.build_moderation.merge_revisions(keep, duplicate, data.keep_revision, data.duplicate_revision)
 
 
+class ReviewReceipt(BaseModel):
+    receipt: UUID | None
+
+
+@get(
+    "/catalogue",
+    operation_id="catalogue_review_index",
+    security=[WEB, DEVICE],
+    guards=[requires(BUILD_SUBMISSION_EDIT)],
+    opt=contract(cli=transport_only(), scopes=(BUILD_SUBMISSION_EDIT.name,)),
+)
+async def review_index(application: Application, caller: CurrentCaller) -> ReviewIndex:
+    """Group open evidence for staff review."""
+    caller.require_account_id()
+    return await application.build_moderation.review_index()
+
+
+@post(
+    "/catalogue/save",
+    operation_id="catalogue_review_save",
+    security=[WEB_WRITE, DEVICE],
+    guards=[requires(BUILD_SUBMISSION_EDIT)],
+    opt=contract(cli=transport_only(), scopes=(BUILD_SUBMISSION_EDIT.name,)),
+    before_request=reserve_idempotent_before_request,
+    status_code=200,
+)
+async def review_save(application: Application, caller: CurrentCaller, data: JSONBody[ReviewBatch]) -> ReviewReceipt:
+    """Save the whole selection or return a null receipt while originals are processing."""
+    caller.require_account_id()
+    return ReviewReceipt(
+        receipt=await application.build_moderation.review_batch(data, application.builds, application.media_jobs)
+    )
+
+
+@post(
+    "/catalogue/candidate",
+    operation_id="catalogue_review_candidate",
+    security=[WEB_WRITE, DEVICE],
+    guards=[requires(BUILD_SUBMISSION_EDIT)],
+    opt=contract(cli=transport_only(), scopes=(BUILD_SUBMISSION_EDIT.name,)),
+    before_request=reserve_idempotent_before_request,
+    status_code=200,
+)
+async def review_candidate(
+    application: Application, caller: CurrentCaller, data: JSONBody[ReviewCandidate]
+) -> ReviewReceipt:
+    """Add a published build to the candidates for one pending file."""
+    caller.require_account_id()
+    return ReviewReceipt(receipt=await application.build_moderation.add_candidate(data, application.builds))
+
+
+@post(
+    "/catalogue/undo/{receipt:uuid}",
+    operation_id="catalogue_review_undo",
+    security=[WEB_WRITE, DEVICE],
+    guards=[requires(BUILD_SUBMISSION_EDIT)],
+    opt=contract(cli=transport_only(), scopes=(BUILD_SUBMISSION_EDIT.name,)),
+    before_request=reserve_idempotent_before_request,
+    status_code=204,
+)
+async def review_undo(application: Application, caller: CurrentCaller, receipt: FromPath[UUID]) -> None:
+    """Undo your own batch if all its revisions are still current."""
+    caller.require_account_id()
+    await application.build_moderation.undo_reviews(receipt, application.builds)
+
+
 class IssueResult(BaseModel):
     saved: bool
 
@@ -507,6 +583,10 @@ router = Router(
     tags=["catalogue"],
     opt={PRIVATE_RESPONSE: True},
     route_handlers=[
+        review_index,
+        review_save,
+        review_candidate,
+        review_undo,
         merge_duplicate,
         catalogue_issue,
         issue_file,

@@ -45326,6 +45326,438 @@
         ]
       }
     },
+    "/v1/review-queues/catalogue": {
+      "get": {
+        "tags": [
+          "catalogue"
+        ],
+        "summary": "ReviewIndex",
+        "description": "Group open evidence for staff review.",
+        "operationId": "catalogue_review_index",
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewIndex"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": []
+          },
+          {
+            "DeviceSession": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        },
+        "x-required-api-scopes": [
+          "build.submission.edit"
+        ]
+      }
+    },
+    "/v1/review-queues/catalogue/save": {
+      "post": {
+        "tags": [
+          "catalogue"
+        ],
+        "summary": "ReviewSave",
+        "description": "Save the whole selection or return a null receipt while originals are processing.",
+        "operationId": "catalogue_review_save",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewBatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewReceipt"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": [],
+            "CsrfToken": []
+          },
+          {
+            "DeviceSession": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        },
+        "x-required-api-scopes": [
+          "build.submission.edit"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7e]+$"
+            },
+            "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409."
+          }
+        ]
+      }
+    },
+    "/v1/review-queues/catalogue/candidate": {
+      "post": {
+        "tags": [
+          "catalogue"
+        ],
+        "summary": "ReviewCandidate",
+        "description": "Add a published build to the candidates for one pending file.",
+        "operationId": "catalogue_review_candidate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewCandidate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewReceipt"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": [],
+            "CsrfToken": []
+          },
+          {
+            "DeviceSession": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        },
+        "x-required-api-scopes": [
+          "build.submission.edit"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7e]+$"
+            },
+            "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409."
+          }
+        ]
+      }
+    },
+    "/v1/review-queues/catalogue/undo/{receipt}": {
+      "post": {
+        "tags": [
+          "catalogue"
+        ],
+        "summary": "ReviewUndo",
+        "description": "Undo your own batch if all its revisions are still current.",
+        "operationId": "catalogue_review_undo",
+        "parameters": [
+          {
+            "name": "receipt",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7e]+$"
+            },
+            "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Request fulfilled, nothing follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": [],
+            "CsrfToken": []
+          },
+          {
+            "DeviceSession": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        },
+        "x-required-api-scopes": [
+          "build.submission.edit"
+        ]
+      }
+    },
     "/v1/review-queues/duplicates/{keep}/{duplicate}": {
       "post": {
         "tags": [
@@ -71897,6 +72329,20 @@
           "category": {
             "$ref": "#/components/schemas/BuildKind"
           },
+          "convention": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimingConvention"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fixed": {
+            "type": "boolean",
+            "default": true
+          },
           "id": {
             "type": "integer"
           },
@@ -80310,6 +80756,9 @@
       },
       "IssueAttachment": {
         "properties": {
+          "identity": {
+            "type": "string"
+          },
           "shared_with": {
             "items": {
               "type": "integer"
@@ -80337,6 +80786,7 @@
         "required": [
           "detail",
           "filename",
+          "identity",
           "mime"
         ],
         "title": "IssueAttachment"
@@ -85864,6 +86314,58 @@
           }
         ]
       },
+      "QueueBuild": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "date": {
+            "type": "string"
+          },
+          "creators": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "attachments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "conflict": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "attachments",
+          "conflict",
+          "creators",
+          "date",
+          "id",
+          "notes",
+          "revision",
+          "sources"
+        ],
+        "title": "QueueBuild"
+      },
       "QueueLinks": {
         "properties": {
           "key": {
@@ -88398,6 +88900,103 @@
         ],
         "title": "RestrictionGroup"
       },
+      "ReviewBatch": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewPatch"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "title": "ReviewBatch"
+      },
+      "ReviewCandidate": {
+        "properties": {
+          "source": {
+            "type": "integer"
+          },
+          "source_revision": {
+            "type": "integer"
+          },
+          "attachment": {
+            "type": "string"
+          },
+          "target": {
+            "type": "integer"
+          },
+          "target_revision": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "attachment",
+          "source",
+          "source_revision",
+          "target",
+          "target_revision"
+        ],
+        "title": "ReviewCandidate"
+      },
+      "ReviewGroup": {
+        "properties": {
+          "topic": {
+            "$ref": "#/components/schemas/ReviewTopic"
+          },
+          "builds": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "notes": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "builds",
+          "count",
+          "topic"
+        ],
+        "title": "ReviewGroup"
+      },
+      "ReviewIndex": {
+        "properties": {
+          "builds": {
+            "items": {
+              "$ref": "#/components/schemas/QueueBuild"
+            },
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewGroup"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "builds",
+          "groups"
+        ],
+        "title": "ReviewIndex"
+      },
       "ReviewItem": {
         "properties": {
           "id": {
@@ -88453,6 +89052,85 @@
         ],
         "title": "ReviewKind",
         "description": "A vote that reviews a build: its submission or an edit to it."
+      },
+      "ReviewPatch": {
+        "properties": {
+          "build_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0
+          },
+          "revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0
+          },
+          "assign": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
+          "exclude": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "default": {}
+          },
+          "resolve": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "default": []
+          },
+          "size": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReviewSize"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timing": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReviewTiming"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_id",
+          "revision"
+        ],
+        "title": "ReviewPatch"
+      },
+      "ReviewReceipt": {
+        "properties": {
+          "receipt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "receipt"
+        ],
+        "title": "ReviewReceipt"
       },
       "ReviewRecord": {
         "properties": {
@@ -88603,6 +89281,44 @@
         ],
         "title": "ReviewRecord"
       },
+      "ReviewSize": {
+        "properties": {
+          "width": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "exclusiveMinimum": 0.0
+          },
+          "height": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "exclusiveMinimum": 0.0
+          },
+          "depth": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "exclusiveMinimum": 0.0
+          },
+          "reported": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maximum": 1000000000000000000
+          }
+        },
+        "type": "object",
+        "required": [
+          "depth",
+          "height",
+          "reported",
+          "width"
+        ],
+        "title": "ReviewSize"
+      },
       "ReviewSort": {
         "type": "string",
         "enum": [
@@ -88614,6 +89330,63 @@
         "title": "ReviewSort",
         "description": "Review listing orders. Session IDs follow creation.",
         "default": "newest"
+      },
+      "ReviewTiming": {
+        "properties": {
+          "opening": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maximum": 1000000
+          },
+          "closing": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maximum": 1000000
+          },
+          "convention": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimingConvention"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "closing",
+          "convention",
+          "opening"
+        ],
+        "title": "ReviewTiming"
+      },
+      "ReviewTopic": {
+        "type": "string",
+        "enum": [
+          "attachments",
+          "size",
+          "timings",
+          "variants",
+          "type",
+          "restrictions",
+          "credits",
+          "other"
+        ],
+        "title": "ReviewTopic"
       },
       "ReviewVoteSummary": {
         "properties": {

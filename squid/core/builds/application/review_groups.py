@@ -47,6 +47,7 @@ class QueueBuild(BaseModel):
     revision: int
     date: str
     creators: list[str]
+    sources: list[str]
     attachments: list[str]
     notes: list[str]
     conflict: bool
