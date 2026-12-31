@@ -33,7 +33,7 @@ from tests.support.settings import FakeSettingsUnitOfWork, settings_state
 # sleeping task or timer still counts as pending work. Parallel test workers can starve the loop past the default
 # 5s without anything being stuck, but a later horizon makes settles wait in real time for poll and view timers.
 # Every environment gets SETTLE_TIMEOUT, and the patched checks look only IDLE_HORIZON ahead.
-# TODO(simcord#): remove once SimCord can configure the two separately.
+# TODO(simcord#59): remove once SimCord can configure the two separately.
 if importlib.metadata.version("simcord") != "5.0.1":
     msg = "Check that the SimCord settle patch in tests/e2e/discord/environment.py still applies."
     raise RuntimeError(msg)
