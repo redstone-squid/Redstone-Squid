@@ -36,6 +36,12 @@ class Reason:
     """Whether staff may point at the edit-form fields to fix."""
     system: bool = False
     """Recorded by Squid itself, such as a vote outcome; staff cannot choose it."""
+    retired: bool = False
+    """No longer offered, but still shown where it was given."""
+
+    @property
+    def offered(self) -> bool:
+        return not self.system and not self.retired
 
 
 _CHANGE = frozenset({ReasonUse.REQUEST_CHANGES, ReasonUse.REJECT})
@@ -54,11 +60,19 @@ REASONS: Mapping[str, Reason] = {
             fields=True,
         ),
         Reason(
+            "details",
+            tr(t"reason-details = Wrong details"),
+            tr(t"reason-details-guidance = Correct or complete the build's details."),
+            _CHANGE | {ReasonUse.TAKE_DOWN},
+            fields=True,
+        ),
+        Reason(
             "incomplete",
             tr(t"reason-incomplete = Incomplete details"),
             tr(t"reason-incomplete-guidance = Fill in the details listed so reviewers can check the build."),
             _CHANGE,
             fields=True,
+            retired=True,
         ),
         Reason(
             "media",
@@ -66,6 +80,7 @@ REASONS: Mapping[str, Reason] = {
             tr(t"reason-media-guidance = Upload the images or videos again in a supported format."),
             _CHANGE,
             fields=True,
+            retired=True,
         ),
         Reason(
             "measurement",
@@ -73,6 +88,7 @@ REASONS: Mapping[str, Reason] = {
             tr(t"reason-measurement-guidance = Measure the listed values again in game and correct them."),
             _CHANGE,
             fields=True,
+            retired=True,
         ),
         Reason(
             "category",
@@ -80,13 +96,12 @@ REASONS: Mapping[str, Reason] = {
             tr(t"reason-category-guidance = Move the build to the category and restrictions it belongs in."),
             _CHANGE | {ReasonUse.TAKE_DOWN},
             fields=True,
+            retired=True,
         ),
         Reason(
             "rules",
-            tr(t"reason-rules = Outside the build rules"),
-            tr(
-                t"reason-rules-guidance = Read the rules for this category; a build that meets them can be submitted again."
-            ),
+            tr(t"reason-rules = Not allowed"),
+            tr(t"reason-rules-guidance = Read the rules before you submit again."),
             _REMOVE,
         ),
         Reason(
@@ -94,12 +109,14 @@ REASONS: Mapping[str, Reason] = {
             tr(t"reason-not-a-build = Not a working build"),
             tr(t"reason-not-a-build-guidance = Only submit builds that exist and work."),
             _REMOVE,
+            retired=True,
         ),
         Reason(
             "conduct",
             tr(t"reason-conduct = Breaks community rules"),
             tr(t"reason-conduct-guidance = Read the community rules before submitting again."),
             _REMOVE,
+            retired=True,
         ),
         Reason(
             "duplicate",
@@ -137,7 +154,7 @@ VOTER_REASONS = tuple(
     reason
     for reason in REASONS.values()
     # Voters cannot write the message that `other` needs.
-    if ReasonUse.REJECT in reason.uses and not reason.system and reason.code != "other"
+    if ReasonUse.REJECT in reason.uses and reason.offered and reason.code != "other"
 )
 """The reasons a voter may give for denying a build or edit."""
 
@@ -148,10 +165,9 @@ def suggested_reasons(build: Build, *, has_schematic: bool) -> tuple[str, ...]:
     These are the gaps the review inbox flags. Staff still choose; a suggestion is only a start.
     """
     gaps = {
-        "missing_evidence": not (build.links or build.source_messages or has_schematic),
-        "incomplete": not build.credits or build.lacks_size,
-        "measurement": build.pictured_size.volume_conflict,
-        "media": bool(build.extra_info.get("attachment_failures")),
+        "missing_evidence": not (build.links or build.source_messages or has_schematic)
+        or bool(build.extra_info.get("attachment_failures")),
+        "details": not build.credits or build.lacks_size or build.pictured_size.volume_conflict,
     }
     return tuple(code for code, missing in gaps.items() if missing)
 
@@ -193,7 +209,13 @@ def check_reasons(
     seen: dict[str, ReasonChoice] = {}
     for choice in choices:
         reason = REASONS.get(choice.code)
-        if reason is None or use not in reason.uses or (reason.system and not system) or choice.code in seen:
+        if (
+            reason is None
+            or use not in reason.uses
+            or reason.retired
+            or (reason.system and not system)
+            or choice.code in seen
+        ):
             raise ValidationError(tr(t"reason-unavailable = That reason cannot be given here."))
         if (choice.fields and not reason.fields) or not known.issuperset(choice.fields):
             raise ValidationError(tr(t"reason-fields = That reason cannot point at those fields."))

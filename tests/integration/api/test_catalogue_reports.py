@@ -180,7 +180,7 @@ async def test_taking_a_build_down_rejects_it_and_closes_its_reports(
     await reports(member_actor).submit(build.id, ReportKind.INCORRECT_DATA, note="Not 2x2")
 
     await reports(UserActor(account_id=moderator.id, is_bot_owner=True)).take_down(
-        build.id, [ReasonChoice(code="not_a_build")], "A meme"
+        build.id, [ReasonChoice(code="rules")], "A meme"
     )
 
     async with migrated_session_factory() as session:
@@ -198,7 +198,7 @@ async def test_taking_a_build_down_rejects_it_and_closes_its_reports(
     assert (entry.event, entry.body, entry.reasons) == (
         EventKind.REJECTED,
         "A meme",
-        (ReasonChoice(code="not_a_build"),),
+        (ReasonChoice(code="rules"),),
     )
 
 

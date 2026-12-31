@@ -282,7 +282,7 @@ class BrowserViews:
             [
                 ReasonOption(code=reason.code, uses=sorted(reason.uses), fields=reason.fields)
                 for reason in REASONS.values()
-                if not reason.system
+                if reason.offered
             ]
             if detail.can_reject
             else []

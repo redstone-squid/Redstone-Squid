@@ -97,7 +97,7 @@ export function submissionScenarios() {
           can_reject: true,
           reasons: [
             { code: "missing_evidence", uses: ["reject", "request_changes"], fields: true },
-            { code: "incomplete", uses: ["reject", "request_changes"], fields: true },
+            { code: "details", uses: ["reject", "request_changes"], fields: true },
             { code: "rules", uses: ["reject", "take_down"], fields: false },
             { code: "other", uses: ["reject", "request_changes", "take_down"], fields: false },
           ],

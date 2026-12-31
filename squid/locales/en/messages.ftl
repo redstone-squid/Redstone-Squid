@@ -4578,6 +4578,10 @@ reason-conduct = Breaks community rules
 
 reason-conduct-guidance = Read the community rules before submitting again.
 
+reason-details = Wrong details
+
+reason-details-guidance = Correct or complete the build's details.
+
 reason-duplicate = Duplicate
 
 reason-duplicate-guidance = This build is already in the catalogue, and its credits were kept.
@@ -4616,9 +4620,9 @@ reason-other-message = Explain the reason in a message.
 
 reason-required = Give at least one reason.
 
-reason-rules = Outside the build rules
+reason-rules = Not allowed
 
-reason-rules-guidance = Read the rules for this category; a build that meets them can be submitted again.
+reason-rules-guidance = Read the rules before you submit again.
 
 reason-unavailable = That reason cannot be given here.
 

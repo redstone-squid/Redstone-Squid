@@ -316,14 +316,14 @@ async def test_cast_vote_replaces_then_toggles_the_same_choice(
     inserted = await cast_ballot(repository, session_id, 7, "approve", "👍", 1.0)
     replaced = await cast_ballot(repository, session_id, 7, "deny", "👎", 1.0)
     explained = await transact(
-        repository, lambda uow: uow.votes.give_reasons(session_id, Voter.account(7), ["rules", "media"]), commit=True
+        repository, lambda uow: uow.votes.give_reasons(session_id, Voter.account(7), ["rules", "details"]), commit=True
     )
     reconsidered = await cast_ballot(repository, session_id, 7, "approve", "👍", 1.0)
     await cast_ballot(repository, session_id, 7, "deny", "👎", 1.0)
     removed = await cast_ballot(repository, session_id, 7, "deny", "👎", 1.0)
 
     assert explained is not None
-    assert explained.session.denial_reasons() == {"rules": 1, "media": 1}
+    assert explained.session.denial_reasons() == {"rules": 1, "details": 1}
     assert reconsidered is not None
     assert reconsidered.session.denial_reasons() == {}
     assert inserted is not None

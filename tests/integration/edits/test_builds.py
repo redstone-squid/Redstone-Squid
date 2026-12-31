@@ -618,7 +618,7 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
         before = await session.scalar(select(func.max(DomainEvent.id)))
     with pytest.raises(ValidationError):
         await reviews.decide(submission_id, build.revision, "request_changes", uuid4())
-    asked = [ReasonChoice(code="incomplete", fields=["description"])]
+    asked = [ReasonChoice(code="details", fields=["description"])]
     result = await reviews.decide(submission_id, build.revision, "request_changes", uuid4(), reasons=asked)
 
     assert result.submission.status == "changes_requested"
@@ -729,9 +729,9 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     assert [
         (item.kind, entry and entry.event, entry and entry.reasons) for item, entry in zip(inbox, entries, strict=True)
     ] == [
-        (NotificationKind.CASE_UPDATE, EventKind.CHANGES_REQUESTED, ("incomplete",)),
+        (NotificationKind.CASE_UPDATE, EventKind.CHANGES_REQUESTED, ("details",)),
         (NotificationKind.CASE_UPDATE, None, ()),
-        (NotificationKind.CASE_UPDATE, EventKind.CHANGES_REQUESTED, ("incomplete",)),
+        (NotificationKind.CASE_UPDATE, EventKind.CHANGES_REQUESTED, ("details",)),
         (NotificationKind.CASE_UPDATE, None, ()),
         (NotificationKind.BUILD_DENIED, EventKind.REJECTED, ("no_response",)),
     ]

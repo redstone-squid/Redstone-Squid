@@ -161,7 +161,7 @@ def _reason_options(use: ReasonUse) -> tuple[ui.forms.ChoiceOption[str], ...]:
     return tuple(
         ui.forms.ChoiceOption(reason.code, reason.title, reason.code)
         for reason in REASONS.values()
-        if use in reason.uses and not reason.system
+        if use in reason.uses and reason.offered
     )
 
 
