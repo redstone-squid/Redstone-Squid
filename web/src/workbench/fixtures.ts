@@ -893,7 +893,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
         category: "door",
         form: { kind: "fixed" },
         door_dimensions: { width: 5, height: 5, depth: 1 },
-        orientation: m.storyOrientationFlush(),
+        orientation: "Door",
         patterns: [m.storyFullSeamless()],
         visible_opening_time: 6,
         visible_closing_time: 9,
