@@ -89,6 +89,32 @@ class PostgresRecordCandidateRepository:
             is not None
         )
 
+    async def list_door_competitors(self, door: CandidateBuild) -> Sequence[CandidateBuild]:
+        """Load the approved doors that can share a category with `door`, which must have a fixed opening.
+
+        Restrictions with values also need the limits set by doors of other sizes, which are not loaded.
+        """
+        assert door.door is not None and door.door_opening is not None
+        width, height, depth = door.door_opening
+        statement = select(Door).where(
+            or_(
+                Door.scaling.is_not(None),
+                and_(
+                    Door.door_width == width,
+                    Door.door_height == height,
+                    func.coalesce(Door.door_depth, 1) == depth,
+                ),
+            ),
+            Door.orientation == door.door.orientation,
+            # Patterns of a single edition are left out of the other edition's categories.
+            *(Door.tags.any(TagAssignment.tag_id == tag.id) for tag in door.types if tag.edition is None),
+        )
+        return tuple(
+            candidate
+            for candidate in await self._list_doors(self._active_session(), statement)
+            if candidate.door_opening in (None, door.door_opening)
+        )
+
     async def get(self, build_id: int) -> CandidateBuild | None:
         session = self._active_session()
         door = await session.scalar(

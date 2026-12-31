@@ -212,7 +212,7 @@ class PostgresPreviewReader:
             # Few builds state every release they work in, so release records would mislead.
             version_ids=(None,),
             bedrock_version_ids=bedrock,
-            sources=await cache.get(kind, generation, partial(candidates.list_confirmed, kind)),
+            sources=await _competitors(candidate, candidates, cache, generation),
             requested=tuple(await self._publication.list_requested_categories(kind)),
             captured_at=at,
             input_generation=generation,
@@ -241,14 +241,13 @@ class PostgresPreviewReader:
         if build.category is not BuildKind.OTHER:
             kind = build.category
             generation = await self._publication.input_generation(kind)
-            sources = await cache.get(kind, generation, partial(candidates.list_confirmed, kind))
-            candidate = next((source for source in sources if source.candidate.build_id == build_id), None)
+            candidate = await candidates.get(build_id)
             if candidate is not None:
                 snapshot = RecordSnapshot(
                     rules_revision_id=await self._settings.active_rules_revision_id(),
                     kind=kind,
                     version_ids=(release_id,),
-                    sources=sources,
+                    sources=await _competitors(candidate, candidates, cache, generation),
                     requested=tuple(await self._publication.list_requested_categories(kind)),
                     captured_at=at,
                     bedrock_version_ids=bedrock,
@@ -283,6 +282,19 @@ class PostgresPreviewReader:
             for category, criterion, record_id in rows
             if (key := (category.identity, RecordCriterion(criterion))) in keys
         }
+
+
+async def _competitors(
+    candidate: CandidateBuild, candidates: PostgresRecordCandidateRepository, cache: CandidateCache, generation: int
+) -> tuple[CandidateBuild, ...]:
+    """Load the approved builds needed to rank `candidate`.
+
+    Loading every door takes seconds, so a door with one opening is compared with only those it can meet.
+    """
+    one_opening = candidate.door is not None and candidate.door_opening is not None
+    if one_opening and all(tag.assigned_value is None for tag in candidate.restrictions):
+        return tuple(await candidates.list_door_competitors(candidate))
+    return await cache.get(candidate.kind, generation, partial(candidates.list_confirmed, candidate.kind))
 
 
 def _candidate(
