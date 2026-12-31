@@ -83,7 +83,7 @@ def format_build_category(build: Build) -> FormattedTitle:
                     expansion_note=f"{opening.even_parameter} even" if opening.even_parameter else None,
                     opening=opening.formulas,
                     types=patterns,
-                    orientation=build.orientation or "Door*",
+                    orientation=build.orientation,
                     component_restrictions=components,
                     miscellaneous_restrictions=miscellaneous,
                 )

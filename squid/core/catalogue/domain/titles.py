@@ -516,7 +516,7 @@ class RulesTitleFormatter:
         animated = self._terms(category.animated_restrictions, TitleSection.ANIMATED, diagnostics)
         types = self._terms(category.types, TitleSection.TYPE, diagnostics)
         (orientation,) = self._terms((category.orientation,), TitleSection.ORIENTATION, diagnostics)
-        plain = _key(orientation.value) in {"door", "door*"}
+        plain = _key(orientation.value) == "door"
         replacements = [
             (token, tag.orientation)
             for token in wiring

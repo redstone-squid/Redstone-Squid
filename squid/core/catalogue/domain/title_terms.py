@@ -26,7 +26,6 @@ TITLE_TERMS = {
         "variable": tr(t"catalogue-term-variable = Variable"),
     },
     "orientation": {
-        "door*": tr(t"catalogue-term-door-unspecified = Door*"),
         "downward": tr(t"catalogue-term-downward = Downward"),
         "horizontal": tr(t"catalogue-term-horizontal = Horizontal"),
         "hipster": tr(t"catalogue-term-hipster = Hipster"),

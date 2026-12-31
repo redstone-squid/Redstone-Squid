@@ -284,7 +284,7 @@ async def test_saved_filter_lists_what_the_website_lists_and_gives_the_search_ba
         assert listing.await_args.kwargs["sort"] is BuildListSort.SMALLEST_VOLUME
         assert listing.await_args.kwargs["statuses"] == {BuildStatus.APPROVED}
         assert not staged.is_visible("Edit search")
-        await staged.select(["#7 ?x? Door*"])
+        await staged.select(["#7 ?x? Door"])
         assert "Build #7" in staged.texts()
         await staged.press("Back")
         await staged.press("Clear filter")

@@ -259,7 +259,6 @@ catalogue-term-clean = 整洁
 catalogue-term-contained = 内含式
 catalogue-term-contained-honey = 内含蜂蜜块
 catalogue-term-contained-slime = 内含黏液块
-catalogue-term-door-unspecified = 门*
 catalogue-term-downward = 向下
 catalogue-term-full-checkerboard = 全棋盘格
 catalogue-term-full-deluxe = 全豪华

@@ -1892,8 +1892,6 @@ catalogue-term-contained-honey = Contained Honey
 
 catalogue-term-contained-slime = Contained Slime
 
-catalogue-term-door-unspecified = Door*
-
 catalogue-term-downward = Downward
 
 catalogue-term-full-checkerboard = Full Checkerboard
