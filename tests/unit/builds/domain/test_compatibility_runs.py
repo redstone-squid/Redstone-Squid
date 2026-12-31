@@ -6,7 +6,7 @@ from squid.core.builds.domain.compatibility import (
     CompatibilityRun,
     VersionCompatibility,
 )
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
+from squid.core.builds.domain.version_spec import EditionSpec, VersionSpec
 from squid.core.versions.domain import MinecraftVersion, ReleaseCatalogue
 
 CATALOGUE = ReleaseCatalogue(MinecraftVersion("Java", 1, 21, patch) for patch in range(6))
@@ -72,16 +72,16 @@ def test_versions_carry_on_only_when_they_reached_the_newest_at_the_time() -> No
     def spans(text: str, *evidence: VersionCompatibility, newest: int = 3) -> list[str]:
         """What a declaration made while 1.21.`newest` was the newest covers now, at 1.21.5."""
         then = ReleaseCatalogue(release for release in CATALOGUE if release.patch <= newest)
-        declaration = BuildCompatibility((EditionClaims.parse("Java", text, then),)).with_default_release(then)
+        declaration = VersionSpec(java=EditionSpec.parse("Java", text, then)).with_default_release(then)
         return [str(span) for span in CATALOGUE.ranges(declaration.working_releases(CATALOGUE, evidence))]
 
     assert spans("") == ["Java 1.21.3+"]
-    assert spans("1.21.0-1.21.3") == ["Java 1.21.0+"]
+    assert spans("1.21.0-1.21.3") == ["Java 1.21.0 \u2013 1.21.3"]
     assert spans("1.21.0-1.21.2") == ["Java 1.21.0 \u2013 1.21.2"]
     assert spans("1.21.2") == ["Java 1.21.2"]
-    assert spans("1.21.0-1.21.1, 1.21.3") == ["Java 1.21.0 \u2013 1.21.1", "Java 1.21.3+"]
+    assert spans("1.21.0-1.21.1, 1.21.3") == ["Java 1.21.0 \u2013 1.21.1", "Java 1.21.3"]
     assert spans("1.21.1+, !1.21.3+") == ["Java 1.21.1 \u2013 1.21.2"]
     failure = VersionCompatibility("Java 1.21.4", "incompatible")
-    assert spans("1.21.0-1.21.3", failure) == ["Java 1.21.0 \u2013 1.21.3"]
+    assert spans("1.21.0+", failure) == ["Java 1.21.0 \u2013 1.21.3"]
     assert spans("1.21.0", VersionCompatibility("Java 1.21.3", "attested")) == ["Java 1.21.0", "Java 1.21.3"]
     assert spans("1.21.0", VersionCompatibility("Java 1.21.5", "attested")) == ["Java 1.21.0", "Java 1.21.5+"]

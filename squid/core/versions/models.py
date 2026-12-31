@@ -46,7 +46,11 @@ class Version(Base):
         if self.edition != "Java" and self.edition != "Bedrock":
             msg = f"Unsupported Minecraft edition in database: {self.edition!r}"
             raise DataIntegrityError(msg, context={"edition": self.edition})
-        return replace(MinecraftVersion.parse(self.label, self.edition), position=self.sort_order)
+        return replace(
+            MinecraftVersion.parse(self.label, self.edition),
+            position=self.sort_order,
+            breaks_compatibility=self.breaks_compatibility,
+        )
 
     @classmethod
     def numbered(cls, number: str, edition: Edition | None = None) -> ColumnElement[bool]:

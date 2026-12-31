@@ -28,6 +28,7 @@ class MinecraftVersion:
 
     label: str | None = None
     position: int | None = field(default=None, compare=False)
+    breaks_compatibility: bool = field(default=False, compare=False)
 
     @classmethod
     def parse(cls, value: str, edition: Edition | None = None) -> MinecraftVersion:
