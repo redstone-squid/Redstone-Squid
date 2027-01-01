@@ -59,7 +59,7 @@ class EditionRecordPlan:
     release_groups: tuple[ReleaseGroup, ...]
     keys: frozenset[CategoryIdentity] | None
     expected_keys: frozenset[CategoryIdentity] | None
-    refresh_door_regions: bool
+    refresh_multi_size_records: bool
 
     @property
     def scopes(self) -> tuple[int | None, ...]:
@@ -154,7 +154,8 @@ class RecordPlanner:
             release_groups=release_groups,
             keys=None if keys is None else frozenset(keys),
             expected_keys=None if expected is None else frozenset(expected),
-            refresh_door_regions=snapshot.kind is BuildKind.DOOR and (snapshot.full or bool(snapshot.changed_builds)),
+            refresh_multi_size_records=snapshot.kind is BuildKind.DOOR
+            and (snapshot.full or bool(snapshot.changed_builds)),
         )
 
     @staticmethod

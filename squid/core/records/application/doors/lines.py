@@ -11,14 +11,10 @@ Source record claims and sample metrics never compete.
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
 from fractions import Fraction
 from itertools import pairwise
 from math import lcm
 
-from pydantic import BaseModel, ConfigDict
-
-from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.expansion_evaluation import (
     ExpansionDiagnostic,
     NormalizedExpansion,
@@ -35,9 +31,7 @@ from squid.core.builds.domain.expansion_math import (
     scale_formula,
     substitute_formula,
 )
-from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.candidates import CandidateBuild
-from squid.core.records.domain.models import Candidate
 from squid.core.records.domain.regions.math import (
     ArithmeticBudget,
     RegionArithmeticError,
@@ -55,42 +49,6 @@ from squid.core.records.domain.regions.widths import (
     SmallestRegionCandidate,
     smallest_record_regions,
 )
-
-
-class DoorSource(BaseModel):
-    """Arithmetic facts after tag filtering, independent of later build edits."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    build_id: int
-    completion_at: datetime | None
-    volume: int | None
-    minimum_volume: int | None = None
-    opening: tuple[int, int, int] | None
-    expansion: ExpansionFormulas | None
-
-    @classmethod
-    def from_candidate(cls, source: CandidateBuild) -> DoorSource:
-        return cls(
-            build_id=source.candidate.build_id,
-            completion_at=source.candidate.completion_at,
-            volume=source.candidate.fixed_volume,
-            minimum_volume=source.candidate.minimum_volume,
-            opening=source.door_opening,
-            expansion=source.formulas,
-        )
-
-    def to_candidate(self) -> CandidateBuild:
-        return CandidateBuild(
-            BuildKind.DOOR,
-            Candidate(self.build_id, self.completion_at, self.volume, minimum_volume=self.minimum_volume),
-            frozenset(),
-            (),
-            (),
-            formulas=self.expansion,
-            door_opening=self.opening,
-        )
-
 
 _VARIABLES = ("width",)
 

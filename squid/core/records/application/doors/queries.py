@@ -1,4 +1,4 @@
-"""Read exact door records, regional publications, and their separate timelines."""
+"""Answer who holds a door record at one opening."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -17,11 +17,6 @@ from squid.core.records.application.doors.live import (
     DoorRecordLookup,
     DoorRecordQuery,
     evaluate_door_record,
-)
-from squid.core.records.application.doors.region_publications import (
-    DoorRegionPublication,
-    DoorRegionReader,
-    PointPublication,
 )
 from squid.core.records.application.history import DoorHolderHistory
 from squid.core.records.application.ports import DoorCandidateReader, RecordVersionReader
@@ -96,9 +91,6 @@ class DoorQueryUnitOfWork(ReadUnitOfWork, Protocol):
     @property
     def record_candidates(self) -> DoorCandidateReader: ...
 
-    @property
-    def record_regions(self) -> DoorRegionReader: ...
-
 
 class DoorRecordQueryService:
     def __init__(self, *, uow_factory: UnitOfWorkFactory[DoorQueryUnitOfWork], lookups: anyio.CapacityLimiter) -> None:
@@ -128,13 +120,3 @@ class DoorRecordQueryService:
             return await anyio.to_thread.run_sync(DoorPointResult.evaluate, query, version_id, sources, at)
         finally:
             self._limiter.release()
-
-    async def history(self, query: DoorPointQuery) -> tuple[PointPublication, ...]:
-        """Return changes that Squid published at this opening in chronological order."""
-        async with self._uow_factory() as uow:
-            return await uow.record_regions.history(query, query.opening)
-
-    async def current(self, query: DoorRecordQuery) -> DoorRegionPublication | None:
-        """Return the latest attempt and last published regions for this query."""
-        async with self._uow_factory() as uow:
-            return await uow.record_regions.current(query)

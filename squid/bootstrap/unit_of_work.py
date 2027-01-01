@@ -55,10 +55,6 @@ from squid.core.posts.infrastructure.repository import PostgresPostRepository
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
 from squid.core.records.infrastructure.diagnostics import PostgresRecordDiagnostics
 from squid.core.records.infrastructure.doors.multi_size_records import PostgresMultiSizeRecords
-from squid.core.records.infrastructure.doors.region_publications import (
-    PostgresDoorRegionPublisher,
-    PostgresDoorRegionReader,
-)
 from squid.core.records.infrastructure.preview import PostgresPreviewReader
 from squid.core.records.infrastructure.publication import PostgresRecordPublication
 from squid.core.records.infrastructure.queries import PostgresRecordQueries
@@ -251,9 +247,7 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
 
     @cached_property
     def record_publication(self) -> PostgresRecordPublication:
-        return PostgresRecordPublication(
-            self._active_session, self.record_queue, PostgresDoorRegionPublisher(self._active_session)
-        )
+        return PostgresRecordPublication(self._active_session, self.record_queue, self.multi_size_records)
 
     @cached_property
     def record_queries(self) -> PostgresRecordQueries:
@@ -262,10 +256,6 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
     @cached_property
     def record_diagnostics(self) -> PostgresRecordDiagnostics:
         return PostgresRecordDiagnostics(self._active_session)
-
-    @cached_property
-    def record_regions(self) -> PostgresDoorRegionReader:
-        return PostgresDoorRegionReader(self._active_session)
 
     @cached_property
     def multi_size_records(self) -> PostgresMultiSizeRecords:

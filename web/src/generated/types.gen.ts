@@ -1787,60 +1787,6 @@ export type DoorPointResult = {
 };
 
 /**
- * DoorRecordQuery
- */
-export type DoorRecordQuery = {
-    edition?: 'Java' | 'Bedrock';
-    orientation?: 'Door' | 'Skydoor';
-    pattern_ids?: Array<number>;
-    restriction_ids?: Array<number>;
-    restriction_values?: Array<[
-        number,
-        'exact' | 'at_most' | 'at_least',
-        string
-    ] | unknown>;
-    version_id?: number | null;
-    scope?: RecordVersionShortcut;
-    criterion?: RecordCriterion;
-};
-
-/**
- * DoorRegionAttempt
- */
-export type DoorRegionAttempt = {
-    run_id: number;
-    rules_revision_id: number;
-    input_generation: number;
-    version_id: number | null;
-    captured_at: string | null;
-    checked_at: string;
-    snapshot_digest: string | null;
-    result: DoorRegionResult | null;
-    retired: boolean;
-};
-
-/**
- * DoorRegionPublication
- */
-export type DoorRegionPublication = {
-    query: DoorRecordQuery;
-    latest: DoorRegionAttempt;
-    published: DoorRegionAttempt | null;
-    last_checked_at: string;
-};
-
-/**
- * DoorRegionResult
- */
-export type DoorRegionResult = {
-    schema_version?: 1;
-    status: RegionAnalysisStatus;
-    regions?: Array<WinningSizes>;
-    unclear_build_ids?: Array<number>;
-    diagnostic?: string | null;
-};
-
-/**
  * DoorSpec
  */
 export type DoorSpec = {
@@ -4181,24 +4127,6 @@ export type PlayerGrantResponse = {
 };
 
 /**
- * PointPublication
- */
-export type PointPublication = {
-    published_at: string;
-    run_id: number;
-    rules_revision_id: number;
-    version_id: number | null;
-    holder_ids: Array<number>;
-    tied_ids: Array<number>;
-    gaps: Array<MissingFact>;
-    configurations: Array<[
-        number,
-        number | null
-    ]>;
-    retired: boolean;
-};
-
-/**
  * PointRecordStatus
  */
 export type PointRecordStatus = 'ranked' | 'insufficient_evidence' | 'no_matching_configuration';
@@ -4573,8 +4501,6 @@ export type PublicServerSummary = {
     sponsor: boolean;
     listed_since: string;
 };
-
-export type PublishedRecordLookup = DoorPointQuery | DoorRecordQuery;
 
 /**
  * QueueBuild
@@ -5220,11 +5146,6 @@ export type RecordsFilter = {
     view: 'series' | 'grid';
     sort: RecordListSort;
 };
-
-/**
- * RegionAnalysisStatus
- */
-export type RegionAnalysisStatus = 'exact' | 'unsupported' | 'limit_exceeded';
 
 /**
  * RelatedTag
@@ -17074,43 +16995,6 @@ export type RecordsLookupResponses = {
 };
 
 export type RecordsLookupResponse = RecordsLookupResponses[keyof RecordsLookupResponses];
-
-export type RecordsLookupPublishedData = {
-    body: PublishedRecordLookup;
-    path?: never;
-    query?: never;
-    url: '/v1/records/lookup/published';
-};
-
-export type RecordsLookupPublishedErrors = {
-    /**
-     * Bad Request
-     */
-    400: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type RecordsLookupPublishedError = RecordsLookupPublishedErrors[keyof RecordsLookupPublishedErrors];
-
-export type RecordsLookupPublishedResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: DoorRegionPublication | Array<PointPublication> | null;
-};
-
-export type RecordsLookupPublishedResponse = RecordsLookupPublishedResponses[keyof RecordsLookupPublishedResponses];
 
 export type RecordsOpeningsListData = {
     body?: never;

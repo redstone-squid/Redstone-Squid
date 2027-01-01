@@ -10,7 +10,6 @@ from sqlalchemy import BigInteger, ColumnElement, any_, exists, func, literal, o
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import SQLColumnExpression
-from whenever import Instant
 
 from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import ServiceUnavailableError
@@ -25,7 +24,7 @@ from squid.core.records.domain.events import RecordChangeKind, RecordRunPublishe
 from squid.core.records.domain.frontier import Frontier
 from squid.core.records.domain.models import RecomputeTarget
 from squid.core.records.infrastructure.categories import category_ids
-from squid.core.records.infrastructure.doors.region_publications import PostgresDoorRegionPublisher
+from squid.core.records.infrastructure.doors.multi_size_records import PostgresMultiSizeRecords
 from squid.core.records.infrastructure.queue import PostgresRecordQueue
 from squid.core.records.infrastructure.reads import release_ids
 from squid.core.records.infrastructure.release_timelines import replace_release_timelines
@@ -87,11 +86,11 @@ class PostgresRecordPublication:
         self,
         active_session: Callable[[], AsyncSession],
         queue: PostgresRecordQueue,
-        regions: PostgresDoorRegionPublisher,
+        multi_size_records: PostgresMultiSizeRecords,
     ) -> None:
         self._active_session = active_session
         self._queue = queue
-        self.regions = regions
+        self._multi_size_records = multi_size_records
 
     async def catalogue_releases(self, kind: BuildKind) -> dict[int, str]:
         """Return the releases whose category members are kept: alias targets, current or former."""
@@ -148,7 +147,6 @@ class PostgresRecordPublication:
                     memberships[build_id].add((row.version_id, category.identity))
         return PriorPublication(
             live=frozenset(live),
-            region_queries=await self.regions.registered() if kind is BuildKind.DOOR else (),
             memberships={build_id: frozenset(categories) for build_id, categories in memberships.items()},
         )
 
@@ -293,8 +291,8 @@ class PostgresRecordPublication:
                 row.build_ids = sorted(build_ids)
         session.add_all(drift)
         await session.flush()
-        if batch.door_regions is not None and batch.input_generation == await self.input_generation(BuildKind.DOOR):
-            await self.regions.publish(run, batch.door_regions, now=Instant.now())
+        if batch.multi_size_records is not None and batch.input_generation == await self.input_generation(batch.kind):
+            await self._multi_size_records.publish(run, batch.multi_size_records)
         # A record spans every scope of its category, so a newer publication in any
         # scope leaves the whole category to that batch.
         restore_all_time = await session.scalar(

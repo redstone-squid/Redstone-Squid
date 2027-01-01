@@ -52,7 +52,6 @@ class CallerAuthenticationMiddleware(AbstractAuthenticationMiddleware):
             "records_choices",
             "records_changes",
             "records_lookup",
-            "records_lookup_published",
             "creator_alias_get",
             "creator_name_summary",
             "collections_list",

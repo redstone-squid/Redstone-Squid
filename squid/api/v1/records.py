@@ -10,7 +10,7 @@ from litestar.di import NamedDependency, Provide
 from litestar.params import FromPath, FromQuery, JSONBody, QueryParameter
 from litestar.response import Stream
 from msgspec import Meta
-from pydantic import RootModel, SkipValidation
+from pydantic import SkipValidation
 
 from squid.api.contract import (
     ANONYMOUS,
@@ -69,12 +69,7 @@ from squid.core.records.application.doors.any_opening import (
     OpeningRecords,
     OpeningSizes,
 )
-from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.queries import DoorPointQuery, DoorPointResult
-from squid.core.records.application.doors.region_publications import (
-    DoorRegionPublication,
-    PointPublication,
-)
 from squid.core.records.application.inspection import RecomputeItem, RecordDrift, RecordInspection
 from squid.core.records.application.read_models import (
     MultiSizeRecordRef,
@@ -490,10 +485,6 @@ def _check_moments(at: datetime | None, as_published_at: datetime | None) -> Non
             request_instant(moment)
 
 
-class PublishedRecordLookup(RootModel[DoorPointQuery | DoorRecordQuery]):
-    """An opening selects award history. Filters alone select the regional publication."""
-
-
 @post(
     "/lookup",
     status_code=200,
@@ -641,23 +632,6 @@ async def save_opening_record(
 
 
 @post(
-    "/lookup/published",
-    status_code=200,
-    operation_id="records_lookup_published",
-    responses=responses(400, 422, 503),
-    security=[ANONYMOUS],
-    opt=contract(cli=transport_only()),
-)
-async def lookup_published_record(
-    data: JSONBody[PublishedRecordLookup], application: Application, caller: CurrentCaller
-) -> DoorRegionPublication | tuple[PointPublication, ...] | None:
-    """Read the regional publication, or supply an opening for its published award history, oldest first."""
-    if isinstance(data.root, DoorPointQuery):
-        return await application.door_record_queries.history(data.root)
-    return await application.door_record_queries.current(data.root)
-
-
-@post(
     "/{record_id:int}/recomputations",
     status_code=202,
     responses=responses(401, 403, 404, 409, 422, 503),
@@ -795,7 +769,6 @@ router = Router(
         list_record_versions,
         set_record_version_alias,
         lookup_record,
-        lookup_published_record,
         list_opening_records,
         get_opening_record,
         list_opening_sizes,

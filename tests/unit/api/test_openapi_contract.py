@@ -53,7 +53,6 @@ def test_every_mutating_operation_accepts_an_idempotency_key(document: dict[str,
             # These reads accept structured queries and produce no writes to replay.
             if method == "post" and path in {
                 "/v1/records/lookup",
-                "/v1/records/lookup/published",
                 "/v1/builds/door-expansion/review",
                 "/v1/permissions/changes/preview",
             }:

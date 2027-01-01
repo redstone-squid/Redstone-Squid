@@ -1,4 +1,4 @@
-"""Exact public queries share fixed and family ranking and expose both timelines."""
+"""Exact public queries share fixed and family ranking."""
 
 from dataclasses import replace
 from datetime import timedelta
@@ -60,8 +60,6 @@ def test_exact_lookup_requires_three_coordinates() -> None:
     reader = create_autospec(DoorRecordQueryService, instance=True)
     query = DoorPointQuery(opening=(5, 7, 2), criterion=criterion)
     reader.lookup.return_value = DoorPointResult.evaluate(query, None, (), NOW)
-    reader.history.return_value = ()
-    reader.current.return_value = None
     app, _ = build_app(door_record_queries=reader)
     with TestClient(app) as client:
         path = "/v1/records/lookup"

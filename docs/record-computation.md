@@ -68,21 +68,17 @@ be asked over different sets of openings:
 
 A region can be one opening, a stepped line, or a multidimensional grid
 subject to conditions. A point lookup supports every criterion. Across
-multiple openings the calculator currently proves *smallest*. It reports
-unsupported proofs and exceeded limits explicitly. A failed check keeps the
-last exact regional publication available, alongside the latest attempt.
+multiple openings the calculator proves only *smallest*, and only over the
+openings that one of the category's families describes, such as every 3 high door.
+Each such set is a **multi-size record**. It keeps its last proven result when a
+later comparison is unsupported or exceeds a limit.
 
-The lookup endpoints take the record filters directly. For example,
+`POST /v1/records/lookup` takes the record filters and an opening, and answers with
+live results and the holder history reconstructed from completion dates. For example,
 `{"opening":[8,8,2],"criterion":"smallest"}` selects the smallest door
 at an 8×8 opening two blocks deep.
 
-| POST endpoint | Query | Answer |
-| --- | --- | --- |
-| `/v1/records/lookup` | `opening` | Live results and holder history reconstructed from completion dates |
-| `/v1/records/lookup/published` | Record filters | Latest regional attempt and last publication, or `null` if unknown |
-| `/v1/records/lookup/published` | Record filters and `opening` | Awards Squid published at that opening, oldest first, or `[]` if none |
-
-A family can have published regions before any fixed door or explicit lookup
+A family can have multi-size records before any fixed door or explicit lookup
 causes an individual catalogue record to exist.
 
 ## From a build edit to published records
@@ -97,7 +93,7 @@ causes an individual catalogue record to exist.
 3. The computation ranks each release group once and
    [merges identical outcomes across releases](../squid/core/records/application/computation/release_history.py)
    into each record's timeline.
-   For door edits or a full rebuild, it also [compares doors across opening sizes](../squid/core/records/application/doors/region_computation.py).
+   For door edits or a full rebuild, it also [compares doors across opening sizes](../squid/core/records/application/doors/spans.py).
    Publication and acknowledgement of the claim share a transaction.
 
 ## Affected sets

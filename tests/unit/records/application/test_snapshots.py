@@ -178,8 +178,8 @@ def test_discovery_and_lookup_preserve_stored_text_limits() -> None:
     batch = RecordComputationService(
         uow_factory=Mock(), compute_limiter=anyio.CapacityLimiter(1), actor=TEST_WORKER.effective
     ).compute_snapshot(snapshot)
-    assert batch.door_regions is not None
-    restricted = next(row for row in batch.door_regions if row.query.restriction_ids)
+    assert batch.multi_size_records is not None
+    restricted = next(row for row in batch.multi_size_records if row.query.restriction_ids)
     assert restricted.query.restriction_values == ((5, "exact", text),)
     query = DoorPointQuery.model_validate({**restricted.query.model_dump(), "opening": (6, 3, 1)})
     assert query.key == restricted.query.key

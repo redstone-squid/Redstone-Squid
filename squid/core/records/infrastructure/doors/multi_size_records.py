@@ -1,7 +1,7 @@
 """Publish and read door records that cover many openings."""
 
 from collections import defaultdict
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from typing import Any
 
 from sqlalchemy import Select, Text, cast, delete, func, insert, select
@@ -26,7 +26,7 @@ from squid.core.records.domain.regions.openings import DoorRegionResult
 from squid.core.records.domain.regions.spans import OpeningSpan
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
-from squid.core.records.models import DoorRegionQuery, MultiSizeRecord, MultiSizeRecordHolder
+from squid.core.records.models import ComputationRun, DoorRegionQuery, MultiSizeRecord, MultiSizeRecordHolder
 from squid.core.versions.models import Version
 
 
@@ -102,61 +102,61 @@ class PostgresMultiSizeRecords:
             for build_id, ids in won.items()
         }
 
-    async def publish(
-        self, computed: Mapping[int, Sequence[ComputedMultiSizeRecord]], versions: Mapping[int, int | None]
-    ) -> None:
-        """Replace the multi-size records of every region query, given by query ID with the release each compared.
+    async def publish(self, run: ComputationRun, computed: Sequence[ComputedMultiSizeRecord]) -> None:
+        """Replace every multi-size record.
 
         A record retires when no door starts its span or no door wins in it. One that can't be
         compared exactly keeps its last result. The caller holds the door publication lock.
         """
         session = self._active_session()
         now = Instant.now()
+        query_ids = await self._register_queries(run, computed, now)
         existing = {(row.query_id, _span(row)): row for row in await session.scalars(select(MultiSizeRecord))}
         changed: list[MultiSizeRecord] = []
         renamed: list[MultiSizeRecord] = []
         found: set[tuple[int, OpeningSpan]] = set()
-        for query_id, spans in computed.items():
-            for item in spans:
-                span, result = item.analysis.span, item.analysis.result
-                key = query_id, span
-                row = existing.get(key)
-                exact = result.status is RegionAnalysisStatus.EXACT
-                if exact and not result.regions:
-                    continue
-                found.add(key)
-                parts = item.title.parts()
-                if not exact:
-                    if row is not None and not row.retired:
-                        row.title_parts = parts
-                    continue
-                values: dict[str, Any] = {
-                    "result": result.model_dump(mode="json"),
-                    "formulas": [formula.model_dump() for formula in item.analysis.formulas],
-                    "version_id": versions[query_id],
-                    "retired": False,
-                }
-                if row is None:
-                    row = MultiSizeRecord(
-                        query_id=query_id,
-                        shape=span.shape,
-                        size=span.size,
-                        depth=span.depth,
-                        title_parts=parts,
-                        changed_at=now,
-                        **values,
-                    )
-                    session.add(row)
-                    changed.append(row)
-                    continue
-                if row.title_parts != parts:
+        for item in computed:
+            span, result = item.analysis.span, item.analysis.result
+            exact = result.status is RegionAnalysisStatus.EXACT
+            if exact and not result.regions:
+                continue
+            if (query_id := query_ids.get(item.query.key)) is None:
+                continue
+            key = query_id, span
+            row = existing.get(key)
+            found.add(key)
+            parts = item.title.parts()
+            if not exact:
+                if row is not None and not row.retired:
                     row.title_parts = parts
-                    renamed.append(row)
-                if any(getattr(row, name) != value for name, value in values.items()):
-                    for name, value in values.items():
-                        setattr(row, name, value)
-                    row.changed_at = now
-                    changed.append(row)
+                continue
+            values: dict[str, Any] = {
+                "result": result.model_dump(mode="json"),
+                "formulas": [formula.model_dump() for formula in item.analysis.formulas],
+                "version_id": item.version_id,
+                "retired": False,
+            }
+            if row is None:
+                row = MultiSizeRecord(
+                    query_id=query_id,
+                    shape=span.shape,
+                    size=span.size,
+                    depth=span.depth,
+                    title_parts=parts,
+                    changed_at=now,
+                    **values,
+                )
+                session.add(row)
+                changed.append(row)
+                continue
+            if row.title_parts != parts:
+                row.title_parts = parts
+                renamed.append(row)
+            if any(getattr(row, name) != value for name, value in values.items()):
+                for name, value in values.items():
+                    setattr(row, name, value)
+                row.changed_at = now
+                changed.append(row)
         for key, row in existing.items():
             if key not in found and not row.retired:
                 row.retired = True
@@ -174,6 +174,33 @@ class PostgresMultiSizeRecords:
                 select(func.upsert_search_projection_requests("span", cast(keys, ARRAY(Text)), "upsert"))
             )
         await self._replace_holders(changed, old_builds)
+
+    async def _register_queries(
+        self, run: ComputationRun, computed: Sequence[ComputedMultiSizeRecord], now: Instant
+    ) -> dict[str, int]:
+        """Return the IDs of stored queries by key, first storing those that have a record to publish."""
+        session = self._active_session()
+        ids = {key: id_ for key, id_ in await session.execute(select(DoorRegionQuery.identity_key, DoorRegionQuery.id))}
+        won = {
+            item.query.key: item.query
+            for item in computed
+            if item.analysis.result.status is RegionAnalysisStatus.EXACT and item.analysis.result.regions
+        }
+        if added := sorted(won.keys() - ids.keys()):
+            rows = await session.execute(
+                insert(DoorRegionQuery).returning(DoorRegionQuery.identity_key, DoorRegionQuery.id),
+                [
+                    {
+                        "identity_key": key,
+                        "identity_document": won[key].model_dump(mode="json"),
+                        "latest_run_id": run.id,
+                        "checked_at": now,
+                    }
+                    for key in added
+                ],
+            )
+            ids.update((key, id_) for key, id_ in rows)
+        return ids
 
     async def _replace_holders(self, changed: Sequence[MultiSizeRecord], build_ids: Collection[int]) -> None:
         """Store who wins the changed records, and which records the pages of those builds and `build_ids` show."""

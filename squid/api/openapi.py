@@ -157,10 +157,8 @@ def _postprocess(document: dict[str, Any]) -> None:
     }
     _install_validation_errors(document)
     schemas = components.setdefault("schemas", {})
-    # Litestar describes a Pydantic root model as an object with a "root" property.
-    # The HTTP body is the union itself. Its query shapes reject additional fields.
-    schemas["PublishedRecordLookup"] = schemas["PublishedRecordLookup"]["properties"]["root"]
-    for name in ("DoorPointQuery", "DoorRecordQuery", "ReadyResponse", "NotReadyResponse"):
+    # Their models reject additional fields, which Litestar leaves out.
+    for name in ("DoorPointQuery", "ReadyResponse", "NotReadyResponse"):
         schemas[name]["additionalProperties"] = False
     # Use the response schema so defaulted discriminators are required on the wire.
     context = ValidationContext.model_json_schema(mode="serialization", ref_template="#/components/schemas/{model}")

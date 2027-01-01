@@ -6,7 +6,6 @@ from datetime import datetime
 
 from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.candidates import CandidateBuild
-from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
 from squid.core.versions.domain import Edition
 
@@ -21,7 +20,6 @@ class PriorPublication:
 
     live: frozenset[ScopedCategory] = frozenset()
     memberships: Mapping[int, frozenset[ScopedCategory]] = field(default_factory=dict)
-    region_queries: tuple[DoorRecordQuery, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -76,6 +74,5 @@ class RecordSnapshot:
                     id: frozenset(c for c in categories if belongs(c[1]))
                     for id, categories in self.prior.memberships.items()
                 },
-                tuple(query for query in self.prior.region_queries if query.edition == edition),
             ),
         )

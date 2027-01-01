@@ -418,7 +418,11 @@ class RecordRecomputeQueueItem(QueueColumns, Base, kw_only=True):
 
 
 class DoorRegionQuery(Base, kw_only=True):
-    """The latest check and publication for a door record query across opening sizes."""
+    """A door category that has had a multi-size record.
+
+    The run and fingerprint columns, `retired` and `checked_at` belong to the unused history in
+    `DoorRegionAttemptRow`.
+    """
 
     __tablename__ = "door_region_queries"
 
@@ -434,7 +438,7 @@ class DoorRegionQuery(Base, kw_only=True):
 
 
 class DoorRegionSnapshot(Base, kw_only=True):
-    """Content-addressed arithmetic inputs shared by regional publications."""
+    """The doors compared by a `DoorRegionAttemptRow`. No longer written or read."""
 
     __tablename__ = "door_region_snapshots"
 
@@ -443,7 +447,7 @@ class DoorRegionSnapshot(Base, kw_only=True):
 
 
 class DoorRegionAttemptRow(Base, kw_only=True):
-    """Immutable regional result or failure for a door record query in a computation run."""
+    """A past comparison of a category at every opening. No longer written or read."""
 
     __tablename__ = "door_region_attempts"
     __table_args__ = (

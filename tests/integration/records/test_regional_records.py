@@ -11,9 +11,11 @@ from squid.core.actors import ActingContext, AnonymousActor, WorkerActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.expansion import ExpansionFormulas, ExpansionParameter, ExpansionVariant
+from squid.core.builds.domain.openings import Opening
 from squid.core.builds.models import Door
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.doors.live import DoorRecordQuery
+from squid.core.records.application.doors.multi_size_records import StoredMultiSizeRecord
 from squid.core.records.application.doors.queries import DoorPointQuery, DoorRecordQueryService
 from squid.core.records.application.read_models import RecordGrouping, RecordListFilters
 from squid.core.tags.models import (
@@ -26,6 +28,11 @@ from squid.core.tags.models import (
 )
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
+
+
+def _holders(record: StoredMultiSizeRecord, opening: Opening) -> tuple[int, ...]:
+    region = record.result.at(opening)
+    return () if region is None else region.holder_ids
 
 
 async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
@@ -69,22 +76,18 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
         await session.flush()
         family_id = family.id
 
-    await worker(actor=context.effective).process_queue()
-    async with factory() as uow:
-        publication = await uow.record_regions.current(query)
-        assert publication is not None
-        assert publication.published is not None
-        assert publication.published.result is not None
-        first = publication.published.result
-        region = first.at((8, 8, 2))
-        assert region is not None
-        assert region.holder_ids == (family_id,)
-        assert first.at((8, 9, 2)) is None
-        assert first.at((8, 8, 1)) is None
-        assert not [listed.record for listed in (await uow.record_queries.list_published_records(page_size=1)).items]
+    async def current() -> StoredMultiSizeRecord | None:
+        await worker(actor=context.effective).process_queue()
+        async with factory() as uow:
+            return next(iter(await uow.multi_size_records.current((query,))), None)
 
+    alone = await current()
+    assert alone is not None
+    assert [_holders(alone, opening) for opening in ((8, 8, 2), (8, 9, 2), (8, 8, 1))] == [(family_id,), (), ()]
+    async with factory() as uow:
+        assert not (await uow.record_queries.list_published_records(page_size=1)).items
     unseen = await queries.lookup(DoorPointQuery(opening=(8, 8, 2)))
-    assert unseen.evaluation.ranking == region.ranking
+    assert unseen.evaluation.ranking.holder_ids == (family_id,)
 
     async with build_edit_session(sessions) as session:
         fixed = Door(
@@ -102,37 +105,21 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
         await session.flush()
         fixed_id = fixed.id
 
-    await worker(actor=context.effective).process_queue()
-    async with factory() as uow:
-        at_eight = await uow.record_regions.history(query, (8, 8, 2))
-        at_nine = await uow.record_regions.history(query, (9, 9, 2))
-        assert [entry.holder_ids for entry in at_eight] == [(family_id,), (fixed_id,)]
-        assert [entry.holder_ids for entry in at_nine] == [(family_id,)]
-
+    challenged = await current()
+    assert challenged is not None
+    assert challenged.id == alone.id
+    assert [_holders(challenged, (n, n, 2)) for n in (8, 9)] == [(fixed_id,), (family_id,)]
     challenger = await queries.lookup(DoorPointQuery(opening=(8, 8, 2)))
-    assert challenger.evaluation.ranking.holder_ids == at_eight[-1].holder_ids
-    async with build_edit_session(sessions) as session:
-        family = await session.get_one(Door, family_id)
-        family.submission_status = BuildStatus.REJECTED
-    await worker(actor=context.effective).process_queue()
-    async with factory() as uow:
-        at_eight = await uow.record_regions.history(query, (8, 8, 2))
-        at_nine = await uow.record_regions.history(query, (9, 9, 2))
-        assert [entry.holder_ids for entry in at_eight] == [(family_id,), (fixed_id,)]
-        assert [entry.holder_ids for entry in at_nine] == [(family_id,), ()]
+    assert challenger.evaluation.ranking.holder_ids == (fixed_id,)
 
-    async with build_edit_session(sessions) as session:
-        fixed = await session.get_one(Door, fixed_id)
-        fixed.submission_status = BuildStatus.REJECTED
-    await worker(actor=context.effective).process_queue()
-    async with build_edit_session(sessions) as session:
-        fixed = await session.get_one(Door, fixed_id)
-        fixed.submission_status = BuildStatus.APPROVED
-    await worker(actor=context.effective).process_queue()
-    async with factory() as uow:
-        revived = await uow.record_regions.history(query, (8, 8, 2))
-        assert [entry.holder_ids for entry in revived] == [(family_id,), (fixed_id,), (), (fixed_id,)]
-        assert revived[-2].retired
+    # The record leaves with the last door that describes its openings, and keeps its ID for a return.
+    for status in (BuildStatus.REJECTED, BuildStatus.APPROVED):
+        async with build_edit_session(sessions) as session:
+            (await session.get_one(Door, family_id)).submission_status = status
+        returned = await current()
+        assert (returned is None) is (status is BuildStatus.REJECTED)
+    assert returned is not None
+    assert (returned.id, returned.result) == (challenged.id, challenged.result)
 
 
 async def test_expandable_catalogue_lists_open_and_inherited_categories(
@@ -208,10 +195,7 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
         choices = await uow.record_queries.record_category_choices(filters=filters)
         assert {"Expandable", "Infinitely Expandable"} <= {tag.name for tag in choices.restrictions}
 
-        infinite_region = await uow.record_regions.current(DoorRecordQuery(restriction_ids=frozenset({infinite})))
-        assert infinite_region is not None
-        assert infinite_region.published is not None
-        assert infinite_region.published.result is not None
-        winner = infinite_region.published.result.at((100, 4, 1))
-        assert winner is not None
-        assert winner.holder_ids == (family_id,)
+        (infinite_record,) = await uow.multi_size_records.current(
+            (DoorRecordQuery(restriction_ids=frozenset({infinite})),)
+        )
+        assert _holders(infinite_record, (100, 4, 1)) == (family_id,)

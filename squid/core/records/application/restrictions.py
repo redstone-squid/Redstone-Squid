@@ -91,7 +91,7 @@ def decisive_combinations(
     rivals = [rival for rival in rivals if per_tile or not rival.per_tile]
     tags = [{tag.id: tag for tag in rival.restrictions} for rival in rivals]
     meeting = [
-        [sum(1 << i for i, own in enumerate(tags) if _meets(own.get(choice.id), choice)) for choice in group]
+        [sum(1 << i for i, own in enumerate(tags) if qualifies(own.get(choice.id), choice)) for choice in group]
         for group in groups
     ]
     everyone = (1 << len(rivals)) - 1
@@ -126,7 +126,7 @@ def decisive_combinations(
         level = longer
 
 
-def _meets(tag: CandidateTag | None, choice: CandidateTag) -> bool:
+def qualifies(tag: CandidateTag | None, choice: CandidateTag) -> bool:
     """Whether a build with `tag` qualifies for a category with `choice`."""
     if tag is None:
         return False

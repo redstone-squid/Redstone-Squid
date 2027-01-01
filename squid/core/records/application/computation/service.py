@@ -18,7 +18,7 @@ from squid.core.records.application.computation.results import (
     ComputedRecordResult,
 )
 from squid.core.records.application.computation.snapshots import RecordSnapshot
-from squid.core.records.application.doors.region_computation import compute_door_regions
+from squid.core.records.application.doors.spans import compute_multi_size_records
 from squid.core.records.application.inspection import RecordInspection
 from squid.core.records.application.ports import (
     RecomputeLease,
@@ -266,15 +266,15 @@ class RecordComputationService(RecordCalculator):
             records=tuple(records),
             expected_changes=frozenset(expected) if snapshot.expected_builds is not None else None,
             full=snapshot.full,
-            door_regions=tuple(
+            multi_size_records=tuple(
                 result
                 for plan in plans
-                if plan.refresh_door_regions
-                for result in compute_door_regions(
+                if plan.refresh_multi_size_records
+                for result in compute_multi_size_records(
                     plan.snapshot, plan.edition, category_limit=self.planner.category_limit, formatter=self._formatter
                 )
             )
-            if any(plan.refresh_door_regions for plan in plans)
+            if any(plan.refresh_multi_size_records for plan in plans)
             else None,
             release_periods=history.periods(),
             titles=tuple(titles.values()),
