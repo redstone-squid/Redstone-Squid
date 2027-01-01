@@ -63,6 +63,25 @@ no retained results, so replaying those later groups calls the model again. The 
 reports the resume point in its output; it does not write a checkpoint file or recover a
 cursor after a process crash or forced termination.
 
+## Flying Machine DB import
+
+`import_fmdb.py` saves [FMDB](https://github.com/KK-mp4/fmdb)'s machines as approved builds with their
+schematics. Each machine is one transaction, and machines already in `build_catalogue_entries` are
+skipped, so run it again after a failure or when FMDB has new machines. It stops if any server has a
+builds channel, because the bot would post every machine there.
+
+Preview with `uv run --locked python -m scripts.import_fmdb path/to/fmdb.sqlite3`. This lists machines
+with unclear versions and sources that are not videos. To import on the deployment host, run it in the
+deployed worker image, replacing both account IDs and the directory with FMDB's database:
+
+```sh
+docker run --rm --network container:redstone-squid-worker --volumes-from redstone-squid-worker \
+  --memory 2g --env-file <(docker exec redstone-squid-worker env) \
+  -v "$PWD/scripts/import_fmdb.py:/app/scripts/import_fmdb.py:ro" -v /path/to/fmdb/data:/fmdb:ro \
+  "$(docker inspect --format '{{.Image}}' redstone-squid-worker)" \
+  python -m scripts.import_fmdb /fmdb/fmdb.sqlite3 --execute --submitter ID --attestor ID --limit 5
+```
+
 ## Asset-only repair
 
 `reindex_media_assets.py` reprocesses retained images and videos from checksum-verified
