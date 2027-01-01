@@ -207,7 +207,7 @@ class BuildSchematic(Base, kw_only=True):
     lattice: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True), default=None)
     """The highest-coverage repeating unit cell found, if the build has one."""
     simulations: Mapped[list[SchematicSimulation]] = relationship(
-        cascade="all, delete-orphan", passive_deletes=True, lazy="selectin", default_factory=list, repr=False
+        cascade="all, delete-orphan", passive_deletes=True, lazy="raise_on_sql", default_factory=list, repr=False
     )
 
     visibility: Mapped[str] = mapped_column(

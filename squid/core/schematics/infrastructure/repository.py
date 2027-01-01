@@ -5,6 +5,7 @@ from collections.abc import Callable
 from sqlalchemy import ColumnElement, Select, and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
@@ -200,6 +201,7 @@ class PostgresSchematicRepository:
                 .select_from(overview)
                 .outerjoin(BuildSchematic, BuildSchematic.id == overview.c.primary_id)
                 .outerjoin(SchematicFile, SchematicFile.sha256 == BuildSchematic.file_sha256)
+                .options(selectinload(BuildSchematic.simulations))
             )
         ).one()
         return count, to_stored_schematic(
@@ -300,8 +302,10 @@ class PostgresSchematicRepository:
     @staticmethod
     def _joined() -> Select[BuildSchematic, str, int]:
         """Select an attachment together with the two facts that live on its file row."""
-        return select(BuildSchematic, SchematicFile.source_format, SchematicFile.byte_size).join(
-            SchematicFile, BuildSchematic.file_sha256 == SchematicFile.sha256
+        return (
+            select(BuildSchematic, SchematicFile.source_format, SchematicFile.byte_size)
+            .join(SchematicFile, BuildSchematic.file_sha256 == SchematicFile.sha256)
+            .options(selectinload(BuildSchematic.simulations))
         )
 
     @classmethod
