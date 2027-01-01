@@ -23,6 +23,8 @@ const workbenchBudgets: Record<string, typeof workbenchBudget> = {
   history: { initialKiB: 360, completeKiB: 400 },
   search: { initialKiB: 255, completeKiB: 255 },
   review: { initialKiB: 225, completeKiB: 225 },
+  // Draft fields bring the form controls with them.
+  submissions: { initialKiB: 190, completeKiB: 215 },
 };
 
 // Each workflow includes all of its independently hydrated islands. Keep this
@@ -78,7 +80,7 @@ const budgets: EntryBudget[] = [
     entries: ["src/workbench/stories/SubmissionReviewPreview.svelte"],
     label: "Design workbench: submission review preview",
     initialKiB: 235,
-    completeKiB: 275,
+    completeKiB: 278,
   },
   {
     // Loads only when a visitor opens a schematic in 3D. Nucleation's WebAssembly (about 1 MB
@@ -160,6 +162,7 @@ const budgets: EntryBudget[] = [
     deferredEntries: [
       "src/features/catalogue/builds/BuildMedia.svelte",
       "src/features/submissions/ExpansionField.svelte",
+      "src/features/submissions/MovementsField.svelte",
     ],
     label: "Draft editor",
     // Every form shows the info popovers, credit menus with creator suggestions, date field and
@@ -315,7 +318,10 @@ const budgets: EntryBudget[] = [
   {
     // Staff only: the draft editor's fields, upload controls and decision forms on one page.
     entries: ["src/features/submissions/SubmissionEditor.svelte"],
-    deferredEntries: ["src/features/submissions/ExpansionField.svelte"],
+    deferredEntries: [
+      "src/features/submissions/ExpansionField.svelte",
+      "src/features/submissions/MovementsField.svelte",
+    ],
     label: "Submission review",
     initialKiB: 300,
     completeKiB: 340,

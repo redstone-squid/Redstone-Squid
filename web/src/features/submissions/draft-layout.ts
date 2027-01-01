@@ -38,6 +38,7 @@ export function formCards(form: DraftForm, categoryLabel: string, shown: DraftFi
         "door_orientation",
         "movement_orientation",
         "extension_length",
+        "movement_modes",
         ...OPENING,
         "door_form",
         "door_expansion",

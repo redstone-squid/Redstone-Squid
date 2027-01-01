@@ -2,24 +2,48 @@
   import * as m from "@/locales/messages-submissions.gen";
   import SubmissionRecords from "@/features/catalogue/records/SubmissionRecords.svelte";
   import DraftList from "@/features/submissions/DraftList.svelte";
+  import MovementsField from "@/features/submissions/MovementsField.svelte";
   import FinalizationProgress from "@/features/submissions/FinalizationProgress.svelte";
   import { draftSummaries, previewScenarios } from "@/workbench/submission-fixtures";
   import PortfolioList from "@/features/account/PortfolioList.svelte";
   import SubmissionNominations from "@/features/catalogue/creators/SubmissionNominations.svelte";
   import SubmissionList from "@/features/submissions/SubmissionList.svelte";
   import { nominationFixtures, submissionSummaries } from "@/workbench/account-fixtures";
+  import type { FieldValue } from "@/features/submissions/draft-form";
+  import { buildKindLabel } from "@/locales/vocabulary.gen";
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
 
   const previews = previewScenarios();
   const categories = { door: m.storyDoorCategory() };
   const pageFrame = "min-w-0 rounded-md border border-dashed border-line-strong p-4";
+  let movements = $state<FieldValue>([
+    { displacement: [0, 0, 1], cycle_time: 10, push_limit: 12, pinhole_size: 18 },
+  ]);
+  let movementError = $state<string>();
 </script>
 
 <Story name="DraftList" source="features/submissions/DraftList.svelte">
   <Variant label={m.storyEveryKindOfDraft()}>
     <DraftList drafts={draftSummaries()} {categories} label={m.storyDrafts()} />
   </Variant>
+</Story>
+
+<Story
+  name="MovementsField"
+  source="features/submissions/MovementsField.svelte"
+  description={m.storyMovementsfieldDescription()}
+>
+  <MovementsField
+    label={buildKindLabel("flying_machine")}
+    error={movementError}
+    value={movements}
+    onedit={(next) => {
+      movements = next;
+      movementError = undefined;
+    }}
+    onerror={(message) => (movementError = message)}
+  />
 </Story>
 
 <Story name="FinalizationProgress" source="features/submissions/FinalizationProgress.svelte">

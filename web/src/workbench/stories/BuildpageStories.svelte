@@ -3,6 +3,7 @@
   import DoorSizes from "@/features/catalogue/builds/DoorSizes.svelte";
   import BuildVersions from "@/features/catalogue/builds/BuildVersions.svelte";
   import BuildOverview from "@/features/catalogue/builds/BuildOverview.svelte";
+  import { buildKindLabel } from "@/locales/vocabulary.gen";
   import { recordMeasurements } from "@/features/catalogue/measurements";
   import SchematicViewer from "@/features/catalogue/builds/SchematicViewer.svelte";
   import VersionReport from "@/features/catalogue/builds/VersionReport.svelte";
@@ -38,6 +39,10 @@
   </Variant>
   <Variant label={m.storyPendingExtender()}>
     <BuildOverview build={buildPages.extender} />
+  </Variant>
+  <Variant label={buildKindLabel("flying_machine")}>
+    <BuildOverview build={buildPages.flyingMachine} />
+    <BuildReference build={buildPages.flyingMachine} />
   </Variant>
 </Story>
 

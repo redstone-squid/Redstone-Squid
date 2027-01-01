@@ -27,13 +27,12 @@ needed. Both stay unmeasured.
 
 ## Next
 
-1. Show and edit movements on the website. Until then only Discord can submit a flying machine.
-2. Let a submitter give start steps: use a control, or update or power a block at some tick.
-3. Fly machines in Nucleation too. A flying machine never rests, so its run ends when the blocks
+1. Let a submitter give start steps: use a control, or update or power a block at some tick.
+2. Fly machines in Nucleation too. A flying machine never rests, so its run ends when the blocks
    repeat in another place.
-4. Rank movement modes, not machines. Add speed, block count, push limit and pinhole size.
-5. Import the catalogue with its `FM-` IDs, credits, sources and FMDB's own measurements.
-6. Offer the fork's change to FMDB, then build from upstream.
+3. Rank movement modes, not machines. Add speed, block count, push limit and pinhole size.
+4. Import the catalogue with its `FM-` IDs, credits, sources and FMDB's own measurements.
+5. Offer the fork's change to FMDB, then build from upstream.
 
 When engines disagree, a reviewer decides. Four of the five come from one author, so a majority
 proves little.

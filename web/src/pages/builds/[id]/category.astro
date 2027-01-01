@@ -26,9 +26,9 @@ const client = Astro.locals.api;
 const headers = { Cookie: requireSession(Astro) };
 const build = await load(buildsGet({ client, headers, path: { build_id: id } }));
 if (build.viewer?.can_change_category !== true) throw new ApiError(403);
-const categories = (["door", "extender", "entrance", "utility", "other"] as BuildKind[]).filter(
-  (category) => category !== build.category,
-);
+const categories = (
+  ["door", "extender", "entrance", "flying_machine", "utility", "other"] as BuildKind[]
+).filter((category) => category !== build.category);
 let failure: string | null = null;
 let chosen = "";
 if (Astro.request.method === "POST") {

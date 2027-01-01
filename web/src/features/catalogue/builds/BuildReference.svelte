@@ -3,6 +3,7 @@
   import type { BuildDetail, CreditRole } from "@/generated/types.gen";
   import { formatFileSize, formatList, formatPartialDate } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
+  import { movementText } from "@/locales/movements";
   import { creditRoleLabel, schematicLicenseLabel } from "@/locales/vocabulary.gen";
   import Link from "@/ui/content/Link.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
@@ -22,6 +23,8 @@
   const schematic = $derived(build.schematics?.primary);
   const details = $derived(build.details);
 
+  const modes = $derived("modes" in details ? details.modes : []);
+
   const tagList = (names: string[], kind: "pattern" | "restriction") =>
     tagListParts(
       names,
@@ -38,6 +41,13 @@
   const specifications = $derived([
     ...("door_dimensions" in details && !("form" in details && details.form.kind !== "fixed")
       ? [{ term: m.buildDoorSize(), value: buildSize(details.door_dimensions), numeric: true }]
+      : []),
+    ...(modes.length > 1
+      ? modes.map((mode, index) => ({
+          term: m.draftMovementRow({ n: index + 1 }),
+          value: movementText(mode),
+          numeric: true,
+        }))
       : []),
     ...("extension_length" in details && details.extension_length !== null
       ? [{ term: m.buildExtensionLength(), value: String(details.extension_length), numeric: true }]

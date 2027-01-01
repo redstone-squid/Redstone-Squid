@@ -167,7 +167,12 @@ class FlyingMachineSpec:
             raise ValidationError(str(error)) from error
 
     def to_answer(self) -> JSONValue:
-        return _FLYING_MACHINE.dump_python(self, mode="json")["modes"]
+        """Write the value `from_answer` reads, with a cycle too long for a JavaScript number as text."""
+        modes = _FLYING_MACHINE.dump_python(self, mode="json")["modes"]
+        for mode in modes:
+            if mode["cycle_time"] >= 1 << 53:
+                mode["cycle_time"] = str(mode["cycle_time"])
+        return modes
 
 
 _FLYING_MACHINE = TypeAdapter(FlyingMachineSpec)

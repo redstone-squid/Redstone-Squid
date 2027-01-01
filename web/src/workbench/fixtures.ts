@@ -876,8 +876,8 @@ export function creatorStats(): CreatorStats {
   };
 }
 
-/** Whole build pages: a door with everything filled in, and a bare extender awaiting review. */
-export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail> {
+/** Whole build pages: a door with everything filled in, and a bare extender awaiting review, and a flying machine. */
+export function buildDetailScenarios(): Record<"door" | "extender" | "flyingMachine", BuildDetail> {
   const [copper, , slim] = buildFixtures() as [
     PublicBuildSummary,
     PublicBuildSummary,
@@ -985,6 +985,21 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
         retraction_time: null,
         extension_reset_time: null,
         retraction_reset_time: null,
+      },
+    },
+    flyingMachine: {
+      ...slim,
+      ...base,
+      details: {
+        category: "flying_machine",
+        modes: ([1, -1] as const).map((step) => ({
+          displacement: [step, 0, 0],
+          direction: "horizontal",
+          cycle_time: 10,
+          speed: 2,
+          push_limit: 12,
+          pinhole_size: 18,
+        })),
       },
     },
   };

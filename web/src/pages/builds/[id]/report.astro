@@ -43,7 +43,14 @@ const kinds: Record<Exclude<ReportKind, "better_build">, { label: string; descri
   },
   invalid: { label: m.buildReportInvalid(), description: m.buildReportInvalidHint() },
 };
-const categories: BuildKind[] = ["door", "extender", "utility", "entrance", "other"];
+const categories: BuildKind[] = [
+  "door",
+  "extender",
+  "entrance",
+  "flying_machine",
+  "utility",
+  "other",
+];
 let failure: string | null = null;
 let sent = false;
 let values = { kind: "", category: "", note: "" };

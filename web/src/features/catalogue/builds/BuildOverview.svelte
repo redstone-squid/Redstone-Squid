@@ -3,6 +3,7 @@
   import type { BuildDetail } from "@/generated/types.gen";
   import { durationText, timeUnit } from "@/locales/durations";
   import * as m from "@/locales/messages.gen";
+  import { speedText, stepText } from "@/locales/movements";
   import { recordFactLabel } from "@/locales/vocabulary.gen";
   import Text from "@/ui/content/Text.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
@@ -180,8 +181,24 @@
       return { ...item, hint: timings.find(({ key }) => key === item.key)?.hint };
     }),
   );
+  // The fastest movement comes first; the specifications list the rest.
+  const flight = $derived.by(() => {
+    const mode = "modes" in details ? details.modes[0] : undefined;
+    if (mode === undefined) return [];
+    const facts = [
+      { key: "push_limit", label: m.buildPushLimit(), value: mode.push_limit },
+      { key: "pinhole_size", label: m.buildPinholeSize(), value: mode.pinhole_size },
+    ];
+    return [
+      { key: "speed", label: m.buildSpeed(), value: speedText(mode), hint: stepText(mode) },
+      ...facts.flatMap(({ key, label, value }) =>
+        value === null ? [] : [{ key, label, value: m.buildBlocks({ count: value }) }],
+      ),
+    ];
+  });
   const headline = $derived(
     [
+      ...flight,
       ...timings,
       ...(dimensions === null ? [] : [dimensions]),
       ...(volume === null

@@ -344,6 +344,21 @@
     onedit={(next) => commit(next, "idle")}
     onerror={(message) => (message === null ? undefined : invalid(message))}
   />
+{:else if field.control === "movement_modes"}
+  {#await import("./MovementsField.svelte")}
+    <Spinner />
+  {:then { default: MovementsField }}
+    <MovementsField
+      label={field.label}
+      {hint}
+      error={shown}
+      {disabled}
+      {value}
+      max={field.constraints.max_items ?? undefined}
+      onedit={(next) => commit(next, "idle")}
+      onerror={invalid}
+    />
+  {/await}
 {:else if field.control === "duration"}
   <UnitField
     label={field.label}

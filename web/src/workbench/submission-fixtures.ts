@@ -492,6 +492,7 @@ function field(
     showcase_tags: "showcase_tag_list",
     new_community_tags: "community_tag_list",
     links: "link_list",
+    movement_modes: "movement_mode_list",
     door_expansion: "door_expansion",
     build: "integer",
   } as const satisfies Record<FormFieldResponse["control"], FormFieldResponse["value_kind"]>;

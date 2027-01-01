@@ -14,6 +14,7 @@ import { formatList, formatPartialDate } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import { creditRoleLabel } from "@/locales/vocabulary.gen";
 
+import { movementText } from "@/locales/movements";
 import { editionSummary } from "@/locales/releases";
 import { readCompatibility } from "./compatibility";
 import { expansionSummary, readExpansion } from "./expansion";
@@ -98,6 +99,39 @@ export function readLinks(value: FieldValue): DraftLink[] {
       ? [{ url: item.url, kind: item.kind as LinkKind }]
       : [],
   );
+}
+
+/** One way a flying machine moves, as the draft stores it. */
+export type DraftMovement = {
+  displacement: [number, number, number];
+  /** Text when JavaScript cannot hold the number exactly. */
+  cycle_time: number | string;
+  push_limit: number | null;
+  pinhole_size: number | null;
+};
+
+/** Read a flying machine's movements from an answer, dropping anything that is not one. */
+export function readMovements(value: FieldValue): DraftMovement[] {
+  if (!Array.isArray(value)) return [];
+  const fact = (item: unknown) => (typeof item === "number" ? item : null);
+  return value.flatMap((item) => {
+    if (!record(item) || !Array.isArray(item.displacement)) return [];
+    const [x, y, z] = item.displacement as unknown[];
+    const cycle = item.cycle_time;
+    return typeof x === "number" &&
+      typeof y === "number" &&
+      typeof z === "number" &&
+      (typeof cycle === "number" || typeof cycle === "string")
+      ? [
+          {
+            displacement: [x, y, z],
+            cycle_time: cycle,
+            push_limit: fact(item.push_limit),
+            pinhole_size: fact(item.pinhole_size),
+          },
+        ]
+      : [];
+  });
 }
 
 /** Whether `url` is an absolute HTTP(S) address, as the server requires of links. */
@@ -355,6 +389,10 @@ export class DraftForm {
     if (field.control === "links") {
       const urls = readLinks(value).map((link) => link.url);
       return urls.length > 0 ? urls.join("\n") : null;
+    }
+    if (field.control === "movement_modes") {
+      const movements = readMovements(value).map(movementText);
+      return movements.length > 0 ? movements.join("\n") : null;
     }
     if (field.control === "new_community_tags")
       return formatList(
