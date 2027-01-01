@@ -1,36 +1,22 @@
 #!/usr/bin/env bash
-# Exercise the exact published release images against a clean pgvector database.
-
+# CI starts empty. Before rollout, restore a consistent dump of the serving Compose database.
 set -Eeuo pipefail
 
-usage() {
-    printf 'Usage: %s APP_IMAGE@sha256:DIGEST WORKER_IMAGE@sha256:DIGEST WEB_IMAGE@sha256:DIGEST\n' "$0" >&2
+if [[ $# != 3 && $# != 4 ]]; then
+    echo "Usage: $0 APP_IMAGE WORKER_IMAGE WEB_IMAGE [SOURCE_DB_CONTAINER]" >&2
     exit 2
-}
-
-[[ $# -eq 3 ]] || usage
-readonly APP_IMAGE="$1"
-readonly WORKER_IMAGE="$2"
-readonly WEB_IMAGE="$3"
-readonly WEB_CONTAINER="squid-release-web-${GITHUB_RUN_ID:-local}-$$"
-readonly DATABASE_CONTAINER="squid-release-db-${GITHUB_RUN_ID:-local}-$$"
-readonly REDIS_CONTAINER="squid-release-redis-${GITHUB_RUN_ID:-local}-$$"
-readonly API_CONTAINER="squid-release-api-${GITHUB_RUN_ID:-local}-$$"
-readonly WORKER_CONTAINER="squid-release-worker-${GITHUB_RUN_ID:-local}-$$"
-readonly DATABASE_PORT="${SQUID_RELEASE_DATABASE_PORT:-55432}"
-readonly REDIS_PORT="${SQUID_RELEASE_REDIS_PORT:-56379}"
-readonly API_PORT="${SQUID_RELEASE_API_PORT:-18000}"
-readonly WORKER_PORT="${SQUID_RELEASE_WORKER_PORT:-18002}"
-readonly DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:${DATABASE_PORT}/postgres"
-readonly -a COMMON_ENV=(
-    --env "SQUID_DATABASE_URL=$DATABASE_URL"
+fi
+readonly app="$1" worker="$2" web="$3" source_db="${4:-}"
+readonly prefix="squid-smoke-$$-$RANDOM"
+readonly db="$prefix-db" api="$prefix-api" site="$prefix-web"
+readonly -a common=(
+    --env SQUID_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres
     --env SQUID_VERIFICATION_CODE_PEPPER=release-smoke-verification
     --env SQUID_SCHEMATIC_ENABLED=false
 )
 
 cleanup() {
-    docker rm -f "$WEB_CONTAINER" "$API_CONTAINER" "$WORKER_CONTAINER" "$REDIS_CONTAINER" "$DATABASE_CONTAINER" \
-        >/dev/null 2>&1 || true
+    docker rm -fv "$site" "$api" "$prefix-worker" "$prefix-migrate" "$prefix-redis" "$db" >/dev/null 2>&1 || true
 }
 
 wait_for_command() {
@@ -47,58 +33,85 @@ wait_for_command() {
 }
 
 trap cleanup EXIT
-docker run --detach --name "$DATABASE_CONTAINER" --publish "127.0.0.1:${DATABASE_PORT}:5432" \
-    --env POSTGRES_PASSWORD=postgres \
-    pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782 \
-    >/dev/null
-wait_for_command "PostgreSQL" docker exec "$DATABASE_CONTAINER" pg_isready --host 127.0.0.1 --username postgres
-docker run --detach --name "$REDIS_CONTAINER" --publish "127.0.0.1:${REDIS_PORT}:6379" \
-    redis:8.8.4-alpine@sha256:1273af45b299d2b8b60d0e400d90aa6c2c5b1794f01d6a7ca60ff3ba6e65efb5 \
+trap 'exit 1' TERM INT HUP
+postgres=pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+redis=redis:8.8.4-alpine@sha256:1273af45b299d2b8b60d0e400d90aa6c2c5b1794f01d6a7ca60ff3ba6e65efb5
+if [[ -n "$source_db" ]]; then
+    postgres=$(docker inspect --format '{{.Image}}' "$source_db")
+fi
+
+# All containers share one loopback-only network namespace. No host ports, live
+# credentials, object storage mounts, or outbound access, even during migrations.
+docker run -d --name "$db" --network none --add-host api.squid.test:127.0.0.1 \
+    --memory 1g --memory-swap 1g --shm-size 256m --env POSTGRES_PASSWORD=postgres \
+    "$postgres" postgres -c shared_preload_libraries=pg_stat_statements >/dev/null
+wait_for_command PostgreSQL docker exec "$db" pg_isready -h 127.0.0.1 -U postgres
+readonly -a isolated=(--network "container:$db" --memory 1g --memory-swap 1g)
+if [[ -n "$source_db" ]]; then
+    size=$(docker exec "$source_db" sh -ec 'psql -XAt -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT pg_database_size(current_database())"')
+    free=$(docker exec "$db" sh -ec 'df -Pk "$PGDATA"' | awk 'END {print $4}')
+    # Leave space for index creation, WAL and continued writes on the serving host.
+    required=$((size * 3 / 2 / 1024 + 4 * 1024 * 1024))
+    if ((free < required)); then
+        echo "Rehearsal needs $required KiB free on the Docker volume filesystem, found $free KiB" >&2
+        exit 1
+    fi
+    echo "Restoring a fresh snapshot ($size bytes on disk) into isolated PostgreSQL."
+    docker exec "$source_db" sh -ec 'exec pg_dump --lock-wait-timeout=5s -Fc -Z0 -U "$POSTGRES_USER" "$POSTGRES_DB"' |
+        docker exec -i "$db" pg_restore --exit-on-error --no-owner --no-acl -U postgres -d postgres
+    docker exec "$db" vacuumdb --analyze-only -U postgres -d postgres >/dev/null
+fi
+
+docker run -d --name "$prefix-redis" "${isolated[@]}" "$redis" \
     redis-server --save "" --appendonly no --maxmemory 128mb --maxmemory-policy noeviction >/dev/null
-wait_for_command "Redis" docker exec "$REDIS_CONTAINER" redis-cli ping
+wait_for_command Redis docker exec "$prefix-redis" redis-cli ping
+echo 'Applying the release schema and syncing official tags.'
+start=$SECONDS
+docker run --rm --name "$prefix-migrate" "${isolated[@]}" "${common[@]}" "$app" \
+    sh -ec 'alembic upgrade head && python -m squid.core.tags.infrastructure.official sync'
+echo "Migration and tag sync took $((SECONDS-start)) seconds."
 
-printf 'Applying the release schema.\n'
-docker run --rm --network host "${COMMON_ENV[@]}" "$APP_IMAGE" alembic upgrade head
-
-printf 'Checking API readiness.\n'
-docker run --detach --name "$API_CONTAINER" --network host "${COMMON_ENV[@]}" \
-    --env SQUID_API_PORT="$API_PORT" \
+echo 'Checking API readiness.'
+docker run -d --name "$api" "${isolated[@]}" "${common[@]}" \
+    --env SQUID_API_PORT=8000 \
     --env SQUID_API_SECRET=release-smoke-api-secret \
     --env SQUID_API_KEY_PEPPER=release-smoke-key-pepper \
     --env SQUID_API_SESSION_PEPPER=release-smoke-session-pepper \
     --env SQUID_API_IDEMPOTENCY_ACTIVE_KEY_ID=release-smoke-v1 \
     --env 'SQUID_API_IDEMPOTENCY_KEYS={"release-smoke-v1":"MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA="}' \
-    --env "SQUID_RATE_LIMIT_REDIS_URL=redis://127.0.0.1:${REDIS_PORT}/0" \
-    "$APP_IMAGE" python -m squid.api.app >/dev/null
-wait_for_command "API readiness" curl --fail --silent --show-error "http://127.0.0.1:${API_PORT}/readyz"
-rate_limit_headers=$(curl --fail --silent --show-error --dump-header - --output /dev/null \
-    "http://127.0.0.1:${API_PORT}/schema/openapi.json")
-if ! grep -qi '^ratelimit:' <<< "$rate_limit_headers"; then
-    printf 'API response did not include rate-limit quota headers.\n' >&2
-    exit 1
-fi
+    --env SQUID_RATE_LIMIT_REDIS_URL=redis://127.0.0.1:6379/0 \
+    "$app" python -m squid.api.app >/dev/null
+wait_for_command API docker exec "$api" python -c \
+    'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/readyz", timeout=5).close()'
 
-printf 'Checking catalogue readiness.\n'
-# Production requires public URLs. Resolve the API name inside the host-networked container.
-docker run --detach --name "$WEB_CONTAINER" --network host \
-    --add-host api.squid.test:127.0.0.1 \
-    --env SITE_URL=https://squid.test \
-    --env API_BASE_URL="http://api.squid.test:$API_PORT" \
+echo 'Checking catalogue readiness.'
+docker run -d --name "$site" "${isolated[@]}" \
+    --env SITE_URL=https://squid.test --env API_BASE_URL=http://api.squid.test:8000 \
     --env DISCORD_COMMUNITY_URL=https://discord.gg/Khj8MyA \
-    --env 'BOT_INVITE_URL=https://discord.com/oauth2/authorize?client_id=fixture' \
-    "$WEB_IMAGE" >/dev/null
-if ! wait_for_command "catalogue readiness" curl --fail --silent --show-error http://127.0.0.1:4321/about; then
-    docker logs --tail 20 "$WEB_CONTAINER" >&2
-    exit 1
+    --env 'BOT_INVITE_URL=https://discord.com/oauth2/authorize?client_id=fixture' "$web" >/dev/null
+wait_for_command Website docker exec "$site" bun -e \
+    'if (!(await fetch("http://127.0.0.1:4321/about")).ok) process.exit(1)'
+docker exec "$site" bun -e '
+    for (const url of ["http://api.squid.test:8000/schema/openapi.json",
+                       "http://127.0.0.1:4321/", "http://127.0.0.1:4321/records/java"]) {
+        const response = await fetch(url, {signal: AbortSignal.timeout(20000)});
+        if (!response.ok) throw new Error(url + " returned " + response.status);
+        if (url.endsWith(".json") && !response.headers.has("ratelimit")) throw new Error("Missing quota headers");
+        await response.arrayBuffer();
+    }'
+
+# Never process a copy of the live delivery queues.
+if [[ -z "$source_db" ]]; then
+    echo 'Checking worker readiness.'
+    docker run -d --name "$prefix-worker" "${isolated[@]}" "${common[@]}" \
+        --env SQUID_WORKER_HEALTH_PORT=8002 \
+        --env SQUID_WORKER_EVENT_INTERVAL_SECONDS=0.1 \
+        --env SQUID_WORKER_MAINTENANCE_INTERVAL_SECONDS=0.1 \
+        "$worker" python -m squid.worker.app >/dev/null
+    wait_for_command Worker docker exec "$prefix-worker" python -c \
+        'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8002/readyz", timeout=5).close()'
+    docker stop --time 20 "$prefix-worker" >/dev/null
 fi
-
-printf 'Checking worker readiness.\n'
-docker run --detach --name "$WORKER_CONTAINER" --network host "${COMMON_ENV[@]}" \
-    --env SQUID_WORKER_HEALTH_PORT="$WORKER_PORT" \
-    --env SQUID_WORKER_EVENT_INTERVAL_SECONDS=0.1 \
-    --env SQUID_WORKER_MAINTENANCE_INTERVAL_SECONDS=0.1 \
-    "$WORKER_IMAGE" python -m squid.worker.app >/dev/null
-wait_for_command "worker readiness" curl --fail --silent --show-error "http://127.0.0.1:${WORKER_PORT}/readyz"
-
-docker stop --time 20 "$API_CONTAINER" "$WORKER_CONTAINER" >/dev/null
-printf 'Release image smoke test passed.\n'
+docker stop --time 20 "$api" >/dev/null
+docker exec "$db" sh -ec 'if test -f /sys/fs/cgroup/memory.peak; then echo "PostgreSQL peak bytes: $(cat /sys/fs/cgroup/memory.peak)"; fi'
+echo 'Release image smoke test passed.'
