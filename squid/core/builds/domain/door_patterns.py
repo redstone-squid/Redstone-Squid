@@ -415,7 +415,13 @@ def arrangements(opening: Opening) -> Iterable[tuple[str, int, Pattern]]:
 
 def door_compositions(opening: Opening) -> Iterable[tuple[str, ContentRule]]:
     """Named closed-door material rules supported at this opening."""
-    for name, material in (("glass", "glass"), ("sand", "sand"), ("full_lamp", "redstone_lamp")):
+    for name, material in (
+        ("glass", "glass"),
+        ("sand", "sand"),
+        ("full_lamp", "redstone_lamp"),
+        # Names a pattern only together with a TNT frame. See HallwayPatterns.for_door.
+        ("tnt", "tnt"),
+    ):
         yield name, ContentRule(Region.DOOR_BLOCKS, Phase.CLOSED, material)
 
     w, h = opening.width, opening.height

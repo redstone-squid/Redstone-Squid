@@ -37,6 +37,10 @@ class HallwaySlice:
     tracks: frozenset[int]
 
     @property
+    def tnt(self) -> bool:
+        return self.open_lining == self.closed_lining == frozenset({"tnt"})
+
+    @property
     def stargate(self) -> bool:
         return self.open_lining == frozenset({"glass"}) and self.closed_lining == self.open_ring == frozenset(
             {"quartz_like"}
@@ -68,6 +72,7 @@ class HallwayPatterns:
     rail: str | None
     hidden: bool
     full_stargate: bool
+    full_tnt: bool
 
     @classmethod
     def measure(cls, slices: list[HallwaySlice]) -> HallwayPatterns:
@@ -83,6 +88,8 @@ class HallwayPatterns:
             first.rail if all(section.rail == first.rail for section in slices) else None,
             all(section.open_lining == section.closed_lining == frozenset({"quartz_like"}) for section in slices),
             all(section.stargate for section in slices),
+            # A hallway one block deep is only the frame.
+            len(slices) > 1 and all(section.tnt for section in slices),
         )
 
     def for_door(self, section: HallwaySlice, materials: tuple[str, ...], *, flat: bool) -> tuple[str, ...]:
@@ -91,6 +98,8 @@ class HallwayPatterns:
             result.append(self.rail)
         if self.hidden and "sand" in materials:
             result.append("hidden_sand")
+        if "tnt" in materials and section.tnt:
+            result.append("full_tnt" if self.full_tnt else "semi_tnt")
         if flat and "glass" in materials and section.stargate:
             result.append("full_stargate" if self.full_stargate else "stargate")
         return tuple(result)

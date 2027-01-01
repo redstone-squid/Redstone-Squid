@@ -82,3 +82,15 @@ def test_full_checkerboard_requires_quartz_like_backing() -> None:
         names = {m.arrangement for m in candidate.patterns}
         assert ("checkerboard" in names) == (not extra)
         assert ("full_checkerboard" in names) == full
+
+
+@pytest.mark.parametrize(("layers", "expected"), [({1}, "semi_tnt"), ({0, 1, 2}, "full_tnt")])
+def test_tnt_patterns_need_a_tnt_frame(layers: set[int], expected: str) -> None:
+    tnt = "minecraft:tnt"
+    profile = {(x, y) for x in range(3) for y in range(3)}
+    plain = framed(profile, 3)
+    opened = {p: tnt if p[2] in layers else STONE for p in plain}
+    panel = {(x, y, 1): tnt for x, y in profile}
+    for frame, keys in ((opened, (expected,)), (plain, ())):
+        (candidate,) = detect_cycle(frame, frame | panel, frame, FULL | {tnt}).candidates
+        assert {match.pattern_keys for match in candidate.patterns} == {keys}

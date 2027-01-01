@@ -113,7 +113,8 @@ def arrangement_matches(
         if material == "air":
             return pos not in world or (phase == Phase.OPEN and material_of(world[pos]) == "rail")
         if material == "occupied":
-            return pos in world and material_of(world[pos]) != "rail"
+            # An arm reaching into the passage moves the door blocks but isn't one.
+            return pos in world and material_of(world[pos]) not in {"rail", "piston_head", "moving_piston"}
         return material_of(world.get(pos, "")) == material
 
     center = opening.center
@@ -125,6 +126,9 @@ def arrangement_matches(
         iris = clear_center and any(cell[:2] in center for cell in template.door_blocks)
         if iris:
             template = pattern.iris().template_for(opening, {})
+            # Cutting the center from a small Funnel leaves one sheet, which is a plain Iris.
+            if name != "flat" and len({z for _, _, z in template.door_blocks}) == 1:
+                continue
         if template.door_blocks and template.match(observe).supported:
             occupied = tuple(sorted(position(cell) for cell in template.door_blocks))
             yield PatternMatch(
