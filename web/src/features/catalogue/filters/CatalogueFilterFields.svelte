@@ -497,12 +497,7 @@
   {@render note(empty.pattern)}
 {/snippet}
 
-{#snippet restrictionFields(
-  label = m.recordsFilterRestrictions(),
-  offered = restrictionOptions,
-  value = filters.restrictions,
-  none = empty.restrictions,
-)}
+{#snippet restrictionFields(label: string, offered: ChoiceOption[], value: string[], none: boolean)}
   {@render match("restriction_match", filters.restrictionMatch, builds ? "all" : null)}
   {#if offered.length > 0}
     <ChoiceGroup
@@ -593,6 +588,14 @@
 {/snippet}
 
 {#snippet restrictionFilter()}
+  {#snippet fields()}
+    {@render restrictionFields(
+      m.recordsFilterRestrictions(),
+      restrictionOptions,
+      filters.restrictions,
+      empty.restrictions,
+    )}
+  {/snippet}
   {@render filter(
     {
       fields: ["restriction", "restriction_match"],
@@ -601,7 +604,7 @@
       active: restricted,
       muted: empty.restrictions,
     },
-    restrictionFields,
+    fields,
   )}
 {/snippet}
 
