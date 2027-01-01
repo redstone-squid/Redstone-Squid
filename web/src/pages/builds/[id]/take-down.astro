@@ -1,0 +1,110 @@
+---
+import { decisionReasonLabel } from "@/locales/vocabulary.gen";
+import { pathId } from "@/server/path-id";
+import { buildRoute, buildTakeDownRoute } from "@/navigation/builds";
+import { ApiError } from "@/api-client/api-error";
+import { errorMessage } from "@/api-client/mutation";
+import { buildName } from "@/features/catalogue/builds/presentation";
+import { buildsRoute } from "@/features/catalogue/builds/builds-route";
+import { buildsGet, catalogueReportTakeDown } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { PostedForm } from "@/server/posted-form";
+import { requireSession, requireWriteSession } from "@/server/session";
+import Button from "@/ui/actions/Button.svelte";
+import Link from "@/ui/content/Link.svelte";
+import Notice from "@/ui/feedback/Notice.svelte";
+import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
+import FormActions from "@/ui/forms/FormActions.svelte";
+import TextareaField from "@/ui/forms/TextareaField.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+// Moderators reach this from a build's More menu. The build's own page is gone afterwards, so
+// the outcome is shown here.
+const id = pathId(Astro.params.id);
+const client = Astro.locals.api;
+const headers = { Cookie: requireSession(Astro) };
+const build = await load(buildsGet({ client, headers, path: { build_id: id } }));
+const offered = build.viewer?.take_down_reasons ?? [];
+if (offered.length === 0) throw new ApiError(403);
+let failure: string | null = null;
+let done = false;
+let reasons: string[] = [];
+let message: string | null = null;
+if (Astro.request.method === "POST") {
+  const writes = requireWriteSession(Astro);
+  const form = await PostedForm.read(Astro.request);
+  reasons = form.texts("reasons");
+  message = form.optional("message");
+  try {
+    await load(
+      catalogueReportTakeDown({
+        client,
+        headers: writes,
+        path: { build_id: id },
+        body: { reasons: reasons.map((code) => ({ code })), message },
+      }),
+    );
+    done = true;
+  } catch (caught) {
+    const error = ApiError.from(caught);
+    if (error.status === 401) throw error;
+    failure = errorMessage(error);
+    Astro.response.status = error.status;
+  }
+}
+const title = m.buildTakeDownTitle({ build: buildName(build) });
+---
+
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="xl">
+    <PageHeader {title} description={done ? undefined : m.reportsTakeDownHint()} />
+    {done ? (
+      <Layout pattern="stack" gap="md">
+        <Notice tone="success" role="status">
+          {m.reportsTakenDown()}
+        </Notice>
+        <Link href={buildsRoute.href()} variant="standalone">
+          {m.navBuilds()}
+        </Link>
+      </Layout>
+    ) : (
+      <form method="post" action={buildTakeDownRoute({ id }).href()}>
+        <Layout pattern="stack" gap="lg">
+          {failure && (
+            <Notice tone="danger" role="alert">
+              {failure}
+            </Notice>
+          )}
+          <ChoiceGroup
+            name="reasons"
+            label={m.submissionReasons()}
+            type="checkbox"
+            value={reasons}
+            options={offered.map((code) => ({
+              value: code,
+              label: decisionReasonLabel(code) ?? code,
+            }))}
+          />
+          <TextareaField
+            name="message"
+            label={m.reportsTakeDownReason()}
+            hint={m.buildTakeDownMessageHint()}
+            maxlength={2000}
+            value={message ?? ""}
+          />
+          <FormActions>
+            <Button slot="primary" type="submit" variant="danger">
+              {m.reportsTakeDown()}
+            </Button>
+            <Button slot="secondary" href={buildRoute({ id }).href()}>
+              {m.draftCancel()}
+            </Button>
+          </FormActions>
+        </Layout>
+      </form>
+    )}
+  </Layout>
+</CatalogueLayout>

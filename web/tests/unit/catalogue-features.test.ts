@@ -717,12 +717,14 @@ it("says when a build was finished as precisely as it is known, and how", () => 
   ).toBeVisible();
 });
 
-it("offers a build kind change only to viewers who may make one", () => {
+it("offers moderation only to viewers who may do it", () => {
   const { door } = buildDetailScenarios();
   const viewer = {
     edit_mode: "direct" as const,
     can_edit: true,
     can_change_category: true,
+    can_merge: true,
+    take_down_reasons: ["rules"],
     can_review: false,
     can_download_private_schematics: false,
     can_measure_timing: false,
@@ -736,11 +738,22 @@ it("offers a build kind change only to viewers who may make one", () => {
     "href",
     `/builds/${door.id}/category`,
   );
+  expect(screen.getByRole("link", { name: m.buildMerge(), hidden: true })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: m.reportsTakeDown(), hidden: true })).toHaveAttribute(
+    "href",
+    `/builds/${door.id}/take-down`,
+  );
   unmount();
 
   render(BuildDetailPage, {
-    build: { ...door, status: "approved", viewer: { ...viewer, can_change_category: false } },
+    build: {
+      ...door,
+      status: "approved",
+      viewer: { ...viewer, can_change_category: false, can_merge: false, take_down_reasons: [] },
+    },
   });
+  expect(screen.queryByRole("link", { name: m.buildMerge(), hidden: true })).toBeNull();
+  expect(screen.queryByRole("link", { name: m.reportsTakeDown(), hidden: true })).toBeNull();
   expect(screen.queryByRole("link", { name: m.buildCategoryChange(), hidden: true })).toBeNull();
 });
 

@@ -2,17 +2,27 @@
 import DuplicateReview from "@/features/catalogue/review/DuplicateReview.svelte";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
-import { buildsGet, catalogueMergeDuplicate } from "@/generated/sdk.gen";
+import { buildName } from "@/features/catalogue/builds/presentation";
+import { buildsGet, buildsSimilar, catalogueMergeDuplicate } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
+import { formatList } from "@/locales/format";
+import { buildRoute } from "@/navigation/builds";
 import { mergeReviewRoute, questionsRoute } from "@/navigation/review";
 import { load } from "@/server/api";
 import { PostedForm } from "@/server/posted-form";
 import { requireSession, requireWriteSession } from "@/server/session";
 import Notice from "@/ui/feedback/Notice.svelte";
 import Button from "@/ui/actions/Button.svelte";
+import List from "@/ui/data/List.svelte";
+import ListItem from "@/ui/data/ListItem.svelte";
+import FormActions from "@/ui/forms/FormActions.svelte";
+import TextField from "@/ui/forms/TextField.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
+import Section from "@/ui/patterns/Section.svelte";
+
+// Without `other`, the page asks which build to compare with, as a build's More menu opens it.
 
 const headers = { Cookie: requireSession(Astro) };
 const session = Astro.locals.session;
@@ -21,27 +31,32 @@ if (
   !session.permissions.includes("build.submission.reject")
 )
   throw new ApiError(403);
-const { build, other } = mergeReviewRoute.read(Astro.url);
-if (!build || !other || build < 1 || other < 1) throw new ApiError(400);
+const { build, other, from } = mergeReviewRoute.read(Astro.url);
+if (!build || build < 1) throw new ApiError(400);
 const read = (id: number) =>
   load(buildsGet({ client: Astro.locals.api, headers, path: { build_id: id } }));
 let failure = "";
 if (Astro.request.method === "POST") {
   const writes = requireWriteSession(Astro);
   const form = await PostedForm.read(Astro.request);
+  const keep = form.id("keep");
   try {
     await load(
       catalogueMergeDuplicate({
         client: Astro.locals.api,
         headers: writes,
-        path: { keep: form.id("keep"), duplicate: form.id("duplicate") },
+        path: { keep, duplicate: form.id("duplicate") },
         body: {
           keep_revision: form.id("keep_revision"),
           duplicate_revision: form.id("duplicate_revision"),
         },
       }),
     );
-    return Astro.redirect(questionsRoute.href({ query: { done: "merged" } }), 303);
+    const done = { query: { done: "merged" } } as const;
+    return Astro.redirect(
+      from === "questions" ? questionsRoute.href(done) : buildRoute({ id: keep }).href(done),
+      303,
+    );
   } catch (caught) {
     const error = ApiError.from(caught);
     if (error.status === 401) throw error;
@@ -49,19 +64,83 @@ if (Astro.request.method === "POST") {
     Astro.response.status = error.status;
   }
 }
-const [first, second] = await Promise.all([read(build), read(other)]);
-const title = m.issueMerge();
+const [first, second] = await Promise.all([
+  read(build),
+  other === undefined || other === build
+    ? null
+    : read(other).catch((caught: unknown) => {
+        if (ApiError.from(caught).status === 404) return null;
+        throw caught;
+      }),
+]);
+if (!second && other !== undefined) {
+  failure = m.buildMergeMissing();
+  Astro.response.status = 404;
+}
+// Most duplicates are among the similar builds, so staff rarely need to look up an ID.
+const similar = second
+  ? []
+  : await load(
+      buildsSimilar({ client: Astro.locals.api, headers, path: { build_id: build } }),
+    ).catch(() => []);
+const back = from === "questions" ? questionsRoute.href() : buildRoute({ id: build }).href();
+const title = second ? m.issueMerge() : m.buildMergeTitle({ build: buildName(first) });
 ---
 
 <CatalogueLayout {title} noindex>
   <Layout pattern="stack" gap="lg">
-    <PageHeader {title} description={m.issueMergeHelp()} />
+    <PageHeader {title} description={second ? m.issueMergeHelp() : m.buildMergeHelp()} />
     {failure && (
       <Notice tone="danger" role="alert">
         {failure}
       </Notice>
     )}
-    <DuplicateReview {first} {second} />
-    <Button href={questionsRoute.href()}>{m.draftCancel()}</Button>
+    {second ? (
+      <>
+        <DuplicateReview {first} {second} />
+        <Layout pattern="cluster">
+          <Button href={back}>{m.draftCancel()}</Button>
+        </Layout>
+      </>
+    ) : (
+      <>
+        {similar.length > 0 && (
+          <Section title={m.buildSimilar()}>
+            <List>
+              {similar.map((item) => (
+                <ListItem
+                  title={`#${item.id} · ${buildName(item)}`}
+                  description={formatList(item.creators.map(({ name }) => name))}
+                  href={mergeReviewRoute.href({ query: { build, other: item.id, from } })}
+                  density="compact"
+                />
+              ))}
+            </List>
+          </Section>
+        )}
+        <form method="get" action={mergeReviewRoute.href()}>
+          <Layout pattern="stack" gap="lg">
+            <input type="hidden" name="build" value={build} />
+            {from && <input type="hidden" name="from" value={from} />}
+            <TextField
+              name="other"
+              label={m.buildMergeOther()}
+              inputmode="numeric"
+              pattern="[1-9][0-9]*"
+              required
+              value={other}
+            />
+            <FormActions>
+              <Button slot="primary" type="submit" variant="primary">
+                {m.issueCompare()}
+              </Button>
+              <Button slot="secondary" href={back}>
+                {m.draftCancel()}
+              </Button>
+            </FormActions>
+          </Layout>
+        </form>
+      </>
+    )}
   </Layout>
 </CatalogueLayout>

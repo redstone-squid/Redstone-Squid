@@ -6,7 +6,7 @@ import { defineDynamicRoute, defineRoute } from "./route";
  * `height` and `depth` are the opening an expandable door is measured at.
  */
 export const buildRoute = defineDynamicRoute("/builds/:id", {
-  done: oneOf(["added", "pending", "decided"]),
+  done: oneOf(["added", "pending", "decided", "merged"]),
   decided_version: text,
   width: integer,
   height: integer,
@@ -16,6 +16,7 @@ export const buildIterationRoute = defineDynamicRoute("/builds/:id/iterate");
 export const buildEditRoute = defineDynamicRoute("/builds/:id/edit");
 export const buildReportRoute = defineDynamicRoute("/builds/:id/report");
 export const buildCategoryRoute = defineDynamicRoute("/builds/:id/category");
+export const buildTakeDownRoute = defineDynamicRoute("/builds/:id/take-down");
 export const draftRoute = defineDynamicRoute("/drafts/:id");
 export const draftRecordsRoute = defineDynamicRoute("/drafts/:id/records");
 export const draftPreviewRoute = defineDynamicRoute("/drafts/:id/preview", {

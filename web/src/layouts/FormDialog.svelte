@@ -30,6 +30,8 @@
   let failure = $state<string | null>(null);
 
   async function onsubmit(event: SubmitEvent): Promise<void> {
+    // A form that only looks something up opens its answer as a page.
+    if ((event.target as HTMLFormElement).method === "get") return;
     event.preventDefault();
     // The page's own handler would replace the page underneath.
     event.stopPropagation();

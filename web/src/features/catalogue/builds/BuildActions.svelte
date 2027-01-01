@@ -1,7 +1,9 @@
 <script lang="ts">
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
+  import EyeOff from "@lucide/svelte/icons/eye-off";
   import Flag from "@lucide/svelte/icons/flag";
   import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
+  import GitMerge from "@lucide/svelte/icons/git-merge";
   import ListPlus from "@lucide/svelte/icons/list-plus";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Shapes from "@lucide/svelte/icons/shapes";
@@ -13,14 +15,16 @@
     buildEditRoute,
     buildIterationRoute,
     buildReportRoute,
+    buildTakeDownRoute,
   } from "@/navigation/builds";
+  import { mergeReviewRoute } from "@/navigation/review";
   import Button from "@/ui/actions/Button.svelte";
   import Menu from "@/ui/overlays/Menu.svelte";
 
   /**
    * What a visitor can do to a build: the favourite star, Edit for those who may, and a More
-   * menu with Add to collection, a new iteration, a category change and Report. A build page
-   * shows them in its header, and a record page beside its sole holder. Builds that are not
+   * menu with Add to collection, a new iteration, a category change, Report, and for
+   * moderators merging and taking down. A build page shows them in its header, and a record page beside its sole holder. Builds that are not
    * yet approved only offer Edit.
    */
   type Props = {
@@ -76,6 +80,27 @@
         icon: Flag,
         formDialog: true,
       },
+      ...(build.viewer?.can_merge === true
+        ? [
+            {
+              label: m.buildMerge(),
+              href: mergeReviewRoute.href({ query: { build: build.id } }),
+              icon: GitMerge,
+              formDialog: true,
+            },
+          ]
+        : []),
+      ...(build.viewer != null && build.viewer.take_down_reasons.length > 0
+        ? [
+            {
+              label: m.reportsTakeDown(),
+              href: buildTakeDownRoute({ id: build.id }).href(),
+              icon: EyeOff,
+              danger: true,
+              formDialog: true,
+            },
+          ]
+        : []),
     ]}
   />
   {@render collections?.()}

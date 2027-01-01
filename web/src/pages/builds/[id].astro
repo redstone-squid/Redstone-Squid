@@ -20,6 +20,7 @@ import {
   buildsSimilar,
 } from "@/generated/sdk.gen";
 import SimilarBuilds from "@/features/catalogue/builds/SimilarBuilds.svelte";
+import Notice from "@/ui/feedback/Notice.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { formatList } from "@/locales/format";
@@ -60,7 +61,7 @@ const notices = {
   pending: () => m.buildVersionsAddedPending(),
   decided: () => m.buildVersionsDecided({ version: decided ?? "" }),
 };
-const notice = done === undefined ? null : notices[done]();
+const notice = done === undefined || done === "merged" ? null : notices[done]();
 const creators = formatList(build.creators.map((creator) => creator.name));
 const description = [
   creators && m.buildShareAttribution({ creators }),
@@ -83,6 +84,11 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
 >
   <Layout pattern="stack" gap="xl">
     <BuildDetail {build} schematicUrl={downloadUrl} {collectionHref}>
+      {done === "merged" && (
+        <Notice slot="notice" outcome tone="success" role="status">
+          {m.issueMerged()}
+        </Notice>
+      )}
       {favourite === null ? (
         <FavouriteToggle
           slot="favourite"

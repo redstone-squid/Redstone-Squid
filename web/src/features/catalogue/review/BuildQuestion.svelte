@@ -143,6 +143,7 @@
     {#if canMerge}
       <form method="get" action={mergeReviewRoute.href()}>
         <input type="hidden" name="build" value={build.id} />
+        <input type="hidden" name="from" value="questions" />
         <Layout pattern="cluster" gap="sm" align="end">
           <TextField
             name="other"

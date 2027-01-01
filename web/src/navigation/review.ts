@@ -102,7 +102,10 @@ export const originalFileRoute = defineRoute("/review/original", {
 export const reviewQueueHref = (key: ReviewQueueKey) =>
   isFocused(key) ? FOCUSED[key].href() : reviewRoute.href({ query: { tab: key } });
 
+/** Merging two builds. Without `other`, the page asks for it. */
 export const mergeReviewRoute = defineRoute("/review/merge", {
   build: integer,
   other: integer,
+  /** Where a merge returns to, instead of the build that was kept. */
+  from: oneOf(["questions"]),
 });
