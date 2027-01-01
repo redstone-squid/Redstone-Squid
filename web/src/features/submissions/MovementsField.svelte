@@ -136,7 +136,8 @@
           })}
         {/each}
       </Layout>
-      <Layout pattern="cluster" align="start">
+      <!-- A label that wraps pushes its own input down, so the inputs line up at the bottom. -->
+      <Layout pattern="cluster" align="end">
         {@render number(item, "cycle", m.draftMovementCycle(), { suffix: m.draftUnitGameTicks() })}
         {@render number(item, "push", m.buildPushLimit(), { detail: m.draftOptional() })}
         {@render number(item, "pinhole", m.buildPinholeSize(), {
