@@ -74660,6 +74660,16 @@
                 "type": "null"
               }
             ]
+          },
+          "pattern_group": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PatternGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -90237,6 +90247,16 @@
           "available": {
             "type": "boolean",
             "default": true
+          },
+          "pattern_group": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PatternGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

@@ -32,7 +32,7 @@ from squid.core.records.domain.holdings import MultiSizeRecordRef, RecordRef
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.regions.openings import DoorRegionResult, WinningSizes
 from squid.core.schematics.domain.flight import Flight
-from squid.core.tags.domain.models import TagLink
+from squid.core.tags.domain.models import PatternGroup, TagLink
 from squid.core.versions.domain import Edition, ReleaseRange
 
 _MOST_TRIED = 64
@@ -249,6 +249,7 @@ class RecordFilterOption:
     name: str
     restriction_type: RestrictionTypeLiteral | None = None
     available: bool = True
+    pattern_group: PatternGroup | None = None
 
 
 @dataclass(frozen=True, slots=True)

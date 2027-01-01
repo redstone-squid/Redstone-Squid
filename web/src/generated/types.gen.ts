@@ -641,6 +641,7 @@ export type BuildTagChoice = {
     name: string;
     restriction_type: 'wiring-placement' | 'animated' | 'component' | 'miscellaneous' | null;
     builds?: number | null;
+    pattern_group?: PatternGroup | null;
 };
 
 /**
@@ -4890,6 +4891,7 @@ export type RecordFilterOption = {
     name: string;
     restriction_type?: 'wiring-placement' | 'animated' | 'component' | 'miscellaneous' | null;
     available?: boolean;
+    pattern_group?: PatternGroup | null;
 };
 
 /**

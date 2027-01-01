@@ -50,6 +50,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_VIEW_PENDING,
 )
 from squid.core.schematics.domain.flight import Flight
+from squid.core.tags.domain.models import PatternGroup
 from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
 from squid.core.versions.domain import Edition, ReleaseRange
 
@@ -120,6 +121,7 @@ class BuildTagChoice:
     restriction_type: RestrictionTypeLiteral | None
     builds: int | None = None
     """How many builds would match with this chosen beside the other filters; None when not counted."""
+    pattern_group: PatternGroup | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -783,6 +783,7 @@ class PostgresBuildQueries:
                     tag.display_name,
                     cast(RestrictionTypeLiteral | None, tag.restriction_type),
                     counts[others].get(tag.id, 0),
+                    tag.pattern_group,
                 )
                 for tag in definitions
                 if tag.semantic_kind == kind

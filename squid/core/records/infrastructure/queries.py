@@ -802,6 +802,7 @@ class PostgresRecordQueries:
                         TagDefinition.display_name,
                         TagDefinition.semantic_kind,
                         TagDefinition.restriction_type,
+                        TagDefinition.pattern_group,
                     ).where(
                         ~TagDefinition.withdrawn,
                         TagDefinition.moderation_status == TagModerationStatus.APPROVED,
@@ -821,6 +822,7 @@ class PostgresRecordQueries:
                     tag.display_name,
                     cast(RestrictionTypeLiteral | None, tag.restriction_type),
                     available=tag.id in available,
+                    pattern_group=tag.pattern_group,
                 )
                 for tag in tags
                 if tag.id in known and tag.semantic_kind == role
