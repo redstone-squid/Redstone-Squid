@@ -72,6 +72,7 @@ class OfficialTag:
         rank: Precedence within the tag's title section; lower comes first. Unranked tags
             follow ranked ones alphabetically.
         applies_to: The build kinds the tag may be used on.
+        record_kinds: The build kinds that get records of their own for this restriction, or None for all.
         edition: The only edition the tag applies to, or None for both.
         opposite: What builds without the tag may have, as titles write it after `incl.`, preferred first.
             Left empty, `No Observers` gives `Observers`.
@@ -82,6 +83,7 @@ class OfficialTag:
         orientation: Replaces the orientation in titles, as "Hipster" does for a floor hipster
             door. Only a trapdoor also replaces "Skydoor".
         blocks: The rule that lets a schematic decide the tag, when its blocks alone can.
+        block_kinds: The build kinds whose schematics `blocks` is checked on, or None for all the tag applies to.
         archived: A retired tag. Its row stays so builds and links keep resolving.
     """
 
@@ -99,6 +101,7 @@ class OfficialTag:
     display_unit: str | None = None
     numeric_step: Decimal | None = None
     applies_to: tuple[str, ...] = ()
+    record_kinds: tuple[str, ...] | None = None
     edition: Edition | None = None
     description: str | None = None
     rules_anchor: str | None = None
@@ -113,6 +116,7 @@ class OfficialTag:
     expansion: Expansion | None = None
     orientation: str | None = None
     blocks: BlockRule | None = None
+    block_kinds: tuple[str, ...] | None = None
     archived: bool = False
 
     def __post_init__(self) -> None:
@@ -132,6 +136,15 @@ class OfficialTag:
             if key in patterns:
                 return key.replace("_", " ").title()
         return None
+
+    def has_records(self, kind: str) -> bool:
+        return self.record_kinds is None or kind in self.record_kinds
+
+    def blocks_decide(self, kind: str) -> bool:
+        """Whether the schematic of a build of this kind can decide the tag."""
+        if self.archived or self.blocks is None or kind not in self.applies_to:
+            return False
+        return self.block_kinds is None or kind in self.block_kinds
 
     def has(self, trait: Trait) -> bool:
         return trait in self.traits

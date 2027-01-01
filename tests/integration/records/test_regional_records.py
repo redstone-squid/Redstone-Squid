@@ -18,7 +18,6 @@ from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.multi_size_records import StoredMultiSizeRecord
 from squid.core.records.application.doors.queries import DoorPointQuery, DoorRecordQueryService
 from squid.core.records.application.read_models import RecordGrouping, RecordListFilters
-from squid.core.tags.domain import RecordOperator
 from squid.core.tags.models import (
     TagAuthority,
     TagDefinition,
@@ -138,7 +137,6 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
                 authority=TagAuthority.OFFICIAL,
                 semantic_kind=TagSemanticKind.RESTRICTION,
                 restriction_type="wiring-placement",
-                record_operator=RecordOperator.PRESENT,
                 value_type=TagValueType.NONE,
                 moderation_status=TagModerationStatus.APPROVED,
             )

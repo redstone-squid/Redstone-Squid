@@ -1,7 +1,6 @@
 from squid.core.builds.models import Door, Extender
 from squid.core.records.application.restrictions import restriction_choice_groups, restriction_combinations
 from squid.core.records.infrastructure.candidates import door_candidate, extender_candidate
-from squid.core.tags.domain import RecordOperator
 from squid.core.tags.models import (
     TagAssignment,
     TagAuthority,
@@ -21,7 +20,6 @@ def test_seamless_extenders_also_qualify_for_flush_but_doors_do_not() -> None:
             authority=TagAuthority.OFFICIAL,
             semantic_kind=TagSemanticKind.RESTRICTION,
             restriction_type="wiring-placement",
-            record_operator=RecordOperator.PRESENT,
             value_type=TagValueType.NONE,
             moderation_status=TagModerationStatus.APPROVED,
         )

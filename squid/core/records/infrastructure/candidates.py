@@ -496,13 +496,6 @@ def extender_candidate(
     )
 
 
-_FLIGHT_RESTRICTIONS = frozenset({"no_slime_or_honey", "no_sticky_piston_blocks"})
-"""The restrictions that flying machine records are kept for, both measured from the schematic.
-
-No Entities is left out because nearly every machine meets it.
-"""
-
-
 def flying_machine_candidate(
     build: FlyingMachine,
     *,
@@ -520,9 +513,7 @@ def flying_machine_candidate(
         candidate=_with_volume(candidate, build.pictured_size),
         editions=_editions(build),
         version_ids=versions,
-        restrictions=tuple(
-            tag for tag in _eligible_restrictions(build, definitions) if tag.stable_key in _FLIGHT_RESTRICTIONS
-        ),
+        restrictions=_eligible_restrictions(build, definitions),
         types=(),
         paces=tuple(Flight.paces(build.modes).items()),
     )
@@ -597,7 +588,7 @@ def _eligible_restrictions(build: Build, definitions: Mapping[str, TagDefinition
         if official is None:
             result.append(tag)
             continue
-        if official.conflict(patterns, skydoor=skydoor):
+        if official.conflict(patterns, skydoor=skydoor) or not official.has_records(build.category):
             continue
         result.append(tag)
         parents = (*sorted(OFFICIAL_TAGS.broader_keys([official.key])), *official.implies)
@@ -628,7 +619,6 @@ def _is_record_tag(definition: TagDefinition, semantic_kind: str) -> bool:
         definition.authority == "official"
         and definition.moderation_status == "approved"
         and definition.semantic_kind == semantic_kind
-        and (semantic_kind != "restriction" or definition.record_operator is not None)
     )
 
 

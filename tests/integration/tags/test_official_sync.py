@@ -23,9 +23,16 @@ async def test_sync_writes_declarations_once(migrated_session_factory: async_ses
         exported = {tag.key: tag for tag in await export_official_tags(session)}
 
     for declared in OFFICIAL_TAGS:
-        # Family descriptions, block rules, traits, expansion kinds and orientations live in git.
+        # Record and block kinds, family descriptions, block rules, traits, expansion kinds and orientations live in git.
         assert exported[declared.key] == replace(
-            declared, family=None, blocks=None, traits=frozenset(), expansion=None, orientation=None
+            declared,
+            record_kinds=None,
+            block_kinds=None,
+            family=None,
+            blocks=None,
+            traits=frozenset(),
+            expansion=None,
+            orientation=None,
         )
 
 

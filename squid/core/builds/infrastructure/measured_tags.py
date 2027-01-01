@@ -49,7 +49,7 @@ class MeasuredTags:
             .where(machines.c.build_id == build_id, machines.c.piston_count.is_distinct_from(evidence.pistons))
             .values(piston_count=evidence.pistons)
         )
-        measured = [tag.key for tag in OFFICIAL_TAGS if tag.blocks is not None and kind in tag.applies_to]
+        measured = [tag.key for tag in OFFICIAL_TAGS if tag.blocks_decide(kind)]
         definitions = {
             definition.stable_key: definition
             for definition in await session.scalars(

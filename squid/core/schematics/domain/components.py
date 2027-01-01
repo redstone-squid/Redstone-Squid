@@ -61,7 +61,7 @@ class ComponentEvidence:
         supported: list[str] = []
         conflicts: dict[str, str] = {}
         for tag in OFFICIAL_TAGS:
-            if tag.archived or kind not in tag.applies_to:
+            if not tag.blocks_decide(kind):
                 continue
             match tag.blocks:
                 case Forbids(blocks):

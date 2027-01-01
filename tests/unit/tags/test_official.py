@@ -21,7 +21,9 @@ def test_glossary_definitions_link_to_their_rules_sections() -> None:
             assert tag.description
         assert (tag.group is not None) == (tag.kind is TagSemanticKind.PATTERN)
         if tag.kind is not TagSemanticKind.SHOWCASE:
-            assert tag.rules_anchor is not None
+            # Only a restriction that the door rules don't define may go without a link.
+            assert tag.rules_anchor is not None or not tag.has_records("door")
+        if tag.rules_anchor is not None:
             section = tag.rules_anchor.removeprefix("/rules#")
             assert "{#" + section + "}" in rules
 

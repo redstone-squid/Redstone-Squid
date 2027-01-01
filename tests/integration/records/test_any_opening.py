@@ -23,7 +23,7 @@ from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.application.read_models import RecordListFilters
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.errors import NoMatchingRecordCategoryError
-from squid.core.tags.domain import RecordOperator, TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
+from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
 from tests.integration.records.test_live import document
 from tests.support.build_edits import build_edit_session
@@ -52,7 +52,6 @@ async def test_an_unsaved_opening_is_answered_then_saved(
             authority=TagAuthority.OFFICIAL,
             semantic_kind=TagSemanticKind.RESTRICTION,
             restriction_type="wiring-placement",
-            record_operator=RecordOperator.PRESENT,
             value_type=TagValueType.NONE,
             moderation_status=TagModerationStatus.APPROVED,
         )
