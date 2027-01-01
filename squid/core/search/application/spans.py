@@ -1,7 +1,6 @@
 """Read a search as a question about door records that cover many sizes."""
 
 import operator
-import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from decimal import Decimal
@@ -18,12 +17,8 @@ from squid.core.search.domain import (
     TextExpression,
 )
 from squid.core.search.domain.query import combine_clauses, has_holder_clauses, typed_comparisons
-from squid.core.search.domain.text import normalize_text
+from squid.core.search.domain.text import DOOR_SIZE, normalize_text
 
-_SIZE = re.compile(
-    r"(?<!\w)(\d{1,9})\s*[x*\N{MULTIPLICATION SIGN}]\s*(\d{1,9})(?:\s*[x*\N{MULTIPLICATION SIGN}]\s*(\d{1,9}))?(?!\w)",
-    re.IGNORECASE,
-)
 _AXES = ("door_width", "door_height", "door_depth")
 _COMPARISONS: dict[ComparisonOperator, Callable[[Any, Any], bool]] = {
     ComparisonOperator.EQUAL: operator.eq,
@@ -71,9 +66,9 @@ class SpanQuery:
         creators: set[str] = set()
         for clause in clauses:
             match clause:
-                case TextExpression(value=value) if found := _SIZE.findall(value):
+                case TextExpression(value=value) if found := DOOR_SIZE.findall(value):
                     sizes.update((int(width), int(height), int(depth or 1)) for width, height, depth in found)
-                    if rest := " ".join(_SIZE.sub(" ", value).split()):
+                    if rest := " ".join(DOOR_SIZE.sub(" ", value).split()):
                         kept.append(replace(clause, value=rest))
                 case FieldExpression(operator=ComparisonOperator.EQUAL, value=Decimal() | int() as size) if (
                     clause.field.name in _AXES and size == int(size)

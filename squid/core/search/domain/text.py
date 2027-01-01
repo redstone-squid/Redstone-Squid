@@ -20,6 +20,10 @@ _CJK_RUN = regex.compile(rf"(?:{_CJK}\p{{M}}*)+", regex.V1)
 _LATIN = regex.compile(r"\p{Script=Latin}")
 # Match measurements and versions before splitting on punctuation. A pure
 # ASCII value can bypass the Unicode property lookups for the remaining words.
+DOOR_SIZE = re.compile(
+    r"(?<!\w)(\d{1,9})\s*[x*\N{MULTIPLICATION SIGN}]\s*(\d{1,9})(?:\s*[x*\N{MULTIPLICATION SIGN}]\s*(\d{1,9}))?(?!\w)",
+    re.IGNORECASE,
+)
 _NUMBER = (
     r"[0-9]+(?:\s*(?:[x*]|by)\s*[0-9]+){1,2}(?![a-z0-9])"
     r"|[0-9]+(?:\.[0-9]+)? *(?:- *)?(?:[gr]t|ticks?)(?![a-z0-9])"

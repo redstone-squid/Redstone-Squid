@@ -29,6 +29,7 @@ from squid.core.search.domain.query import (
     replace_clause,
 )
 from squid.core.search.domain.scope import SearchScope
+from squid.core.search.domain.text import DOOR_SIZE
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.validation import FieldErrorCode, SimpleIssue
 
@@ -303,6 +304,9 @@ class SearchQueryParser:
                 tokens.append(_Token(_TokenKind.PHRASE, phrase, start))
                 continue
             start = index
+            # A star is only valid inside a dimension, never as a wildcard.
+            if (size := DOOR_SIZE.match(source, start)) and "*" in size[0]:
+                index = size.end()
             timestamp = _TIMESTAMP_START.match(source, start) is not None
             while (
                 index < len(source)
