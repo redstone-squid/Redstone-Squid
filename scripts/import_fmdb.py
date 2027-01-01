@@ -5,6 +5,7 @@ https://github.com/KK-mp4/fmdb
 Without `--execute` this only reads FMDB's database and reports what needs a person: machines whose
 Minecraft versions are unclear, and sources that are not videos. With it, each machine is saved with its
 schematic in one transaction. Machines already imported are skipped, so a stopped run can be repeated.
+They only get FMDB's start steps, if nobody has written any here.
 
 FMDB's own measurements are used. The machines are not flown again.
 """
@@ -37,14 +38,19 @@ from squid.core.builds.domain.completion import CompletionDate
 from squid.core.builds.domain.credits import CreditedName, Creditee, CreditKind, NoOne, ProviderIdentity
 from squid.core.builds.domain.models import BuildKind, BuildStatus
 from squid.core.builds.domain.version_spec import EditionSpec, VersionRange, VersionSpec
+from squid.core.builds.history import BuildEditContext
+from squid.core.builds.infrastructure.edit_scope import build_edit_scope
 from squid.core.builds.models import Build, BuildCatalogueEntry
 from squid.core.persistence.engine import DatabaseEngine
 from squid.core.schematics.application.attachments import SchematicPublication
 from squid.core.schematics.application.storage import SchematicStorageService
-from squid.core.schematics.domain.flight import EngineFlight, FlightDetection, MovementMode
+from squid.core.schematics.domain.flight import EngineFlight, FlightDetection, Launch, MovementMode
 from squid.core.schematics.domain.formats import inflated_size_at_most, sniff_schematic_format
 from squid.core.schematics.domain.models import SchematicLicense, SchematicLimits, SchematicVisibility
+from squid.core.schematics.infrastructure.fmdb import FmdbStep
+from squid.core.schematics.infrastructure.mapping import launches_to_json
 from squid.core.schematics.infrastructure.worker import SchematicWorkerPool
+from squid.core.schematics.models import BuildSchematic
 from squid.core.settings.models import ServerSetting
 from squid.core.tags.models import OfficialTagSync
 from squid.core.tags.official import OFFICIAL_TAGS
@@ -68,7 +74,8 @@ QUERY = """
     SELECT id, original_filename, original_sha256, original_file, creation_date, source_url,
         assumed_mcje_version_support AS first_version, size_x, size_y, size_z,
         json(designers) AS designer_ids, json(movement_modes) AS modes, engine_results,
-        json_extract(metadata_json, '$.description') AS description
+        json_extract(metadata_json, '$.description') AS description,
+        json_extract(metadata_json, '$.starting_sequence') AS starting_sequence
     FROM flying_machines ORDER BY id
 """
 
@@ -150,6 +157,8 @@ class FmdbMachine(FmdbRecord):
     designers: tuple[FmdbDesigner, ...]
     modes: tuple[FmdbMode, ...]
     engine_results: dict[str, FmdbEngineRun]
+    starting_sequence: tuple[tuple[FmdbStep, ...], ...]
+    """Empty if FMDB could start the machine by itself."""
 
     @classmethod
     def read_all(cls, path: Path) -> list[Self]:
@@ -163,10 +172,15 @@ class FmdbMachine(FmdbRecord):
                         "designers": [designers[key] for key in json.loads(row["designer_ids"])],
                         "modes": json.loads(row["modes"]),
                         "engine_results": json.loads(row["engine_results"] or "{}"),
+                        "starting_sequence": json.loads(row["starting_sequence"] or "[]"),
                     }
                 )
                 for row in database.execute(QUERY)
             ]
+
+    @property
+    def launches(self) -> tuple[Launch, ...]:
+        return tuple(Launch(tuple(step.to_domain() for step in steps)) for steps in self.starting_sequence)
 
     @property
     def video(self) -> MediaLink | None:
@@ -394,9 +408,37 @@ class FmdbImport:
                         rights_attested_by_account_id=self._attestor,
                         published_at=now,
                     ),
+                    launches=machine.launches,
                 )
                 await uow.commit()
         return build.id
+
+    async def add_launches(self, machine: FmdbMachine) -> bool:
+        """Give an imported machine its start steps, unless its file changed or already has some.
+
+        FMDB used these steps for the results that were imported, so those stay.
+        """
+        async with self._infra.db.async_session() as session:
+            attachment = await session.scalar(
+                select(BuildSchematic)
+                .join(BuildCatalogueEntry, BuildCatalogueEntry.build_id == BuildSchematic.build_id)
+                .where(
+                    BuildCatalogueEntry.catalogue == ExternalCatalogue.FMDB,
+                    BuildCatalogueEntry.entry_id == str(machine.id),
+                    BuildSchematic.file_sha256 == machine.original_sha256,
+                    BuildSchematic.launches == [],
+                )
+            )
+            if attachment is None:
+                return False
+            context = BuildEditContext.from_actor(
+                WORKER, source=WORKER, correlation_kind="fmdb_entry", correlation_id=str(machine.id)
+            )
+            async with build_edit_scope(session, context):
+                attachment.launches = launches_to_json(machine.launches)
+                await session.flush()
+            await session.commit()
+        return True
 
 
 async def run(machines: list[FmdbMachine], *, submitter: int, attestor: int, limit: int | None) -> int:
@@ -413,6 +455,11 @@ async def run(machines: list[FmdbMachine], *, submitter: int, attestor: int, lim
         waiting = [machine for machine in machines if str(machine.id) not in done][:limit]
         print(f"{len(done)} machines are already imported. Importing {len(waiting)}.", flush=True)
         failures = 0
+        added = 0
+        for machine in machines:
+            if str(machine.id) in done and machine.launches:
+                added += await importer.add_launches(machine)
+        print(f"Added start steps to {added} machines that were imported before.", flush=True)
         for machine in waiting:
             if problem := await importer.announcement_problem():
                 print(f"Stopped before FM-{machine.id}: {problem}", file=sys.stderr)
