@@ -51,7 +51,7 @@ from squid.core.builds.domain.opening_filter import SUGGESTED_OPENINGS
 from squid.core.builds.domain.openings import Opening
 from squid.core.builds.infrastructure.listing import (
     MOVEMENT_MEASUREMENTS,
-    can_fly,
+    best_movement,
     door_opening_conditions,
     filter_measurements,
     has_attachments,
@@ -1085,7 +1085,10 @@ class _RecordSelection:
                 holder = holder.where(
                     or_(
                         *(
-                            and_(category.orientation == flight.value, can_fly(flight, filters.measurements))
+                            and_(
+                                category.orientation == flight.value,
+                                best_movement("speed", flight, filters.measurements).is_not(None),
+                            )
                             for flight in Flight
                         )
                     )

@@ -93,6 +93,8 @@ class BuildListSort(StrEnum):
     Each order is total, so cursors work with all of them. `ID` lists the newest IDs first and
     never moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best
     matches for the search text first, and is the same as `NEWEST` when there is none.
+    `FASTEST_FLIGHT` and `SMALLEST_PINHOLE` count only the movements that the flight and bounds
+    listed keep. Builds without the measurement come last.
     """
 
     ID = "id"
@@ -100,6 +102,11 @@ class BuildListSort(StrEnum):
     OLDEST = "oldest"
     UPDATED = "updated"
     FASTEST_OPEN = "fastest_open"
+    FASTEST_CLOSE = "fastest_close"
+    LONGEST_EXTENSION = "longest_extension"
+    FASTEST_EXTENSION = "fastest_extension"
+    FASTEST_FLIGHT = "fastest_flight"
+    SMALLEST_PINHOLE = "smallest_pinhole"
     SMALLEST_VOLUME = "smallest_volume"
     TITLE = "title"
     RELEVANCE = "relevance"

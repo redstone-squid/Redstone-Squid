@@ -10,7 +10,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.builds.application.queries import BuildListSort
 from squid.core.builds.domain import BuildListFilters, BuildStatus
-from squid.core.builds.models import Build, OtherBuild
+from squid.core.builds.models import Build, Door, Extender, OtherBuild
 from squid.core.pagination import FIRST_PAGE, Page, PageAnchor, PageSelector
 from squid.core.search.domain import FieldValue
 from squid.core.search.infrastructure.documents import SearchProjection
@@ -114,6 +114,35 @@ async def test_volume_order_places_tied_builds_before_unknown_dimensions(
     ordered = await page(repository, sort=BuildListSort.SMALLEST_VOLUME, page_size=4)
 
     assert ids(ordered) == [identifiers[2], identifiers[3], identifiers[0], identifiers[1]]
+
+
+async def test_orders_by_a_kinds_own_measurements_put_builds_without_them_last(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with build_edit_session(migrated_session_factory) as session:
+        account = Account()
+        session.add(account)
+        await session.flush()
+        facts = {"submission_status": BuildStatus.APPROVED, "submitter_account_id": account.id}
+        slow = Extender(**facts, extension_length=12, extension_time=40)
+        quick = Extender(**facts, extension_length=3, extension_time=8)
+        door = Door(**facts, normal_opening_time=4, normal_closing_time=9)
+        closes_fast = Door(**facts, normal_opening_time=6, normal_closing_time=5)
+        session.add_all([slow, quick, door, closes_fast])
+        await session.flush()
+        names = {slow.id: "slow", quick.id: "quick", door.id: "door", closes_fast.id: "closes fast"}
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+
+    async def first(sort: BuildListSort) -> list[str]:
+        # The two others lack the measurement. Following the cursor crosses into them.
+        known = await page(repository, sort=sort)
+        assert len(ids(await page(repository, sort=sort, selector=follow(known.next)))) == 2
+        return [names[id_] for id_ in ids(known)]
+
+    assert await first(BuildListSort.LONGEST_EXTENSION) == ["slow", "quick"]
+    assert await first(BuildListSort.FASTEST_EXTENSION) == ["quick", "slow"]
+    assert await first(BuildListSort.FASTEST_OPEN) == ["door", "closes fast"]
+    assert await first(BuildListSort.FASTEST_CLOSE) == ["closes fast", "door"]
 
 
 async def test_a_cursor_survives_its_boundary_row_leaving_the_listing(

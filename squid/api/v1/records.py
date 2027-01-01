@@ -355,7 +355,7 @@ async def list_records(
     default to all and the others to any. Under any and all a stronger tier of a chosen restriction also matches.
     restriction_match=exact without restriction_slug keeps categories without restrictions.
     One current holder build must satisfy all measurement bounds and have all media in `has`.
-    An opening or door orientation keeps only door records.
+    An opening keeps only door and entrance records, and a door orientation only door records.
     Retired records are not listed; search finds them with `record_state:retired`.
     Door evidence is left out, so it is always null here; read it from the record.
 

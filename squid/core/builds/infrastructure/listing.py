@@ -5,11 +5,12 @@ import operator
 import uuid
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from functools import reduce
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from sqlalchemy import (
     BigInteger,
     ColumnElement,
+    Double,
     Select,
     SQLColumnExpression,
     Subquery,
@@ -66,7 +67,7 @@ from squid.core.versions.models import Version
 
 _LARGEST = 2**63 - 1
 MOVEMENT_MEASUREMENTS = frozenset({"speed", "push_limit", "pinhole_size"})
-"""Measurements of a flying machine's movements, which `can_fly` bounds together."""
+"""Measurements of a flying machine's movements, which `best_movement` bounds together."""
 _retained_media = table("build_retained_media", column("build_id", BigInteger), column("content_type", Text))
 
 
@@ -138,7 +139,10 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
         )
     families = filters.door_families or ()
     if filters.flight is not None or any(name in MOVEMENT_MEASUREMENTS for name, _, _ in filters.measurements):
-        statement = statement.where(can_fly(filters.flight, filters.measurements))
+        statement = statement.where(
+            Build.category == BuildKind.FLYING_MACHINE,
+            best_movement("speed", filters.flight, filters.measurements).is_not(None),
+        )
     statement = filter_measurements(statement, filters.measurements, families).where(
         *has_attachments(filters.attachments)
     )
@@ -220,59 +224,84 @@ def at_chosen_opening(
     return case(known, value=Build.id, else_=column) if known else sql_cast(column, BigInteger)
 
 
-def can_fly(flight: Flight | None, measurements: MeasurementBounds) -> ColumnElement[bool]:
-    """Whether the enclosing query's `Build` can do `flight` with only its movements that fit the bounds on movements.
+def best_movement(
+    measurement: Literal["speed", "pinhole_size"], flight: Flight | None, measurements: MeasurementBounds
+) -> ColumnElement[float | None]:
+    """The highest speed or smallest pinhole with which the enclosing query's `Build` can do `flight`.
 
-    Without a `flight`, any such movement is enough. Tells what `Flight.paces` tells, so a speed
-    bound holds for every direction the flight needs.
+    Only movements that fit the bounds on movements count, and without a `flight` any of them does.
+    Where a flight needs several directions, the worst of them counts, as in `Flight.paces`. Null
+    when the build can't do it, or nobody has measured it.
     """
     there, back = aliased(FlyingMachineMode), aliased(FlyingMachineMode)
+    faster = measurement == "speed"
+    best, worst = (func.max, func.least) if faster else (func.min, func.greatest)
+    value, returning = (getattr(mode, measurement) for mode in (there, back))
 
-    def some(mode: type[FlyingMachineMode], *conditions: ColumnElement[bool]) -> ColumnElement[bool]:
-        bounds = [
+    def counts(mode: type[FlyingMachineMode]) -> ColumnElement[bool]:
+        bounds = (
             bound
             for name, low, high in measurements
             if name in MOVEMENT_MEASUREMENTS
             for bound in _within(getattr(mode, name), low, high)
-        ]
-        return select(mode.id).where(mode.build_id == Build.id, *conditions, *bounds).correlate_except(mode).exists()
+        )
+        return and_(mode.build_id == Build.id, getattr(mode, measurement).is_not(None), *bounds)
 
     along_x = and_(there.dy == 0, there.dz == 0)
     along_y = and_(there.dx == 0, there.dz == 0)
     along_z = and_(there.dx == 0, there.dy == 0)
     horizontal = or_(along_x, along_z)
     diagonal = not_(or_(along_x, along_y, along_z))
-    step_there, step_back = (func.gcd(func.gcd(mode.dx, mode.dy), mode.dz) for mode in (there, back))
-    returns = some(
-        back,
-        back.dx / step_back == -there.dx / step_there,
-        back.dy / step_back == -there.dy / step_there,
-        back.dz / step_back == -there.dz / step_there,
-    )
+
+    def one_way(*conditions: ColumnElement[bool]) -> ColumnElement[float | None]:
+        return (
+            select(sql_cast(best(value), Double))
+            .where(counts(there), *conditions)
+            .correlate_except(there)
+            .scalar_subquery()
+        )
+
+    def two_way(along: ColumnElement[bool]) -> ColumnElement[float | None]:
+        step_there, step_back = (func.gcd(func.gcd(mode.dx, mode.dy), mode.dz) for mode in (there, back))
+        opposite = and_(
+            back.dx / step_back == -there.dx / step_there,
+            back.dy / step_back == -there.dy / step_there,
+            back.dz / step_back == -there.dz / step_there,
+        )
+        return (
+            select(sql_cast(best(worst(value, returning)), Double))
+            .select_from(there)
+            .join(back, and_(counts(back), opposite))
+            .where(counts(there), along)
+            .correlate_except(there, back)
+            .scalar_subquery()
+        )
+
     match flight:
         case None:
-            return some(there)
+            return one_way()
         case Flight.HORIZONTAL:
-            return some(there, horizontal)
+            return one_way(horizontal)
         case Flight.HORIZONTAL_2_WAY:
-            return some(there, horizontal, returns)
+            return two_way(horizontal)
         case Flight.HORIZONTAL_4_WAY:
-            return and_(
-                some(there, along_x, there.dx > 0),
-                some(there, along_x, there.dx < 0),
-                some(there, along_z, there.dz > 0),
-                some(there, along_z, there.dz < 0),
-            )
+            ways = [
+                one_way(along, axis > 0 if forward else axis < 0)
+                for along, axis in ((along_x, there.dx), (along_z, there.dz))
+                for forward in (True, False)
+            ]
+            # `least` and `greatest` skip nulls, but every way is needed.
+            return case((and_(*(way.is_not(None) for way in ways)), worst(*ways)))
         case Flight.UPWARD:
-            return some(there, along_y, there.dy > 0)
+            return one_way(along_y, there.dy > 0)
         case Flight.DOWNWARD:
-            return some(there, along_y, there.dy < 0)
+            return one_way(along_y, there.dy < 0)
         case Flight.VERTICAL_2_WAY:
-            return some(there, along_y, returns)
+            return two_way(along_y)
         case Flight.DIAGONAL:
-            return some(there, diagonal)
+            return one_way(diagonal)
         case Flight.DIAGONAL_2_WAY:
-            return some(there, diagonal, returns)
+            return two_way(diagonal)
 
 
 def _within(column: SQLColumnExpression[Any], low: float | None, high: float | None) -> list[ColumnElement[bool]]:
@@ -285,7 +314,7 @@ def _within(column: SQLColumnExpression[Any], low: float | None, high: float | N
 def filter_measurements[S: Select[*tuple[Any, ...]]](
     statement: S, measurements: MeasurementBounds, families: Sequence[DoorMatch] = ()
 ) -> S:
-    """Apply all bounds to one build, including when it holds a record. `can_fly` covers those on movements."""
+    """Apply all bounds to one build, including when it holds a record. `best_movement` covers those on movements."""
     measurements = tuple(bounds for bounds in measurements if bounds[0] not in MOVEMENT_MEASUREMENTS)
     if not measurements:
         return statement

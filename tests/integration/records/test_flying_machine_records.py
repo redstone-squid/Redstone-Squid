@@ -8,8 +8,10 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
+from squid.core.builds.application.queries import BuildListSort
 from squid.core.builds.domain import BuildKind, BuildListFilters, BuildStatus
 from squid.core.builds.models import FlyingMachine, FlyingMachineMode
+from squid.core.pagination import FIRST_PAGE
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.queries import PublicRecordQueryService, RecordBuildReader
 from squid.core.records.application.read_models import RecordListFilters
@@ -38,7 +40,7 @@ async def test_a_two_way_machine_also_holds_one_way_records(
                 mode_rows=[FlyingMachineMode.from_mode(mode) for mode in modes],
             )
 
-        two_way = machine(2, MovementMode((1, 0, 0), 10), MovementMode((-1, 0, 0), 16))
+        two_way = machine(2, MovementMode((1, 0, 0), 10, pinhole_size=1), MovementMode((-1, 0, 0), 16, pinhole_size=4))
         bigger = machine(3, MovementMode((1, 0, 0), 10))
         fastest = machine(9, MovementMode((0, 0, 3), 12))
         session.add_all([two_way, bigger, fastest])
@@ -46,12 +48,13 @@ async def test_a_two_way_machine_also_holds_one_way_records(
         two_way_id, fastest_id = two_way.id, fastest.id
         # Kept out of records, so only the builds listing has them.
         others = [
-            machine(5, *(MovementMode(way, 10) for way in ways))
-            for ways in (
-                ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)),
-                ((0, 2, 0), (0, -1, 0)),
-                ((2, 0, -2), (-1, 0, 1)),
-                ((1, 1, 0),),
+            machine(5, *(MovementMode(way, 10, pinhole_size=pinhole) for way in ways))
+            for pinhole, ways in (
+                (None, ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1))),
+                (3, ((1, 0, 0), (-1, 0, 0))),
+                (None, ((0, 2, 0), (0, -1, 0))),
+                (None, ((2, 0, -2), (-1, 0, 1))),
+                (None, ((1, 1, 0),)),
             )
         ]
         for other in others:
@@ -88,12 +91,33 @@ async def test_a_two_way_machine_also_holds_one_way_records(
 
     async with factory() as uow:
         for flight in Flight:
-            listed = await uow.build_queries.list_page(
-                statuses=frozenset({BuildStatus.APPROVED}), filters=BuildListFilters(flight=flight), page_size=50
+            paces = {id_: Flight.paces(modes) for id_, modes in flown.items()}
+            selector, listed = FIRST_PAGE, list[int]()
+            while True:
+                builds = await uow.build_queries.list_page(
+                    statuses=frozenset({BuildStatus.APPROVED}),
+                    filters=BuildListFilters(flight=flight),
+                    sort=BuildListSort.FASTEST_FLIGHT,
+                    selector=selector,
+                    page_size=2,
+                )
+                listed += [build.id for build in builds.items]
+                if builds.next is None:
+                    break
+                selector = builds.next.selector()
+            # Ties go by the newest build.
+            assert listed == sorted(
+                (id_ for id_ in paces if flight in paces[id_]), key=lambda id_: (paces[id_][flight], -id_)
             )
-            assert {build.id for build in listed.items} == {
-                id_ for id_, modes in flown.items() if flight in Flight.paces(modes)
-            }
+
+        pinholes = await uow.build_queries.list_page(
+            statuses=frozenset({BuildStatus.APPROVED}),
+            filters=BuildListFilters(flight=Flight.HORIZONTAL_2_WAY),
+            sort=BuildListSort.SMALLEST_PINHOLE,
+            page_size=50,
+        )
+        # The two-way machine needs 4 open cells to come back, more than the other's 3. Unmeasured ones are last.
+        assert [build.id for build in pinholes.items] == [others[1].id, two_way_id, others[0].id]
 
         horizontal, two_way_only = Flight.HORIZONTAL, Flight.HORIZONTAL_2_WAY
         fast = RecordListFilters(measurements=(("speed", 2, None),))

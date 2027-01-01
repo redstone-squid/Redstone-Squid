@@ -72,6 +72,7 @@ from squid.core.builds.domain.tags import UnresolvedTagKind, normalize_tag_name
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.listing import (
     at_chosen_opening,
+    best_movement,
     count_opening_choices,
     filter_build_listing,
     is_trapdoor,
@@ -271,10 +272,10 @@ class PostgresBuildQueries:
     ) -> KeysetOrder:
         """Return the keyset order a build listing displays in."""
         if sort is not BuildListSort.RELEVANCE:
-            return _build_order(sort, filters.door_families or ())
+            return _build_order(sort, filters)
         score = await self._search.match_score(_search_request(filters, statuses)) if filters.query else None
         if score is None:
-            return _build_order(sort, filters.door_families or ())
+            return _build_order(sort, filters)
         matched = (
             select(score)
             .where(SearchDocument.resource_kind == "build", SearchDocument.source_key == Build.id.cast(String))
@@ -1067,12 +1068,13 @@ def _search_request(filters: BuildListFilters, statuses: frozenset[BuildStatus])
     )
 
 
-def _build_order(sort: BuildListSort, families: Sequence[DoorMatch]) -> KeysetOrder:
+def _build_order(sort: BuildListSort, filters: BuildListFilters) -> KeysetOrder:
     """Return the order of a sort, which for relevance is the one used without search text.
 
-    Volume and time compare `families` at the listing's one opening. Other doors of more than one
-    size have neither, so they come last.
+    Volume and time compare doors of more than one size at the listing's one opening. Without one
+    they have neither, so they come last.
     """
+    families = filters.door_families or ()
     match sort:
         case BuildListSort.ID:
             return KeysetOrder(sort, Build.id, Build.id, descending=True)
@@ -1082,19 +1084,36 @@ def _build_order(sort: BuildListSort, families: Sequence[DoorMatch]) -> KeysetOr
             return KeysetOrder(sort, Build.submission_time, Build.id, descending=False)
         case BuildListSort.UPDATED:
             return KeysetOrder(sort, Build.edited_time, Build.id, descending=True)
-        case BuildListSort.FASTEST_OPEN:
-            opening = (
-                select(
-                    Build.newest_timing_expression(
-                        at_chosen_opening(Entrance.normal_opening_time, "opening_time", families)
-                    )
-                )
+        case BuildListSort.FASTEST_OPEN | BuildListSort.FASTEST_CLOSE:
+            column, name = (
+                (Entrance.normal_opening_time, "opening_time")
+                if sort is BuildListSort.FASTEST_OPEN
+                else (Entrance.normal_closing_time, "closing_time")
+            )
+            ticks = (
+                select(Build.newest_timing_expression(at_chosen_opening(column, name, families)))
                 .select_from(Entrance.__table__)
                 .where(Entrance.build_id == Build.id)
                 .correlate(Build)
                 .scalar_subquery()
             )
-            return KeysetOrder(sort, opening, Build.id, descending=False)
+            return KeysetOrder(sort, ticks, Build.id, descending=False)
+        case BuildListSort.LONGEST_EXTENSION | BuildListSort.FASTEST_EXTENSION:
+            longest = sort is BuildListSort.LONGEST_EXTENSION
+            extension = (
+                select(Extender.extension_length if longest else Extender.extension_time)
+                .select_from(Extender.__table__)
+                .where(Extender.build_id == Build.id)
+                .correlate(Build)
+                .scalar_subquery()
+            )
+            return KeysetOrder(sort, extension, Build.id, descending=longest)
+        case BuildListSort.FASTEST_FLIGHT:
+            speed = best_movement("speed", filters.flight, filters.measurements)
+            return KeysetOrder(sort, speed, Build.id, descending=True)
+        case BuildListSort.SMALLEST_PINHOLE:
+            pinhole = best_movement("pinhole_size", filters.flight, filters.measurements)
+            return KeysetOrder(sort, pinhole, Build.id, descending=False)
         case BuildListSort.SMALLEST_VOLUME:
             volume = at_chosen_opening(Build.catalogue_volume_order(), "volume", families)
             return KeysetOrder(sort, volume, Build.id, descending=False)

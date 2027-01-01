@@ -510,9 +510,11 @@ export type BuildLinks = {
  * Each order is total, so cursors work with all of them. `ID` lists the newest IDs first and
  * never moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best
  * matches for the search text first, and is the same as `NEWEST` when there is none.
+ * `FASTEST_FLIGHT` and `SMALLEST_PINHOLE` count only the movements that the flight and bounds
+ * listed keep. Builds without the measurement come last.
  *
  */
-export type BuildListSort = 'id' | 'newest' | 'oldest' | 'updated' | 'fastest_open' | 'smallest_volume' | 'title' | 'relevance';
+export type BuildListSort = 'id' | 'newest' | 'oldest' | 'updated' | 'fastest_open' | 'fastest_close' | 'longest_extension' | 'fastest_extension' | 'fastest_flight' | 'smallest_pinhole' | 'smallest_volume' | 'title' | 'relevance';
 
 /**
  * BuildMedia
@@ -10249,6 +10251,8 @@ export type BuildsExportData = {
          * Each order is total, so cursors work with all of them. `ID` lists the newest IDs first and
          * never moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best
          * matches for the search text first, and is the same as `NEWEST` when there is none.
+         * `FASTEST_FLIGHT` and `SMALLEST_PINHOLE` count only the movements that the flight and bounds
+         * listed keep. Builds without the measurement come last.
          *
          */
         sort?: BuildListSort;
@@ -11819,6 +11823,8 @@ export type BuildsListData = {
          * Each order is total, so cursors work with all of them. `ID` lists the newest IDs first and
          * never moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best
          * matches for the search text first, and is the same as `NEWEST` when there is none.
+         * `FASTEST_FLIGHT` and `SMALLEST_PINHOLE` count only the movements that the flight and bounds
+         * listed keep. Builds without the measurement come last.
          *
          */
         sort?: BuildListSort;

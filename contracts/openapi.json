@@ -11246,7 +11246,7 @@
             "schema": {
               "$ref": "#/components/schemas/BuildListSort"
             },
-            "description": "A named display order for build listings.\n\nEach order is total, so cursors work with all of them. `ID` lists the newest IDs first and\nnever moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best\nmatches for the search text first, and is the same as `NEWEST` when there is none.\n",
+            "description": "A named display order for build listings.\n\nEach order is total, so cursors work with all of them. `ID` lists the newest IDs first and\nnever moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best\nmatches for the search text first, and is the same as `NEWEST` when there is none.\n`FASTEST_FLIGHT` and `SMALLEST_PINHOLE` count only the movements that the flight and bounds\nlisted keep. Builds without the measurement come last.\n",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -19051,7 +19051,7 @@
             "schema": {
               "$ref": "#/components/schemas/BuildListSort"
             },
-            "description": "A named display order for build listings.\n\nEach order is total, so cursors work with all of them. `ID` lists the newest IDs first and\nnever moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best\nmatches for the search text first, and is the same as `NEWEST` when there is none.\n",
+            "description": "A named display order for build listings.\n\nEach order is total, so cursors work with all of them. `ID` lists the newest IDs first and\nnever moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best\nmatches for the search text first, and is the same as `NEWEST` when there is none.\n`FASTEST_FLIGHT` and `SMALLEST_PINHOLE` count only the movements that the flight and bounds\nlisted keep. Builds without the measurement come last.\n",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -38648,7 +38648,7 @@
           "records"
         ],
         "summary": "ListRecords",
-        "description": "List current record results with their visible holders.\n\nBy default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions\non the record and showcase tags on current holders' builds. pattern_match compares pattern_slug with the\ncategory's patterns, and restriction_match compares restriction_slug with its restrictions. creator_match compares\ncreator_name_id with the credits on one current holder build. Each accepts any, all, or exact; restrictions\ndefault to all and the others to any. Under any and all a stronger tier of a chosen restriction also matches.\nrestriction_match=exact without restriction_slug keeps categories without restrictions.\nOne current holder build must satisfy all measurement bounds and have all media in `has`.\nAn opening or door orientation keeps only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.\n\nWith group_by, a group goes on the page its first record falls in, so a page holds about\npage_size records and `start` says where it begins. Groups follow the sort by their first\nrecord, but in catalogue order, series with equally many restrictions go by how many records\nthey have. Inside a group, smaller sizes come first, then criteria in order. Grouped by series,\n`multi_size_records` maps a `series_id` to its records that cover many sizes, such as every 3 high door,\nunless a filter depends on the holders.",
+        "description": "List current record results with their visible holders.\n\nBy default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions\non the record and showcase tags on current holders' builds. pattern_match compares pattern_slug with the\ncategory's patterns, and restriction_match compares restriction_slug with its restrictions. creator_match compares\ncreator_name_id with the credits on one current holder build. Each accepts any, all, or exact; restrictions\ndefault to all and the others to any. Under any and all a stronger tier of a chosen restriction also matches.\nrestriction_match=exact without restriction_slug keeps categories without restrictions.\nOne current holder build must satisfy all measurement bounds and have all media in `has`.\nAn opening keeps only door and entrance records, and a door orientation only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.\n\nWith group_by, a group goes on the page its first record falls in, so a page holds about\npage_size records and `start` says where it begins. Groups follow the sort by their first\nrecord, but in catalogue order, series with equally many restrictions go by how many records\nthey have. Inside a group, smaller sizes come first, then criteria in order. Grouped by series,\n`multi_size_records` maps a `series_id` to its records that cover many sizes, such as every 3 high door,\nunless a filter depends on the holders.",
         "operationId": "records_list",
         "parameters": [
           {
@@ -73427,12 +73427,17 @@
           "oldest",
           "updated",
           "fastest_open",
+          "fastest_close",
+          "longest_extension",
+          "fastest_extension",
+          "fastest_flight",
+          "smallest_pinhole",
           "smallest_volume",
           "title",
           "relevance"
         ],
         "title": "BuildListSort",
-        "description": "A named display order for build listings.\n\nEach order is total, so cursors work with all of them. `ID` lists the newest IDs first and\nnever moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best\nmatches for the search text first, and is the same as `NEWEST` when there is none.\n",
+        "description": "A named display order for build listings.\n\nEach order is total, so cursors work with all of them. `ID` lists the newest IDs first and\nnever moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best\nmatches for the search text first, and is the same as `NEWEST` when there is none.\n`FASTEST_FLIGHT` and `SMALLEST_PINHOLE` count only the movements that the flight and bounds\nlisted keep. Builds without the measurement come last.\n",
         "default": "newest"
       },
       "BuildMedia": {
