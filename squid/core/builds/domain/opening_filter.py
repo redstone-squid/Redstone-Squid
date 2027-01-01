@@ -194,8 +194,10 @@ def _compile(text: str) -> tuple[OpeningGrid | None, tuple[OpeningCondition, ...
             shapes.append(OpeningShape(part))
         elif re.search(r"[<>=]", part):
             limits.append(part)
-        elif size is None and "x" in part:
-            size = [side.strip() for side in part.split("x")]
+        elif size is None and ("x" in part or "*" in part):
+            # With an explicit separator, stars multiply within a side, as in 2*n x n.
+            separator = "x" if "x" in part else "*"
+            size = [side.strip() for side in part.split(separator)]
         else:
             msg = f"Expected a size such as 3x3, a limit such as n>=3, or square, wide or tall, not {part!r}."
             raise ExpressionError(msg)
