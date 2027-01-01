@@ -150,7 +150,7 @@ class ScopePool:
 
     def __init__(self, edition_builds: EditionBuilds, builds: tuple[CandidateBuild, ...]) -> None:
         self._shared = edition_builds
-        self.edition = edition_builds.edition
+        self.edition: Edition = edition_builds.edition
         self.builds = builds
         self._fixed: dict[CategoryIdentity, list[CandidateBuild]] = defaultdict(list)
         self._families: dict[_DoorKind, list[CandidateBuild]] = defaultdict(list)

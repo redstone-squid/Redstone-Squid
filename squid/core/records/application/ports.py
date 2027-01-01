@@ -333,7 +333,6 @@ class PublicRecordUnitOfWork(ReadUnitOfWork, Protocol):
     def record_queries(self) -> RecordQueryRepository: ...
 
     @property
-    @property
     def multi_size_records(self) -> MultiSizeRecordReader: ...
 
 
