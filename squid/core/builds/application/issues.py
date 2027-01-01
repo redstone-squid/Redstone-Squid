@@ -1,27 +1,20 @@
 """Review one published build against its source evidence."""
 
-import hashlib
 from dataclasses import dataclass, replace
 from typing import Literal, cast
-from uuid import UUID, uuid5
+from uuid import UUID
 
 from pydantic import BaseModel, Field, JsonValue
 
-from squid.core.attachments.service import AttachmentService, preview_type
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus, Info
 from squid.core.builds.domain.measurements import EntranceSpec
-from squid.core.builds.domain.models import AttachmentFailureInfo
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.builds.models import Build, Door
 from squid.core.errors import NotFoundError, ValidationError
-from squid.core.media.application.jobs import MediaProcessingJobService, MediaUploadSubmission, ReviewedUpload
-from squid.core.media.domain import MediaKind
-from squid.core.media.domain.jobs import MediaJobStatus
 from squid.core.reports.domain import ReportStatus
-from squid.core.submissions.domain.build_edit import DraftFileEdit, EditFileSelection
 
 
 async def published_build(builds: BuildService, key: int) -> Build:
@@ -29,43 +22,6 @@ async def published_build(builds: BuildService, key: int) -> Build:
     if build is None or build.submission_status != BuildStatus.APPROVED:
         raise NotFoundError
     return build
-
-
-async def verified_upload(
-    build: Build, issue: AttachmentFailureInfo, jobs: MediaProcessingJobService | None, attachments: AttachmentService
-) -> UUID | None:
-    """Return the checked upload, or None while a deterministic job is in progress."""
-    draft = build.source_submission_draft_id
-    filename = issue["filename"]
-    mime = preview_type(filename)
-    if not draft or not jobs or not mime:
-        msg = "This file cannot be assigned as an image or video."
-        raise ValidationError(msg)
-    identity = issue["attachment_id"]
-    upload = uuid5(draft, f"review:{build.id}:{identity}")
-    try:
-        data = await attachments.read(identity, filename)
-    except (OSError, ValueError, TypeError, KeyError) as error:
-        msg = "Verified original unavailable."
-        raise ValidationError(msg) from error
-    job = await jobs.get(upload)
-    if job is None:
-        await jobs.submit(
-            MediaUploadSubmission(
-                draft, MediaKind(mime.split("/")[0]), data, mime, upload, attachment_id=UUID(identity)
-            ),
-            authorization=ReviewedUpload(build.id, build.revision, identity),
-        )
-        return None
-    if job.status in {MediaJobStatus.DEAD, MediaJobStatus.DISCARDED}:
-        msg = "Media processing failed. The attachment is still open."
-        raise ValidationError(msg)
-    if job.status != MediaJobStatus.COMPLETED:
-        return None
-    if job.upload.draft_id != draft or job.upload.source_sha256 != hashlib.sha256(data).hexdigest():
-        msg = "The processed file does not match the reviewed original."
-        raise ValidationError(msg)
-    return upload
 
 
 class ReviewSize(BaseModel):
@@ -84,7 +40,8 @@ class ReviewTiming(BaseModel):
 @dataclass
 class PreparedReview:
     build: Build
-    files: DraftFileEdit | None = None
+    originals: tuple[str, ...] = ()
+    """The unsorted files to publish on the build."""
     questions: ReportStatus | None = None
     changed: bool = True
     """Whether to save the build, which a review that only answers questions leaves alone."""
@@ -101,9 +58,7 @@ class ReviewPatch(BaseModel, extra="forbid"):
     size: ReviewSize | None = None
     timing: ReviewTiming | None = None
 
-    async def prepare(
-        self, builds: BuildService, jobs: MediaProcessingJobService | None, attachments: AttachmentService
-    ) -> PreparedReview | None:
+    async def prepare(self, builds: BuildService) -> PreparedReview:
         build = await published_build(builds, self.build_id)
         if self.revision != build.revision:
             raise BuildRevisionMismatchError(self.build_id, expected=self.revision, current=build.revision)
@@ -158,22 +113,16 @@ class ReviewPatch(BaseModel, extra="forbid"):
 
         result = PreparedReview(build, questions=self.questions, changed=changed)
         if selected:
-            uploads = []
             resolutions = list(info.get("attachment_resolutions", []))
             for file in selected:
                 reason = self.exclude.get(file["attachment_id"])
                 if reason is None:
-                    uploads.append(await verified_upload(build, file, jobs, attachments))
                     reason = "Assigned verified original to this build."
                 resolutions.append({"issue": file, "reason": reason.strip(), "added_url": None})
-            if None in uploads:
-                return None
-            if uploads:
-                draft = build.source_submission_draft_id
-                assert draft is not None
-                result.files = DraftFileEdit(
-                    draft, tuple(u for u in uploads if u is not None), (), None, EditFileSelection()
-                )
+            if self.assign and build.source_submission_draft_id is None:
+                msg = "This build cannot take files."
+                raise ValidationError(msg)
+            result.originals = tuple(self.assign)
             info["attachment_resolutions"] = resolutions
             info["attachment_failures"] = [f for f in failures if f["attachment_id"] not in requested]
         build.extra_info = info

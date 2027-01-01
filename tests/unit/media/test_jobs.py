@@ -3,7 +3,7 @@
 import asyncio
 import hashlib
 import threading
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from copy import copy
 from dataclasses import dataclass, replace
 from functools import partial
@@ -33,7 +33,6 @@ from squid.core.media.application.jobs import (
     MediaUploadConflictError,
     MediaUploadMetadata,
     MediaUploadSubmission,
-    ReviewedUpload,
     StagedMediaUploadSubmission,
     StoredMediaArtifact,
     TerminalMediaSource,
@@ -49,7 +48,7 @@ from squid.core.media.domain import (
     MediaProcessingAction,
     MediaProcessingReport,
 )
-from squid.core.media.domain.jobs import MediaJobStatus
+from squid.core.media.domain.jobs import MediaJobStatus, OriginalState
 from squid.core.media.errors import (
     InvalidMediaError,
     MediaFailureReason,
@@ -148,7 +147,7 @@ class MemoryMediaJobs:
         upload: MediaUploadMetadata,
         limits: MediaLimits,
         *,
-        authorization: MediaDraftUploadAuthorization | ReviewedUpload,
+        authorization: MediaDraftUploadAuthorization,
     ) -> MediaEnqueueOutcome:
         del authorization
         existing = self.states.get(upload.id)
@@ -209,6 +208,15 @@ class MemoryMediaJobs:
         )
 
     async def attach(self, source_id: UUID, target_id: UUID, upload_id: UUID, limits: MediaLimits) -> bool:
+        raise NotImplementedError
+
+    async def queue_originals(self, limits: MediaLimits) -> int:
+        raise NotImplementedError
+
+    async def original_states(self, attachment_ids: Collection[str], limits: MediaLimits) -> dict[str, OriginalState]:
+        raise NotImplementedError
+
+    async def attach_original(self, draft_id: UUID, attachment_id: str, limits: MediaLimits, *, editing: bool) -> UUID:
         raise NotImplementedError
 
     async def discard(self, draft_id: UUID, upload_id: UUID) -> bool:

@@ -32,6 +32,10 @@ class MediaKind(StrEnum):
     IMAGE = "image"
     VIDEO = "video"
 
+    @classmethod
+    def from_content_type(cls, content_type: str) -> MediaKind:
+        return cls(content_type.partition("/")[0])
+
 
 class MediaLimitMeasure(StrEnum):
     """Stable identifiers for submission capacity limits."""

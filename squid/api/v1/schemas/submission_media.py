@@ -61,6 +61,7 @@ class DraftMediaResponse(StrictSchema):
         Pending and claimed jobs both appear as processing. Include visual outputs and
         thumbnails, but omit internal reports and storage details.
         """
+        assert snapshot.upload.draft_id is not None
         status = {
             MediaJobStatus.PENDING: DraftMediaStatus.PROCESSING,
             MediaJobStatus.CLAIMED: DraftMediaStatus.PROCESSING,

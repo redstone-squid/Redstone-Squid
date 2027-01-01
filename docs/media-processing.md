@@ -51,6 +51,10 @@ The Compose worker supplies the three path settings, but keeping them explicit i
 PATH-dependent executable choice. Enabling must reach both processes: the API owns upload registration, while the
 worker owns FFmpeg execution. No media-specific secret is required.
 
+Once a minute the worker queues the images and videos waiting under Cleanup on `/review/files`, at most once per
+original. Draft uploads are always claimed first. The worker reads an original where it is stored, and cleanup never
+deletes it. The review page offers a file to builds only once it is processed.
+
 The worker retains the 60-second storage-cleanup loop even when `SQUID_MEDIA_ENABLED=false`, so disabling FFmpeg does
 not strand raw objects or previously discarded processed artifacts. That dedicated loop is the sole cleanup owner;
 processing batches never wait for object-store deletions during a storage incident.

@@ -1987,6 +1987,7 @@ function catalogueIssue(id: number) {
       filename: `${identity}.png`,
       detail: "",
       mime: "image/png",
+      state: "ready" as const,
     })),
     images: [],
     videos: [],

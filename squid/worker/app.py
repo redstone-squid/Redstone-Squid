@@ -77,12 +77,17 @@ def media_jobs(runtime: WorkerRuntime, config: WorkerConfig) -> tuple[WorkerJobS
             )
         )
     if (runner := runtime.media_runner) is not None:
-        jobs.append(
-            WorkerJobSpec(
-                "media-processing",
-                config.media_job_interval_seconds,
-                lambda context: runner(context).process_batch(limit=config.media_job_concurrency),
-                wake_on="jobs",
+        jobs.extend(
+            (
+                WorkerJobSpec(
+                    "media-processing",
+                    config.media_job_interval_seconds,
+                    lambda context: runner(context).process_batch(limit=config.media_job_concurrency),
+                    wake_on="jobs",
+                ),
+                WorkerJobSpec(
+                    "waiting-originals", 60, lambda context: runner(context).queue_originals(), critical=False
+                ),
             )
         )
     return tuple(jobs)

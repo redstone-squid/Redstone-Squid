@@ -1,12 +1,13 @@
 """PostgreSQL metadata and claim-token queue for media processing."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import replace
 from typing import Any, cast, override
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
     Numeric,
+    Text,
     and_,
     bindparam,
     column,
@@ -18,6 +19,7 @@ from sqlalchemy import (
     select,
     table,
     text,
+    true,
     type_coerce,
     update,
 )
@@ -26,8 +28,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import with_expression
 from whenever import Instant
 
+from squid.core.attachments.models import Attachment
+from squid.core.attachments.service import preview_type
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
+from squid.core.errors import ValidationError
 from squid.core.media.application.image_mirrors import PREVIEW_VERSION, RetainedPreviewClaim
 from squid.core.media.application.jobs import (
     MEDIA_ARTIFACT_PUBLICATION_LEASE,
@@ -40,12 +45,11 @@ from squid.core.media.application.jobs import (
     MediaJobSnapshot,
     MediaUploadConflictError,
     MediaUploadMetadata,
-    ReviewedUpload,
     StoredMediaArtifact,
     TerminalMediaSource,
 )
 from squid.core.media.domain import MediaBatchTotals, MediaKind, MediaLimits
-from squid.core.media.domain.jobs import MediaArtifactRole, MediaJobStatus
+from squid.core.media.domain.jobs import MediaArtifactRole, MediaJobStatus, OriginalState
 from squid.core.media.domain.models import IMAGE_CONTENT_TYPES, VIDEO_CONTENT_TYPES
 from squid.core.media.errors import (
     MediaDraftNotFoundError,
@@ -250,33 +254,17 @@ class PostgresMediaJobRepository(MediaJobRepository):
         upload: MediaUploadMetadata,
         limits: MediaLimits,
         *,
-        authorization: MediaDraftUploadAuthorization | ReviewedUpload,
+        authorization: MediaDraftUploadAuthorization,
     ) -> MediaEnqueueOutcome:
         """Reserve aggregate draft capacity, or accept an identical retry."""
+        assert upload.draft_id is not None
         session = self._active_session()
         await lock_uuid(session, upload.id, namespace=AdvisoryLockNamespace.MEDIA_UPLOAD_REGISTRATION)
         draft_status, current = await self._lock_submission_draft(upload.draft_id, require_editable=False)
-        if isinstance(authorization, ReviewedUpload):
-            approved = await session.scalar(
-                select(Build.id)
-                .where(
-                    Build.id == authorization.build_id,
-                    Build.revision == authorization.revision,
-                    Build.source_submission_draft_id == upload.draft_id,
-                    Build.submission_status == BuildStatus.APPROVED,
-                    Build.extra_info["attachment_failures"].contains([{"attachment_id": authorization.attachment_id}]),
-                )
-                .with_for_update()
-            )
-            if approved is None:
-                raise MediaDraftNotFoundError(upload.draft_id)
-        else:
-            if current.owner_account_id != authorization.owner_account_id:
-                raise MediaDraftNotFoundError(upload.draft_id)
-            if current.draft_revision != authorization.draft_revision:
-                raise MediaDraftRevisionConflictError(
-                    expected=authorization.draft_revision, current=current.draft_revision
-                )
+        if current.owner_account_id != authorization.owner_account_id:
+            raise MediaDraftNotFoundError(upload.draft_id)
+        if current.draft_revision != authorization.draft_revision:
+            raise MediaDraftRevisionConflictError(expected=authorization.draft_revision, current=current.draft_revision)
         existing = await session.get(MediaUploadRecord, upload.id)
         if existing is not None:
             existing_job = await session.get(MediaProcessingJobRecord, upload.id)
@@ -287,10 +275,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
                 raise MediaUploadConflictError(upload.id)
             return MediaEnqueueOutcome(created=False, status=existing_job.status)
 
-        if not isinstance(authorization, ReviewedUpload) and draft_status not in {
-            DraftStatus.EDITING,
-            DraftStatus.NEEDS_ATTENTION,
-        }:
+        if draft_status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
             raise MediaDraftStateConflictError(draft_status)
         intent = await session.get(SubmissionSuppliedAttachment, (upload.draft_id, upload.id))
         totals = (
@@ -315,7 +300,6 @@ class PostgresMediaJobRepository(MediaJobRepository):
                 source_byte_size=upload.source_byte_size,
                 source_sha256=upload.source_sha256,
                 source_object_key=upload.source_object_key,
-                attachment_id=upload.attachment_id,
             )
         )
         await session.flush()
@@ -325,7 +309,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
                 draft_id=upload.draft_id, upload_id=upload.id, discarded=intent is not None and intent.discarded
             )
         )
-        if intent is None and not isinstance(authorization, ReviewedUpload):
+        if intent is None:
             await self._membership_changed(upload.draft_id)
         return MediaEnqueueOutcome(created=True, status=MediaJobStatus.PENDING)
 
@@ -483,10 +467,21 @@ class PostgresMediaJobRepository(MediaJobRepository):
             return True
         if reference is not None and not reference.discarded:
             return True
-        totals = await self._active_totals(target_id)
-        outputs = await session.scalar(
+        await self._require_room(target_id, upload, limits)
+        if reference is None:
+            session.add(MediaDraftReference(draft_id=target_id, upload_id=upload_id))
+        else:
+            reference.discarded = False
+        if intent is None:
+            await self._membership_changed(target_id)
+        return True
+
+    async def _require_room(self, draft_id: UUID, upload: MediaUploadRecord, limits: MediaLimits) -> None:
+        """Refuse a file that would take the draft past its counts or sizes."""
+        totals = await self._active_totals(draft_id)
+        outputs = await self._active_session().scalar(
             select(type_coerce(func.coalesce(func.sum(MediaArtifactRecord.byte_size), 0), Numeric())).where(
-                MediaArtifactRecord.upload_id == upload_id,
+                MediaArtifactRecord.upload_id == upload.id,
                 MediaArtifactRecord.role != MediaArtifactRole.REPORT,
             )
         )
@@ -498,17 +493,118 @@ class PostgresMediaJobRepository(MediaJobRepository):
         )
         if violations := limits.batch_violations(candidate):
             raise MediaLimitExceededError(violations)
+
+    @override
+    async def queue_originals(self, limits: MediaLimits) -> int:
+        """Queue each original waiting on a published build. Files that can't be published are left out."""
+        session = self._active_session()
+        issue = func.jsonb_array_elements(Build.extra_info["attachment_failures"]).table_valued("value")
+        waiting = (
+            select(issue.c.value.op("->>")("attachment_id"))
+            .select_from(Build)
+            .join(issue, true())
+            .where(Build.submission_status == BuildStatus.APPROVED)
+        )
+        originals = await session.scalars(
+            select(Attachment).where(
+                Attachment.id.cast(Text).in_(waiting),
+                ~exists(
+                    select(MediaUploadRecord.id).where(
+                        MediaUploadRecord.attachment_id == Attachment.id, MediaUploadRecord.draft_id.is_(None)
+                    )
+                ),
+            )
+        )
+        uploads = [
+            MediaUploadRecord(
+                id=uuid4(),
+                draft_id=None,
+                attachment_id=original.id,
+                kind=MediaKind.from_content_type(mime),
+                source_content_type=mime,
+                source_byte_size=original.byte_size,
+                source_sha256=original.sha256,
+                source_object_key=original.object_key,
+                raw_deleted_at=Instant.now(),
+            )
+            for original in originals
+            if (mime := preview_type(original.filename)) is not None
+            and original.byte_size <= limits.max_file_bytes(MediaKind.from_content_type(mime))
+        ]
+        session.add_all(uploads)
+        await session.flush()
+        session.add_all(MediaProcessingJobRecord(upload_id=upload.id) for upload in uploads)
+        await session.flush()
+        return len(uploads)
+
+    @override
+    async def original_states(self, attachment_ids: Collection[str], limits: MediaLimits) -> dict[str, OriginalState]:
+        """Say whether each original can be published. One that was never stored has failed."""
+        rows = await self._active_session().execute(
+            select(Attachment, MediaProcessingJobRecord.status)
+            .outerjoin(
+                MediaUploadRecord,
+                (MediaUploadRecord.attachment_id == Attachment.id) & MediaUploadRecord.draft_id.is_(None),
+            )
+            .outerjoin(MediaProcessingJobRecord, MediaProcessingJobRecord.upload_id == MediaUploadRecord.id)
+            .where(Attachment.id.cast(Text).in_(attachment_ids))
+        )
+        states = dict.fromkeys(attachment_ids, OriginalState.FAILED)
+        for original, status in rows:
+            mime = preview_type(original.filename)
+            if mime is None:
+                state = OriginalState.UNSUPPORTED
+            elif original.byte_size > limits.max_file_bytes(MediaKind.from_content_type(mime)):
+                state = OriginalState.TOO_LARGE
+            elif status is MediaJobStatus.COMPLETED:
+                state = OriginalState.READY
+            elif status is MediaJobStatus.DEAD:
+                state = OriginalState.FAILED
+            else:
+                state = OriginalState.PROCESSING
+            states[str(original.id)] = state
+        return states
+
+    @override
+    async def attach_original(self, draft_id: UUID, attachment_id: str, limits: MediaLimits, *, editing: bool) -> UUID:
+        """Share a processed original with a draft, and return the upload to publish.
+
+        `editing` adds it to an open draft's own files. Otherwise the draft is the one a published
+        build came from, which a review gives the file without reopening it.
+        """
+        session = self._active_session()
+        status, _ = await self._lock_submission_draft(draft_id, require_editable=False)
+        upload = await session.scalar(
+            select(MediaUploadRecord)
+            .join(MediaProcessingJobRecord, MediaProcessingJobRecord.upload_id == MediaUploadRecord.id)
+            .where(
+                MediaUploadRecord.attachment_id.cast(Text) == attachment_id,
+                MediaUploadRecord.draft_id.is_(None),
+                MediaProcessingJobRecord.status == MediaJobStatus.COMPLETED,
+            )
+        )
+        if upload is None:
+            msg = "This file has not been processed, so it cannot be published."
+            raise ValidationError(msg)
+        reference = await session.get(MediaDraftReference, (draft_id, upload.id))
+        # A file its author took out of the draft stays out when the split is repeated.
+        if reference is not None and (editing or not reference.discarded):
+            return upload.id
+        if editing and status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
+            raise MediaDraftStateConflictError(status)
+        await self._require_room(draft_id, upload, limits)
         if reference is None:
-            session.add(MediaDraftReference(draft_id=target_id, upload_id=upload_id))
+            session.add(MediaDraftReference(draft_id=draft_id, upload_id=upload.id))
         else:
             reference.discarded = False
-        if intent is None:
-            await self._membership_changed(target_id)
-        return True
+        if editing:
+            await self._membership_changed(draft_id)
+        await session.flush()
+        return upload.id
 
     @override
     async def claim(self, *, limit: int) -> Sequence[ClaimedMediaJob]:
-        """Lease ready or abandoned work with a fresh token per row."""
+        """Lease ready or abandoned work with a fresh token per row, drafts before waiting originals."""
         ready = or_(
             and_(
                 MediaProcessingJobRecord.status == MediaJobStatus.PENDING,
@@ -529,7 +625,11 @@ class PostgresMediaJobRepository(MediaJobRepository):
                     select(MediaProcessingJobRecord, MediaUploadRecord)
                     .join(MediaUploadRecord, MediaUploadRecord.id == MediaProcessingJobRecord.upload_id)
                     .where(ready)
-                    .order_by(MediaProcessingJobRecord.available_at, MediaProcessingJobRecord.upload_id)
+                    .order_by(
+                        MediaUploadRecord.draft_id.is_(None),
+                        MediaProcessingJobRecord.available_at,
+                        MediaProcessingJobRecord.upload_id,
+                    )
                     .limit(limit)
                     .with_for_update(skip_locked=True, of=MediaProcessingJobRecord)
                 )
@@ -600,14 +700,12 @@ class PostgresMediaJobRepository(MediaJobRepository):
         """Atomically persist outputs and complete the job if the claim is current."""
         _validate_completed_artifacts(job.upload.kind, artifacts)
         session = self._active_session()
-        await lock_uuid(
-            session,
-            job.upload.draft_id,
-            namespace=AdvisoryLockNamespace.SUBMISSION_DRAFT_LIFECYCLE,
-        )
+        draft_id = job.upload.draft_id
+        if draft_id is not None:
+            await lock_uuid(session, draft_id, namespace=AdvisoryLockNamespace.SUBMISSION_DRAFT_LIFECYCLE)
         if not await self.track_artifacts(job, artifacts):
             return False
-        attached = await self._active_totals(job.upload.draft_id)
+        attached = MediaBatchTotals() if draft_id is None else await self._active_totals(draft_id)
         proposed_output_bytes = sum(
             artifact.byte_size for artifact in artifacts if artifact.role is not MediaArtifactRole.REPORT
         )
@@ -904,7 +1002,6 @@ def _upload_metadata(record: MediaUploadRecord) -> MediaUploadMetadata:
         source_byte_size=record.source_byte_size,
         source_sha256=record.source_sha256,
         source_object_key=record.source_object_key,
-        attachment_id=record.attachment_id,
         created_at=record.created_at,
         raw_deleted_at=record.raw_deleted_at,
     )

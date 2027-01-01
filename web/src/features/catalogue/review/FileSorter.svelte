@@ -14,6 +14,7 @@
   import CheckField from "@/ui/forms/CheckField.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
+  import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import CompareTable from "@/ui/table/CompareTable.svelte";
   import { comparedFacts } from "./compared-facts";
@@ -41,6 +42,13 @@
     chosen?: Record<string, string[]>;
   };
   let { sources, files, builds, draft, chosen = {} }: Props = $props();
+
+  /** Why a file can't be put on a build. The preview explains one of an unsupported kind. */
+  const BLOCKED: Partial<Record<PostFile["state"], () => string>> = {
+    processing: m.filesProcessing,
+    failed: m.filesFailed,
+    too_large: m.filesTooLarge,
+  };
 
   let hydrated = $state(false);
   onMount(() => (hydrated = true));
@@ -115,6 +123,10 @@
                   name={item.filename}
                   mime={item.mime}
                 />{/if}
+              {#if item.state in BLOCKED}<Notice
+                  tone={item.state === "processing" ? "info" : "warning"}
+                  >{BLOCKED[item.state]?.()}</Notice
+                >{/if}
               <Text size="sm" tone="muted"
                 >{m.filesNamed({ number: index + 1, name: item.filename })}</Text
               >
@@ -174,7 +186,7 @@
                     name={fileField(item.identity)}
                     value={String(NEW_BUILD)}
                     label={m.filesNewBuild()}
-                    disabled={item.mime === null}
+                    disabled={item.state !== "ready"}
                     checked={choices[item.identity]?.builds.includes(NEW_BUILD) ?? false}
                     onchange={({ currentTarget }) =>
                       toggle(item.identity, NEW_BUILD, currentTarget.checked)}
@@ -193,7 +205,7 @@
                     label={hydrated
                       ? buildTitle(build)
                       : m.filesOnBuild({ number: index + 1, build: buildTitle(build) })}
-                    disabled={item.mime === null}
+                    disabled={item.state !== "ready"}
                     checked={choices[item.identity]?.builds.includes(build.id) ?? false}
                     onchange={({ currentTarget }) =>
                       toggle(item.identity, build.id, currentTarget.checked)}

@@ -44,8 +44,6 @@ import { requireSession, requireWriteSession } from "@/server/session";
 type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redirect">;
 /** Rows of the list beside the item, around the open one. */
 const LISTED = 50;
-/** How long one save waits for the originals it publishes to be checked. */
-const PREPARING = { attempts: 8, delay: 1500 };
 
 const NOTICES = {
   saved: m.issueSaved,
@@ -55,20 +53,18 @@ const NOTICES = {
 };
 const isNotice = (value: string): value is keyof typeof NOTICES => Object.hasOwn(NOTICES, value);
 
-/** Save every change together. Returns null while an original is still being checked. */
+/**
+ * Save every change together and return the receipt that undoes them. The save has its own
+ * idempotency key, as it can follow another write from the same form.
+ */
 async function save(
   client: Client,
   writes: Record<string, string>,
   changes: ReviewPatch[],
-): Promise<string | null> {
-  for (let attempt = 0; attempt < PREPARING.attempts; attempt++) {
-    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, PREPARING.delay));
-    // A repeated key would replay the first "not ready" answer, or clash with the page's other write.
-    const headers = { ...writes, "Idempotency-Key": crypto.randomUUID() };
-    const { receipt } = await load(catalogueReviewSave({ client, headers, body: { changes } }));
-    if (receipt !== null) return receipt;
-  }
-  return null;
+): Promise<string> {
+  const headers = { ...writes, "Idempotency-Key": crypto.randomUUID() };
+  const { receipt } = await load(catalogueReviewSave({ client, headers, body: { changes } }));
+  return receipt;
 }
 
 /** What the two pages share: access, the open item's place and list, and undoing a save. */
@@ -158,10 +154,6 @@ function refused(caught: unknown, form: PostedForm): Failure {
     values: Object.fromEntries(form.data.keys().map((name) => [name, form.texts(name)])),
   };
 }
-const preparing = (form: PostedForm): Failure => ({
-  ...refused(new ApiError(503), form),
-  message: m.filesPreparing(),
-});
 
 /** What the files posted for each build decide: publish it there, or say why not. */
 function sortedFiles(issues: CatalogueIssue[], form: PostedForm): ReviewPatch[] {
@@ -238,14 +230,14 @@ export async function loadFiles(context: Context) {
             },
           }),
         );
-        return context.redirect(at(page, { done: "added", receipt: receipt ?? undefined }), 303);
+        return context.redirect(at(page, { done: "added", receipt }), 303);
       }
       // The boxes were ticked against these revisions, and the queue may have moved since.
       const shown = issues.map(({ id, revision }) => `${id}:${revision}`);
       if (form.texts("build").join() !== shown.join()) throw new ApiError(409);
       const changes = sortedFiles(issues, form);
       const split = issues.find(({ id }) => String(id) === form.text("split"));
-      // The draft comes first: the originals can only be read while they are unsorted.
+      // The draft comes first: it can only take files while they are unsorted.
       const draft =
         split === undefined
           ? undefined
@@ -270,18 +262,15 @@ export async function loadFiles(context: Context) {
         return context.redirect(at(page, { draft: draft.draft_id }), 303);
       if (changes.length === 0) return context.redirect(cleanup.at(page + 1), 303);
       const receipt = await save(client, writes, changes);
-      if (receipt === null) failure = preparing(form);
-      else {
-        // A post leaves the queue once every file is sorted, which brings the next one here.
-        const decided = changes.reduce(
-          (total, { assign = [], exclude = {} }) =>
-            total + assign.length + Object.keys(exclude).length,
-          0,
-        );
-        const all = issues.reduce((total, { attachments }) => total + attachments.length, 0);
-        const next = decided === all ? page : (page % groups.length) + 1;
-        return context.redirect(at(next, { done: "saved", receipt, draft: draft?.draft_id }), 303);
-      }
+      // A post leaves the queue once every file is sorted, which brings the next one here.
+      const decided = changes.reduce(
+        (total, { assign = [], exclude = {} }) =>
+          total + assign.length + Object.keys(exclude).length,
+        0,
+      );
+      const all = issues.reduce((total, { attachments }) => total + attachments.length, 0);
+      const next = decided === all ? page : (page % groups.length) + 1;
+      return context.redirect(at(next, { done: "saved", receipt, draft: draft?.draft_id }), 303);
     } catch (caught) {
       failure = refused(caught, form);
     }

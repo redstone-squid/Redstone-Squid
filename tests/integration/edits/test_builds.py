@@ -28,7 +28,9 @@ from squid.core.builds.application import BuildService
 from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryEdit
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import BUILD_EDIT, BUILD_STATUS_EDIT, BuildFieldsEdit, BuildStatusEdit
+from squid.core.builds.application.issues import ReviewBatch, ReviewPatch
 from squid.core.builds.application.locks import BuildLockService, BuildLockTracker
+from squid.core.builds.application.moderation import BuildModeration
 from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.domain import BuildStatus
@@ -63,7 +65,9 @@ from squid.core.edits.domain import (
 from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
 from squid.core.events import DomainEvent
 from squid.core.media.application.build_media import PublishedBuildMedia
+from squid.core.media.application.jobs import MediaProcessingJobService, MediaStorageCleanup
 from squid.core.media.domain import MediaLimits
+from squid.core.media.domain.jobs import MediaJobStatus, OriginalState
 from squid.core.messages.models import Message
 from squid.core.notifications.domain import NotificationKind, NotificationMessage, NotifiedEntry
 from squid.core.notifications.models import InboxNotification, NotificationDeliveryRecord, NotificationProfile
@@ -90,7 +94,7 @@ from squid.core.submissions.application.build_splits import BuildSplits, SplitFi
 from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.drafts import SubmissionDraftService
 from squid.core.submissions.application.reviews import ReviewReason, ReviewView, SubmissionChange
-from squid.core.submissions.domain import DraftChange, DraftChangeKey, FieldOperation, FieldOperationKind
+from squid.core.submissions.domain import DraftChange, DraftChangeKey, DraftStatus, FieldOperation, FieldOperationKind
 from squid.core.submissions.domain.build_edit import EditFileSelection
 from squid.core.submissions.domain.finalization import (
     SchematicRightsPolicy,
@@ -106,7 +110,13 @@ from squid.core.voting.application.services import VoteService
 from squid.core.voting.domain import BuildEditVoteTarget, Thresholds, VoteChoice, VoteKind, Voter, VoteSessionResult
 from squid.core.voting.models import Vote, VoteSessionOption
 from squid.worker.events import ApplyBuildVoteOutcomeHandler
-from tests.integration.media.test_jobs_repository import completed_artifacts, enqueue_upload, upload
+from tests.integration.media.test_jobs_repository import (
+    DRAFT_ID,
+    completed_artifacts,
+    create_submission_draft,
+    enqueue_upload,
+    upload,
+)
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER, acting_as, edit_executor
 from tests.support.releases import declared
@@ -1214,7 +1224,7 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
                 await schematics.public_view(build.id, selection.remove_schematics[0])
 
 
-async def test_split_moves_unsorted_files_and_the_post_to_a_draft_that_never_expires(
+async def test_an_unsorted_original_is_processed_once_for_its_build_and_a_split(
     tmp_path: Path,
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -1222,10 +1232,12 @@ async def test_split_moves_unsorted_files_and_the_post_to_a_draft_that_never_exp
     source = tmp_path / "source"
     source.write_bytes(b"png")
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    attachments = AttachmentService(factory, LocalArtifactStore(tmp_path))
+    objects = LocalArtifactStore(tmp_path)
+    attachments = AttachmentService(factory, objects)
     original = Original(identity, "b.png", "image/png", 3, hashlib.sha256(b"png").hexdigest())
     assert await attachments.retain(original, source)
     assert not await attachments.retain(original, source)
+    await create_submission_draft(migrated_session_factory, status=DraftStatus.SUBMITTED)
     builds, _, owner, build = await setup(migrated_session_factory)
     actor = UserActor(account_id=owner.account_id, is_bot_owner=True)
     async with build_edit_session(migrated_session_factory) as session:
@@ -1237,6 +1249,7 @@ async def test_split_moves_unsorted_files_and_the_post_to_a_draft_that_never_exp
         published = await uow.builds.get_for_update(build.id)
         assert published is not None
         published.submission_status = BuildStatus.APPROVED
+        published.source_submission_draft_id = DRAFT_ID
         published.extra_info = {
             "attachment_failures": [
                 {"stage": "download", "attachment_id": str(identity), "filename": "b.png", "detail": "unclear"}
@@ -1248,13 +1261,23 @@ async def test_split_moves_unsorted_files_and_the_post_to_a_draft_that_never_exp
     registry = CheckedInFormManifestRegistry()
     drafts = SubmissionDraftService(registry, permissions=permissions, uow_factory=user_factory, actor=actor)
     editor = BuildDraftEditor(drafts, builds(actor=actor), Forms(), permissions, user_factory, tags=Mock(), actor=actor)
-    jobs = Mock(get=AsyncMock(return_value=None), submit=AsyncMock())
+    jobs = MediaProcessingJobService(objects, uow_factory=factory, actor=TEST_WORKER.effective)
+    assert await jobs.queue_originals() == 1
+    assert await jobs.queue_originals() == 0
+    assert await jobs.original_states([str(identity)]) == {str(identity): OriginalState.PROCESSING}
+    (claim,) = await jobs.claim()
+    assert claim.upload.source_object_key == original.object_key
+    assert await jobs.complete(claim, completed_artifacts())
+    assert await jobs.original_states([str(identity), "1"]) == {
+        str(identity): OriginalState.READY,
+        "1": OriginalState.FAILED,
+    }
     published = await builds(actor=actor).get(build.id)
     assert published is not None
     manifest = await registry.current(locale="en")
     caps = frozenset(f.required_capability for f in manifest.fields_for("other") if f.required_capability)
     draft_id = uuid4()
-    draft = await BuildSplits(builds(actor=actor), editor, drafts, jobs, attachments).start(
+    draft = await BuildSplits(builds(actor=actor), editor, drafts, jobs).start(
         build.id,
         published.revision,
         [SplitFile(build_id=build.id, attachment=str(identity))],
@@ -1264,6 +1287,19 @@ async def test_split_moves_unsorted_files_and_the_post_to_a_draft_that_never_exp
     )
     assert draft.expires_at is None
     assert [(message.id, message.content) for message in draft.source_messages] == [(100, "Two doors")]
-    upload = jobs.submit.await_args.args[0]
-    assert upload.attachment_id == identity
-    assert (upload.draft_id, upload.source, upload.source_content_type) == (draft_id, b"png", "image/png")
+    assert [(job.upload.id, job.status) for job in await jobs.list_for_draft(draft_id)] == [
+        (claim.upload.id, MediaJobStatus.COMPLETED)
+    ]
+
+    moderation = BuildModeration(user_factory, permissions, attachments, actor=actor)
+    change = ReviewPatch(build_id=build.id, revision=published.revision, assign=[str(identity)])
+    receipt = await moderation.review_batch(ReviewBatch(changes=[change]), builds(actor=actor))
+    media = PublishedBuildMedia(factory, objects, public_base_url="https://example.test")
+    assert [item.upload_id for item in await media.outputs(build.id)] == [claim.upload.id]
+    await moderation.undo_reviews(receipt, builds(actor=actor))
+    assert not await media.outputs(build.id)
+    # The draft drops the file, yet the original and its processed copy stay for the reopened review.
+    await jobs.discard(draft_id, claim.upload.id)
+    await MediaStorageCleanup(jobs, objects, actor=TEST_WORKER.effective).process_batch()
+    assert await attachments.read(str(identity), "b.png") == b"png"
+    assert await jobs.original_states([str(identity)]) == {str(identity): OriginalState.READY}

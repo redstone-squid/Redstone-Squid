@@ -84,8 +84,8 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/builds.sql
 \ir public/TABLES/media_artifact_objects.sql
 \ir public/TABLES/media_artifacts.sql
-\ir public/TABLES/media_uploads.sql
 \ir public/TABLES/retained_media_previews.sql
+\ir public/TABLES/submission_finalization_jobs.sql
 \ir public/TABLES/submission_finalization_results.sql
 \ir public/TABLES/submission_receipt_media.sql
 \ir public/VIEWS/build_retained_media.sql
@@ -156,6 +156,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/media_artifacts_id_seq.sql
 \ir public/TABLES/media_draft_references.sql
 \ir public/TABLES/media_normalization_jobs.sql
+\ir public/TABLES/media_uploads.sql
 \ir public/TABLES/messages.sql
 \ir public/TABLES/minecraft_paper_installations.sql
 \ir public/TABLES/minecraft_player_challenges.sql
@@ -255,7 +256,6 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/submission_draft_schematics.sql
 \ir public/TABLES/submission_drafts.sql
 \ir public/TABLES/submission_finalization_inputs.sql
-\ir public/TABLES/submission_finalization_jobs.sql
 \ir public/TABLES/submission_inference_runs.sql
 \ir public/TABLES/submission_revision_proposals.sql
 \ir public/TABLES/submission_schematic_sources.sql

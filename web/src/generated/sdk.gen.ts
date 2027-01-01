@@ -3205,7 +3205,7 @@ export const catalogueReviewIndex = <ThrowOnError extends boolean = false>(optio
 /**
  * ReviewSave
  *
- * Save the whole selection or return a null receipt while originals are processing.
+ * Save the whole selection, publishing each assigned file on its builds.
  */
 export const catalogueReviewSave = <ThrowOnError extends boolean = false>(options: Options<CatalogueReviewSaveData, ThrowOnError>): RequestResult<CatalogueReviewSaveResponses, CatalogueReviewSaveErrors, ThrowOnError> => (options.client ?? client).post<CatalogueReviewSaveResponses, CatalogueReviewSaveErrors, ThrowOnError>({
     security: [

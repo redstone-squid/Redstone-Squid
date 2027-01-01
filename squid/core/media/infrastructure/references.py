@@ -49,10 +49,14 @@ def draft_keeps_file(discarded: ColumnElement[bool] | InstrumentedAttribute[bool
 
 
 def retained_elsewhere(draft_id: UUID) -> ColumnElement[bool]:
-    """Whether a draft other than `draft_id` keeps the upload's file (see `draft_keeps_file`)."""
+    """Whether the upload's file is kept whatever happens to `draft_id`.
+
+    Another draft may keep it (see `draft_keeps_file`). An original without a draft is always kept,
+    because undoing a review can need it again.
+    """
     from squid.core.submissions.models.entities import SubmissionDraft
 
-    return exists(
+    return MediaUploadRecord.draft_id.is_(None) | exists(
         select(MediaDraftReference.upload_id)
         .join(SubmissionDraft, SubmissionDraft.id == MediaDraftReference.draft_id)
         .where(

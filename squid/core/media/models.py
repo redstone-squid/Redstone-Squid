@@ -53,7 +53,12 @@ class MediaUploadRecord(Base, kw_only=True):
             name="media_uploads_content_type_length",
         ),
         ForeignKeyConstraint(["attachment_id", "source_sha256"], ["attachments.id", "attachments.sha256"]),
+        CheckConstraint(
+            "draft_id IS NOT NULL OR (attachment_id IS NOT NULL AND raw_deleted_at IS NOT NULL)",
+            name="media_uploads_original_kept",
+        ),
         UniqueConstraint("source_object_key", name="media_uploads_source_object_key_key"),
+        Index("media_uploads_original_key", "attachment_id", unique=True, postgresql_where=text("draft_id IS NULL")),
         Index("media_uploads_draft_idx", "draft_id", "created_at"),
         Index(
             "media_uploads_raw_cleanup_idx",
@@ -63,7 +68,11 @@ class MediaUploadRecord(Base, kw_only=True):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
-    draft_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    draft_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    """Null for an original processed once for every build that may show it.
+
+    The worker reads it in place, so raw_deleted_at is set from the start to keep cleanup away.
+    """
     kind: Mapped[MediaKind] = mapped_column(StrEnumText(MediaKind), nullable=False)
     source_content_type: Mapped[str] = mapped_column(Text, nullable=False)
     source_byte_size: Mapped[int] = mapped_column(BigInteger, nullable=False)

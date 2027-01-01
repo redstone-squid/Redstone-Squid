@@ -1,4 +1,4 @@
-import type { CatalogueIssue } from "@/generated/types.gen";
+import type { CatalogueIssue, IssueAttachment } from "@/generated/types.gen";
 import * as m from "@/locales/messages-workspace.gen";
 import { originalFileRoute } from "@/navigation/review";
 
@@ -6,8 +6,10 @@ import { originalFileRoute } from "@/navigation/review";
 export type PostFile = {
   identity: string;
   filename: string;
-  /** Null for a file that can't be shown or published as media. */
+  /** Null for a file that can't be shown. */
   mime: string | null;
+  /** Only a ready file can be published on a build. */
+  state: IssueAttachment["state"];
   src: string;
   build: number;
   revision: number;
@@ -32,12 +34,13 @@ export const reasonField = (identity: string) => `reason-${identity}`;
 export const postFiles = (issues: CatalogueIssue[]): PostFile[] =>
   new Map(
     issues.flatMap(({ id, revision, attachments }) =>
-      attachments.map(({ identity, filename, mime }, index): [string, PostFile] => [
+      attachments.map(({ identity, filename, mime, state }, index): [string, PostFile] => [
         identity,
         {
           identity,
           filename,
           mime,
+          state,
           src: originalFileRoute.href({ query: { build: id, index, revision } }),
           build: id,
           revision,

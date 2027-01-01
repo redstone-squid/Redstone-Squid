@@ -30,6 +30,7 @@
       identity,
       filename: `${identity}.webp`,
       mime: "image/webp",
+      state: identity === "one" ? ("ready" as const) : ("processing" as const),
       src: "/fixtures/copper-door.svg",
       build: 1,
       revision: 1,

@@ -2820,35 +2820,6 @@ COMMENT ON TABLE public.media_artifacts IS 'Content-addressed normalized output,
 
 
 --
--- Name: media_uploads; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.media_uploads (
-    id uuid NOT NULL,
-    draft_id uuid NOT NULL,
-    kind text NOT NULL,
-    source_content_type text NOT NULL,
-    source_byte_size bigint NOT NULL,
-    source_sha256 text NOT NULL,
-    source_object_key text NOT NULL,
-    raw_deleted_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    attachment_id uuid,
-    CONSTRAINT media_uploads_content_type_length CHECK (((char_length(source_content_type) >= 1) AND (char_length(source_content_type) <= 255))),
-    CONSTRAINT media_uploads_kind_check CHECK ((kind = ANY (ARRAY['image'::text, 'video'::text]))),
-    CONSTRAINT media_uploads_source_sha256_check CHECK ((source_sha256 ~ '^[0-9a-f]{64}$'::text)),
-    CONSTRAINT media_uploads_source_size_positive CHECK ((source_byte_size > 0))
-);
-
-
---
--- Name: TABLE media_uploads; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.media_uploads IS 'Immutable raw-upload metadata used to verify worker input.';
-
-
---
 -- Name: retained_media_previews; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2867,6 +2838,47 @@ CREATE TABLE public.retained_media_previews (
 --
 
 COMMENT ON TABLE public.retained_media_previews IS 'Bounded WebP previews and retry state for a retained output.';
+
+
+--
+-- Name: submission_finalization_jobs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.submission_finalization_jobs (
+    id uuid NOT NULL,
+    draft_id uuid NOT NULL,
+    draft_revision integer NOT NULL,
+    payload jsonb,
+    payload_sha256 text,
+    status text NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    available_at timestamp with time zone DEFAULT now() NOT NULL,
+    claimed_at timestamp with time zone,
+    claim_token uuid,
+    claim_expires_at timestamp with time zone,
+    completed_at timestamp with time zone,
+    attention_at timestamp with time zone,
+    dead_at timestamp with time zone,
+    last_error text,
+    attention_issues jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    attempt_number integer DEFAULT 1 NOT NULL,
+    requested_by_account_id integer,
+    CONSTRAINT submission_finalization_jobs_attempt_number_positive CHECK ((attempt_number > 0)),
+    CONSTRAINT submission_finalization_jobs_attempts_nonnegative CHECK ((attempts >= 0)),
+    CONSTRAINT submission_finalization_jobs_payload_sha256_check CHECK (((payload_sha256 IS NULL) OR (payload_sha256 ~ '^[0-9a-f]{64}$'::text))),
+    CONSTRAINT submission_finalization_jobs_revision_nonnegative CHECK ((draft_revision >= 0)),
+    CONSTRAINT submission_finalization_jobs_state_shape CHECK ((((status = 'pending'::text) AND (payload IS NOT NULL) AND (payload_sha256 IS NOT NULL) AND (claimed_at IS NULL) AND (claim_token IS NULL) AND (claim_expires_at IS NULL) AND (completed_at IS NULL) AND (attention_at IS NULL) AND (dead_at IS NULL) AND (jsonb_array_length(attention_issues) = 0)) OR ((status = 'claimed'::text) AND (payload IS NOT NULL) AND (payload_sha256 IS NOT NULL) AND (claimed_at IS NOT NULL) AND (claim_token IS NOT NULL) AND (claim_expires_at IS NOT NULL) AND (completed_at IS NULL) AND (attention_at IS NULL) AND (dead_at IS NULL) AND (jsonb_array_length(attention_issues) = 0)) OR ((status = 'needs_attention'::text) AND (claimed_at IS NULL) AND (claim_token IS NULL) AND (claim_expires_at IS NULL) AND (completed_at IS NULL) AND (attention_at IS NOT NULL) AND (dead_at IS NULL) AND (jsonb_array_length(attention_issues) > 0)) OR ((status = 'completed'::text) AND (payload IS NOT NULL) AND (payload_sha256 IS NOT NULL) AND (claimed_at IS NULL) AND (claim_token IS NULL) AND (claim_expires_at IS NULL) AND (completed_at IS NOT NULL) AND (attention_at IS NULL) AND (dead_at IS NULL) AND (jsonb_array_length(attention_issues) = 0)) OR ((status = 'dead'::text) AND (payload IS NOT NULL) AND (payload_sha256 IS NOT NULL) AND (claimed_at IS NULL) AND (claim_token IS NULL) AND (claim_expires_at IS NULL) AND (completed_at IS NULL) AND (attention_at IS NULL) AND (dead_at IS NOT NULL) AND (jsonb_array_length(attention_issues) > 0)))),
+    CONSTRAINT submission_finalization_jobs_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'claimed'::text, 'needs_attention'::text, 'completed'::text, 'dead'::text])))
+);
+
+
+--
+-- Name: TABLE submission_finalization_jobs; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.submission_finalization_jobs IS 'A finalization attempt retained with its current worker claim and retry count.';
 
 
 --
@@ -2924,8 +2936,8 @@ CREATE VIEW public.build_retained_media AS
      JOIN LATERAL ( SELECT r.upload_id
            FROM ((public.submission_finalization_results f
              JOIN public.submission_receipt_media r USING (job_id))
-             JOIN public.media_uploads u ON ((u.id = r.upload_id)))
-          WHERE ((f.build_id = b.id) AND (u.draft_id = b.source_submission_draft_id) AND (b.retained_media_ids IS NULL))
+             JOIN public.submission_finalization_jobs j ON ((j.id = f.job_id)))
+          WHERE ((f.build_id = b.id) AND (j.draft_id = b.source_submission_draft_id) AND (b.retained_media_ids IS NULL))
         UNION ALL
          SELECT unnest(b.retained_media_ids) AS upload_id) chosen ON (true))
      JOIN public.media_artifacts a ON ((a.upload_id = chosen.upload_id)))
@@ -4981,6 +4993,45 @@ CREATE TABLE public.media_normalization_jobs (
 --
 
 COMMENT ON TABLE public.media_normalization_jobs IS 'A processing request retained after completion, failure, or discard for cleanup and retries.';
+
+
+--
+-- Name: media_uploads; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.media_uploads (
+    id uuid NOT NULL,
+    draft_id uuid,
+    kind text NOT NULL,
+    source_content_type text NOT NULL,
+    source_byte_size bigint NOT NULL,
+    source_sha256 text NOT NULL,
+    source_object_key text NOT NULL,
+    raw_deleted_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    attachment_id uuid,
+    CONSTRAINT media_uploads_content_type_length CHECK (((char_length(source_content_type) >= 1) AND (char_length(source_content_type) <= 255))),
+    CONSTRAINT media_uploads_kind_check CHECK ((kind = ANY (ARRAY['image'::text, 'video'::text]))),
+    CONSTRAINT media_uploads_original_kept CHECK (((draft_id IS NOT NULL) OR ((attachment_id IS NOT NULL) AND (raw_deleted_at IS NOT NULL)))),
+    CONSTRAINT media_uploads_source_sha256_check CHECK ((source_sha256 ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT media_uploads_source_size_positive CHECK ((source_byte_size > 0))
+);
+
+
+--
+-- Name: TABLE media_uploads; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.media_uploads IS 'Immutable raw-upload metadata used to verify worker input.';
+
+
+--
+-- Name: COLUMN media_uploads.draft_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.media_uploads.draft_id IS 'Null for an original processed once for every build that may show it.
+
+The worker reads it in place, so raw_deleted_at is set from the start to keep cleanup away.';
 
 
 --
@@ -7701,47 +7752,6 @@ CREATE TABLE public.submission_finalization_inputs (
 --
 
 COMMENT ON TABLE public.submission_finalization_inputs IS 'Original normalized input retained independently of mutable execution state.';
-
-
---
--- Name: submission_finalization_jobs; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.submission_finalization_jobs (
-    id uuid NOT NULL,
-    draft_id uuid NOT NULL,
-    draft_revision integer NOT NULL,
-    payload jsonb,
-    payload_sha256 text,
-    status text NOT NULL,
-    attempts integer DEFAULT 0 NOT NULL,
-    available_at timestamp with time zone DEFAULT now() NOT NULL,
-    claimed_at timestamp with time zone,
-    claim_token uuid,
-    claim_expires_at timestamp with time zone,
-    completed_at timestamp with time zone,
-    attention_at timestamp with time zone,
-    dead_at timestamp with time zone,
-    last_error text,
-    attention_issues jsonb NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    attempt_number integer DEFAULT 1 NOT NULL,
-    requested_by_account_id integer,
-    CONSTRAINT submission_finalization_jobs_attempt_number_positive CHECK ((attempt_number > 0)),
-    CONSTRAINT submission_finalization_jobs_attempts_nonnegative CHECK ((attempts >= 0)),
-    CONSTRAINT submission_finalization_jobs_payload_sha256_check CHECK (((payload_sha256 IS NULL) OR (payload_sha256 ~ '^[0-9a-f]{64}$'::text))),
-    CONSTRAINT submission_finalization_jobs_revision_nonnegative CHECK ((draft_revision >= 0)),
-    CONSTRAINT submission_finalization_jobs_state_shape CHECK ((((status = 'pending'::text) AND (payload IS NOT NULL) AND (payload_sha256 IS NOT NULL) AND (claimed_at IS NULL) AND (claim_token IS NULL) AND (claim_expires_at IS NULL) AND (completed_at IS NULL) AND (attention_at IS NULL) AND (dead_at IS NULL) AND (jsonb_array_length(attention_issues) = 0)) OR ((status = 'claimed'::text) AND (payload IS NOT NULL) AND (payload_sha256 IS NOT NULL) AND (claimed_at IS NOT NULL) AND (claim_token IS NOT NULL) AND (claim_expires_at IS NOT NULL) AND (completed_at IS NULL) AND (attention_at IS NULL) AND (dead_at IS NULL) AND (jsonb_array_length(attention_issues) = 0)) OR ((status = 'needs_attention'::text) AND (claimed_at IS NULL) AND (claim_token IS NULL) AND (claim_expires_at IS NULL) AND (completed_at IS NULL) AND (attention_at IS NOT NULL) AND (dead_at IS NULL) AND (jsonb_array_length(attention_issues) > 0)) OR ((status = 'completed'::text) AND (payload IS NOT NULL) AND (payload_sha256 IS NOT NULL) AND (claimed_at IS NULL) AND (claim_token IS NULL) AND (claim_expires_at IS NULL) AND (completed_at IS NOT NULL) AND (attention_at IS NULL) AND (dead_at IS NULL) AND (jsonb_array_length(attention_issues) = 0)) OR ((status = 'dead'::text) AND (payload IS NOT NULL) AND (payload_sha256 IS NOT NULL) AND (claimed_at IS NULL) AND (claim_token IS NULL) AND (claim_expires_at IS NULL) AND (completed_at IS NULL) AND (attention_at IS NULL) AND (dead_at IS NOT NULL) AND (jsonb_array_length(attention_issues) > 0)))),
-    CONSTRAINT submission_finalization_jobs_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'claimed'::text, 'needs_attention'::text, 'completed'::text, 'dead'::text])))
-);
-
-
---
--- Name: TABLE submission_finalization_jobs; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.submission_finalization_jobs IS 'A finalization attempt retained with its current worker claim and retry count.';
 
 
 --
@@ -11242,6 +11252,13 @@ CREATE INDEX media_normalization_jobs_terminal_idx ON public.media_normalization
 --
 
 CREATE INDEX media_uploads_draft_idx ON public.media_uploads USING btree (draft_id, created_at);
+
+
+--
+-- Name: media_uploads_original_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX media_uploads_original_key ON public.media_uploads USING btree (attachment_id) WHERE (draft_id IS NULL);
 
 
 --

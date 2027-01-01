@@ -45665,7 +45665,7 @@
           "catalogue"
         ],
         "summary": "ReviewSave",
-        "description": "Save the whole selection or return a null receipt while originals are processing.",
+        "description": "Save the whole selection, publishing each assigned file on its builds.",
         "operationId": "catalogue_review_save",
         "requestBody": {
           "content": {
@@ -81658,6 +81658,9 @@
       },
       "IssueAttachment": {
         "properties": {
+          "state": {
+            "$ref": "#/components/schemas/OriginalState"
+          },
           "identity": {
             "type": "string"
           },
@@ -81689,7 +81692,8 @@
           "detail",
           "filename",
           "identity",
-          "mime"
+          "mime",
+          "state"
         ],
         "title": "IssueAttachment"
       },
@@ -83715,6 +83719,18 @@
           "last"
         ],
         "title": "OpeningStep"
+      },
+      "OriginalState": {
+        "type": "string",
+        "enum": [
+          "processing",
+          "ready",
+          "failed",
+          "too_large",
+          "unsupported"
+        ],
+        "title": "OriginalState",
+        "description": "Whether an original waiting for review can be published on a build."
       },
       "OutdatedVote": {
         "properties": {
@@ -90082,15 +90098,8 @@
       "ReviewReceipt": {
         "properties": {
           "receipt": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": "string",
+            "format": "uuid"
           }
         },
         "type": "object",

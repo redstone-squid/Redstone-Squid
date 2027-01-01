@@ -111,6 +111,7 @@ def upload(
 async def enqueue_upload(
     uow: SqlAlchemyUnitOfWork, metadata: MediaUploadMetadata, limits: MediaLimits
 ) -> MediaEnqueueOutcome:
+    assert metadata.draft_id is not None
     draft = await uow.submission_drafts.get(metadata.draft_id)
     assert draft is not None
     return await uow.media_jobs.enqueue(

@@ -6,8 +6,9 @@ temporary directory, and stores the output plus a processing report. Videos also
 produce a JPEG thumbnail, called a poster by the processor.
 
 Uploads are identified by UUID; normalized objects are keyed by their content
-hash and can be shared. MediaStorageCleanup deletes original uploads after their
-jobs finish and removes normalized objects when no retained reference needs them.
+hash and can be shared. Originals waiting for review are processed where they are
+stored, once for all the builds that may show them. MediaStorageCleanup deletes
+the other uploads after their jobs finish and removes normalized objects when no retained reference needs them.
 """
 
 import asyncio
@@ -18,7 +19,7 @@ import logging
 import os
 import stat
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import asdict, dataclass
 from datetime import timedelta
 from functools import partial
@@ -44,7 +45,7 @@ from squid.core.media.domain import (
     MediaProcessingAction,
     MediaProcessingReport,
 )
-from squid.core.media.domain.jobs import MediaArtifactRole, MediaJobStatus
+from squid.core.media.domain.jobs import MediaArtifactRole, MediaJobStatus, OriginalState
 from squid.core.media.errors import (
     InvalidMediaError,
     MediaArtifactCleanupInProgressError,
@@ -95,15 +96,6 @@ class MediaDraftUploadAuthorization:
 
 
 @dataclass(frozen=True, slots=True)
-class ReviewedUpload:
-    """A staff-selected original for an already published build."""
-
-    build_id: int
-    revision: int
-    attachment_id: str
-
-
-@dataclass(frozen=True, slots=True)
 class MediaUploadSubmission:
     """Raw upload bytes, declared content type, and an optional UUID for retries."""
 
@@ -113,7 +105,6 @@ class MediaUploadSubmission:
     source_content_type: str
 
     upload_id: UUID | None = None
-    attachment_id: UUID | None = None
 
     def __post_init__(self) -> None:
         if self.draft_id.int == 0 or (self.upload_id is not None and self.upload_id.int == 0):
@@ -145,10 +136,11 @@ class StagedMediaUploadSubmission:
 
 @dataclass(frozen=True, slots=True)
 class MediaUploadMetadata:
-    """Immutable metadata for a raw upload staged in object storage."""
+    """Immutable metadata for a raw upload in object storage."""
 
     id: UUID
-    draft_id: UUID
+    draft_id: UUID | None
+    """None for an original shared by every build that may show it."""
     kind: MediaKind
     source_content_type: str
     source_byte_size: int
@@ -157,10 +149,9 @@ class MediaUploadMetadata:
 
     created_at: Instant | None = None
     raw_deleted_at: Instant | None = None
-    attachment_id: UUID | None = None
 
     def __post_init__(self) -> None:
-        if self.id.int == 0 or self.draft_id.int == 0:
+        if self.id.int == 0 or (self.draft_id is not None and self.draft_id.int == 0):
             msg = tr(t"media-media-upload-identifiers = Media upload identifiers cannot be nil UUIDs.")
             raise ValidationError(msg)
         if self.source_byte_size <= 0:
@@ -301,7 +292,7 @@ class MediaJobRepository(Protocol):
         upload: MediaUploadMetadata,
         limits: MediaLimits,
         *,
-        authorization: MediaDraftUploadAuthorization | ReviewedUpload,
+        authorization: MediaDraftUploadAuthorization,
     ) -> MediaEnqueueOutcome: ...
 
     async def get(self, upload_id: UUID) -> MediaJobSnapshot | None: ...
@@ -311,6 +302,16 @@ class MediaJobRepository(Protocol):
     async def discard(self, draft_id: UUID, upload_id: UUID) -> bool: ...
 
     async def attach(self, source_id: UUID, target_id: UUID, upload_id: UUID, limits: MediaLimits) -> bool: ...
+
+    async def queue_originals(self, limits: MediaLimits) -> int: ...
+
+    async def original_states(
+        self, attachment_ids: Collection[str], limits: MediaLimits
+    ) -> dict[str, OriginalState]: ...
+
+    async def attach_original(
+        self, draft_id: UUID, attachment_id: str, limits: MediaLimits, *, editing: bool
+    ) -> UUID: ...
 
     async def claim(self, *, limit: int) -> Sequence[ClaimedMediaJob]: ...
 
@@ -388,9 +389,7 @@ class MediaProcessingJobService:
         """Return the same source and output limits enforced by the worker."""
         return self._limits
 
-    async def submit(
-        self, submission: MediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization | ReviewedUpload
-    ) -> UUID:
+    async def submit(self, submission: MediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization) -> UUID:
         """Stage a raw object and idempotently enqueue its immutable metadata."""
         return await self._submit(submission, authorization=authorization)
 
@@ -404,7 +403,7 @@ class MediaProcessingJobService:
         self,
         submission: MediaUploadSubmission | StagedMediaUploadSubmission,
         *,
-        authorization: MediaDraftUploadAuthorization | ReviewedUpload,
+        authorization: MediaDraftUploadAuthorization,
     ) -> UUID:
         limit = self._limits.max_file_bytes(submission.kind)
         if isinstance(submission, StagedMediaUploadSubmission):
@@ -435,7 +434,6 @@ class MediaProcessingJobService:
             source_byte_size=byte_size,
             source_sha256=digest,
             source_object_key=object_key,
-            attachment_id=submission.attachment_id if isinstance(submission, MediaUploadSubmission) else None,
         )
         async with self._uow_factory() as uow:
             await uow.media_jobs.stage_source(upload)
@@ -498,6 +496,25 @@ class MediaProcessingJobService:
             result = await uow.media_jobs.attach(source_id, target_id, upload_id, self._limits)
             await uow.commit()
             return result
+
+    async def queue_originals(self) -> int:
+        """Queue the originals waiting for review that are not queued yet, and return how many."""
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            queued = await uow.media_jobs.queue_originals(self._limits)
+            await uow.commit()
+            return queued
+
+    async def original_states(self, attachment_ids: Collection[str]) -> dict[str, OriginalState]:
+        async with self._uow_factory() as uow:
+            return await uow.media_jobs.original_states(attachment_ids, self._limits)
+
+    async def attach_original(self, draft_id: UUID, attachment_id: str) -> UUID:
+        """Add a processed original to an open draft and return its upload. Repeating this changes nothing."""
+        async with self._uow_factory() as uow:
+            upload = await uow.media_jobs.attach_original(draft_id, attachment_id, self._limits, editing=True)
+            await uow.commit()
+            return upload
 
     async def claim(self, *, limit: int = 8) -> Sequence[ClaimedMediaJob]:
         """Commit claims for ready or abandoned work before returning it to workers."""
@@ -691,6 +708,10 @@ class MediaProcessingJobRunner:
         self._processing = processing
         self._working_directory = working_directory
         self._heartbeat_interval_seconds = heartbeat_interval_seconds
+
+    async def queue_originals(self) -> None:
+        """Process the originals waiting for review before anyone has to choose their builds."""
+        await self._jobs.queue_originals()
 
     async def process_batch(self, *, limit: int = 8) -> None:
         """Claim and process a bounded batch without coupling work to storage cleanup."""

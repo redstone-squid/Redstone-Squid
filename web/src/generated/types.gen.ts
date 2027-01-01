@@ -3047,6 +3047,7 @@ export type IntakeStatus = 'pending' | 'ready' | 'failed' | 'discarded';
  * IssueAttachment
  */
 export type IssueAttachment = {
+    state: OriginalState;
     identity: string;
     shared_with?: Array<number>;
     filename: string;
@@ -3686,6 +3687,13 @@ export type OpeningStep = {
     ];
     last: number | null;
 };
+
+/**
+ * OriginalState
+ *
+ * Whether an original waiting for review can be published on a build.
+ */
+export type OriginalState = 'processing' | 'ready' | 'failed' | 'too_large' | 'unsupported';
 
 /**
  * OutdatedVote
@@ -5454,7 +5462,7 @@ export type ReviewReason = 'reply' | 'vote' | 'decision' | 'unapplied';
  * ReviewReceipt
  */
 export type ReviewReceipt = {
-    receipt: string | null;
+    receipt: string;
 };
 
 /**

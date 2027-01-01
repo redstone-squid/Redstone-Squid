@@ -142,7 +142,8 @@ class SubmissionAttachmentIntake:
         elif attachment.kind in {"image", "video"} and self._media is not None:
             existing = await self._media.get(attachment.id)
             if existing is not None and existing.upload.draft_id != draft.snapshot.id:
-                if not await self._media.attach(existing.upload.draft_id, draft.snapshot.id, attachment.id):
+                source = existing.upload.draft_id
+                if source is None or not await self._media.attach(source, draft.snapshot.id, attachment.id):
                     message = "This shared file is no longer available; upload a replacement."
                     raise ConflictError(message)
                 return

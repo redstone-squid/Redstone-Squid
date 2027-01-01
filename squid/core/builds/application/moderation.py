@@ -21,7 +21,9 @@ from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subj
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.errors import NotFoundError, ValidationError
 from squid.core.i18n import tr
-from squid.core.media.application.jobs import MediaProcessingJobService
+from squid.core.media.application.jobs import MediaJobRepository
+from squid.core.media.domain import MediaLimits
+from squid.core.media.domain.jobs import OriginalState
 from squid.core.pagination import Page, PageSelector, offset_page
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
@@ -29,6 +31,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_REJECT,
 )
 from squid.core.reports.domain import ReportStatus
+from squid.core.submissions.domain.build_edit import DraftFileEdit, EditFileSelection
 from squid.core.unit_of_work import UnitOfWorkFactory
 
 PAGE_SIZE = 4
@@ -86,6 +89,8 @@ class IssueEvidence:
     """Its Discord posts, in submission order."""
     shared: dict[str, list[int]]
     """The other builds each unsorted file is open on."""
+    files: dict[str, OriginalState]
+    """Whether each unsorted file can be published."""
     questions: list[CleanupQuestion]
 
 
@@ -107,6 +112,9 @@ class ModerationRepository(Protocol):
 class ModerationUnitOfWork(BuildUnitOfWork, Protocol):
     @property
     def moderation(self) -> ModerationRepository: ...
+
+    @property
+    def media_jobs(self) -> MediaJobRepository: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,21 +170,12 @@ class BuildModeration:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
             return ReviewIndex.from_builds(await uow.moderation.queue_builds())
 
-    async def review_batch(
-        self, batch: ReviewBatch, builds: BuildService, jobs: MediaProcessingJobService | None
-    ) -> UUID | None:
+    async def review_batch(self, batch: ReviewBatch, builds: BuildService) -> UUID:
+        """Save every change together, and return the receipt that undoes them."""
         await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT)
         if len({c.build_id for c in batch.changes}) != len(batch.changes):
             raise ValidationError
-        # Start every requested upload before returning to poll. Nothing is published until all are ready.
-        ready = []
-        for change in batch.changes:
-            result = await change.prepare(builds, jobs, self.attachments)
-            if result:
-                ready.append(result)
-        if len(ready) != len(batch.changes):
-            return None
-        return await self._save_reviews(ready)
+        return await self._save_reviews([await change.prepare(builds) for change in batch.changes])
 
     async def add_candidate(self, request: ReviewCandidate, builds: BuildService) -> UUID:
         """Extend the candidate list using an open original, never a caller-supplied filename."""
@@ -220,6 +219,16 @@ class BuildModeration:
             # A save that only answered a question changed no build.
             if undoing and not await uow.moderation.reopen_questions(undoing, actor) and not prepared:
                 raise NotFoundError
+            # Drafts lock before builds, as when a submission is finalized.
+            files: dict[int, DraftFileEdit] = {}
+            for item in sorted(prepared, key=lambda item: item.build.id):
+                draft = item.build.source_submission_draft_id
+                if item.originals and draft is not None:
+                    uploads = [
+                        await uow.media_jobs.attach_original(draft, original, MediaLimits(), editing=False)
+                        for original in item.originals
+                    ]
+                    files[item.build.id] = DraftFileEdit(draft, tuple(uploads), (), None, EditFileSelection())
             for build in sorted(checked, key=lambda b: b.id):
                 current = await uow.builds.get_for_update(build.id)
                 if (
@@ -239,8 +248,8 @@ class BuildModeration:
                 for item in prepared:
                     if item.changed:
                         await uow.builds.save(item.build)
-                    if item.files:
-                        await uow.builds.apply_files(item.build, item.files, actor)
+                    if item.build.id in files:
+                        await uow.builds.apply_files(item.build, files[item.build.id], actor)
                     if item.questions:
                         await uow.moderation.close_questions(item.build.id, item.questions, actor, receipt)
             await uow.commit()
@@ -264,6 +273,9 @@ class BuildModeration:
                 position,
                 sources,
                 await uow.moderation.shared_attachments(build),
+                await uow.media_jobs.original_states(
+                    [file["attachment_id"] for file in build.extra_info.get("attachment_failures", [])], MediaLimits()
+                ),
                 await uow.moderation.questions(build.id),
             )
 

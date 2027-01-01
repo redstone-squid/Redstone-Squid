@@ -165,8 +165,7 @@ async def test_answering_a_description_question_keeps_it_out_of_reports_and_can_
     builds = AsyncMock(spec=BuildService)
     builds.get.return_value = stored
     change = ReviewPatch(build_id=build_id, revision=revision, questions=ReportStatus.ACTIONED)
-    receipt = await moderation.review_batch(ReviewBatch(changes=[change]), builds, None)
-    assert receipt is not None
+    receipt = await moderation.review_batch(ReviewBatch(changes=[change]), builds)
     assert await asked() == []
     async with migrated_session_factory() as session:
         closed = await session.get(CatalogueReport, report_id)

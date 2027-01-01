@@ -28,6 +28,7 @@ from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.conversations.domain import MESSAGE_LIMIT
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.errors import NotFoundError
+from squid.core.media.domain.jobs import OriginalState
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_REJECT,
@@ -364,6 +365,8 @@ async def list_history(
 
 
 class IssueAttachment(BaseModel):
+    state: OriginalState
+    """Whether the file can be published yet, or why it never can."""
     identity: str
     shared_with: list[int] = Field(default_factory=list)
     filename: str
@@ -432,6 +435,7 @@ async def catalogue_issue(application: Application, caller: CurrentCaller, build
         sources=evidence.sources,
         attachments=[
             IssueAttachment(
+                state=evidence.files[f["attachment_id"]],
                 identity=f["attachment_id"],
                 shared_with=evidence.shared[f["attachment_id"]],
                 filename=f["filename"],
@@ -506,7 +510,7 @@ async def merge_duplicate(
 
 
 class ReviewReceipt(BaseModel):
-    receipt: UUID | None
+    receipt: UUID
 
 
 @get(
@@ -532,11 +536,9 @@ async def review_index(application: Application, caller: CurrentCaller) -> Revie
     status_code=200,
 )
 async def review_save(application: Application, caller: CurrentCaller, data: JSONBody[ReviewBatch]) -> ReviewReceipt:
-    """Save the whole selection or return a null receipt while originals are processing."""
+    """Save the whole selection, publishing each assigned file on its builds."""
     caller.require_account_id()
-    return ReviewReceipt(
-        receipt=await application.build_moderation.review_batch(data, application.builds, application.media_jobs)
-    )
+    return ReviewReceipt(receipt=await application.build_moderation.review_batch(data, application.builds))
 
 
 @post(
@@ -595,7 +597,6 @@ async def review_split(
         editor,
         application.submission_drafts,
         application.media_jobs,
-        application.build_moderation.attachments,
     ).start(
         data.source,
         data.source_revision,
