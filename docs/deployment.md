@@ -34,7 +34,8 @@ The rehearsal has 30 minutes and 1 GiB per container, with 3 GiB for PostgreSQL 
 sync, API and catalogue checks on loopback without production credentials,
 mounted storage or delivery workers. It doesn't test live locks or rollback.
 
-Only incompatible migrations stop the serving API, bot and worker before migration.
+The new website starts before migration. Only incompatible migrations stop
+the serving API, bot and worker. Caddy answers 503 with `Retry-After` during that gap.
 After migration and tag sync, Caddy switches both routes once the new pair is
 healthy. Public checks verify the new slot before restarting the bot and worker.
 After 30 seconds the old pair stops. Allow resources for both pairs during cutover.

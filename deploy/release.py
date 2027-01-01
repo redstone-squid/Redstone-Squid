@@ -183,13 +183,15 @@ class Release:
             check=True,
         )
 
-    def stage(self) -> None:
-        run = ("compose", "run", "--pull", "never", "--no-deps")
-        docker(*run, "--rm", "migrate")
+    def start_web(self) -> None:
+        # The website needs only the target API name until it receives traffic.
         api, web = self.containers
-        docker(*run, "-dT", "--name", api, "api")
         docker(
-            *run,
+            "compose",
+            "run",
+            "--pull",
+            "never",
+            "--no-deps",
             "-dT",
             "--name",
             web,
@@ -197,7 +199,12 @@ class Release:
             f"API_INTERNAL_URL=http://{api}:{self.port}",
             "web",
         )
-        docker("update", "--restart", "unless-stopped", api, web)
+
+    def stage(self) -> None:
+        run = ("compose", "run", "--pull", "never", "--no-deps")
+        docker(*run, "--rm", "migrate")
+        docker(*run, "-dT", "--name", self.api_container, "api")
+        docker("update", "--restart", "unless-stopped", *self.containers)
 
     def check(self) -> None:
         api, web = self.containers
@@ -233,18 +240,21 @@ class Release:
         msg = f"Check docker logs for {api} and {web}"
         raise RuntimeError(msg)
 
-    def route(self) -> None:
+    def route(self, *, maintenance: bool = False) -> None:
         api, web = self.containers
-        replace(
-            ROUTES,
-            f"""reverse_proxy @api {api}:{self.port} {{
+        routes = f"""reverse_proxy @api {api}:{self.port} {{
     header_down X-Squid-Slot {self.slot}
 }}
 reverse_proxy {web}:4321 {{
     header_down X-Squid-Slot {self.slot}
 }}
-""",
-        )
+"""
+        if maintenance:
+            routes = """header Retry-After 60
+header Cache-Control "no-store"
+respond "Database maintenance in progress. Please retry in a minute." 503
+"""
+        replace(ROUTES, routes)
         docker("exec", gateway(), "caddy", "reload", "--config", "/etc/caddy/Caddyfile")
 
     def verify(self, site: str) -> None:
@@ -358,12 +368,13 @@ class Deployment:
                 if self.phase != "singletons":
                     self.current.configure()
                     docker("compose", "start", "bot", "worker")
-                self.maintenance = False
-            if self.phase in ("routing", "singletons"):
+            routed = self.phase in ("routing", "singletons")
+            if self.maintenance or routed:
                 self.current.route()
-                # Avoid cutting traffic back to a known broken release every five minutes.
-                if self.pending != self.previous and self.pending.local_channel is None:
-                    self.blocked = self.pending.images
+                self.maintenance = False
+            # Avoid cutting traffic back to a known broken release every five minutes.
+            if routed and self.pending != self.previous and self.pending.local_channel is None:
+                self.blocked = self.pending.images
             if self.phase == "singletons":
                 self.current.singletons(restore=True)
             if self.pending == self.previous:
@@ -403,11 +414,13 @@ class Deployment:
                         if target.local_channel is None:
                             self.blocked = target.images
                         raise
+                target.start_web()
                 if mode == "maintenance":
                     print("Stopping database clients for incompatible migrations", flush=True)
                     self.maintenance = True
                     self.save()
                     docker("compose", "stop", "bot", "worker")
+                    self.current.route(maintenance=True)
                     docker("stop", self.current.api_container)
                 target.stage()
             target.check()

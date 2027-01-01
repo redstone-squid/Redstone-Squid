@@ -142,14 +142,15 @@ def test_failed_rollout_preserves_serving_release(host: Path, failure: str) -> N
         assert "migrate" not in poll("b")
         return
     if failure == "migration":
-        assert log.index("--network none") < log.index("compose stop bot worker")
+        assert log.index("--network none") < log.index("API_INTERNAL_URL=") < log.index("compose stop bot worker")
+        assert log.index("caddy reload") < log.index("stop redstone-api-blue")
         assert log.index("compose stop bot worker") < log.index("stop redstone-api-blue") < log.index("--rm migrate\n")
         assert (
             log.index("--rm migrate\n") < log.index("start redstone-api-blue") < log.index("compose start bot worker")
         )
     else:
         assert "stop redstone-api-blue" not in log
-    assert log.count("caddy reload") == (2 if failure in {"public", "worker"} else 0)
+    assert log.count("caddy reload") == (2 if failure in {"migration", "public", "worker"} else 0)
     if failure == "worker":
         assert f"singletons {before['worker']}" in log
     else:
