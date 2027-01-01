@@ -230,7 +230,8 @@ test("searches a picker and steps through its links using the keyboard", async (
   await page.keyboard.press("ArrowUp");
   await expect(search).toBeFocused();
   // The edition switch keeps the search and lists the other edition's releases in place.
-  await panel.getByText(overlays.storyBedrock("en"), { exact: true }).click();
+  // On touch screens the label's larger hit area covers its text, so click the label itself.
+  await panel.locator("label", { hasText: overlays.storyBedrock("en") }).click();
   await search.fill("1.21");
   await search.press("Enter");
   await expect(page).toHaveURL(/#picker-bedrock-latest$/);
