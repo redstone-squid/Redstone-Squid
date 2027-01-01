@@ -93,17 +93,17 @@ function cleanupPage(context: Context, route: typeof filesRoute) {
     at,
     posting,
     receipt,
-    view: (total: number) => {
-      const start = Math.floor((page - 1) / LISTED) * LISTED;
+    view: (total: number, selected = page) => {
+      const start = Math.floor((selected - 1) / LISTED) * LISTED;
       return {
         counts: reviewCounts(counts?.review_queues),
         hidden,
         receipt,
         draftHref: parseUuid(draft) === undefined ? null : draftRoute({ id: draft ?? "" }).href(),
         notice: !posting && isNotice(done) ? NOTICES[done]() : null,
-        position: total === 0 ? null : { current: page, total },
-        previousHref: page > 1 ? at(page - 1) : null,
-        nextHref: page < total ? at(page + 1) : null,
+        position: total === 0 ? null : { current: selected, total },
+        previousHref: selected > 1 ? at(selected - 1) : null,
+        nextHref: selected < total ? at(selected + 1) : null,
         toggle: { hidden, href: navigation.update({ list: hidden ? "shown" : "hidden" }) },
         list: { start, end: Math.min(start + LISTED, total) },
       };
@@ -149,7 +149,10 @@ function refused(caught: unknown, form: PostedForm): Failure {
   const error = ApiError.from(caught);
   if (error.status === 401) throw error;
   return {
-    message: error.status === 409 ? m.workspaceStale() : errorMessage(error),
+    message:
+      (error.status === 409 && !error.problem) || error.status === 412
+        ? m.workspaceStale()
+        : errorMessage(error),
     status: error.status,
     values: Object.fromEntries(form.data.keys().map((name) => [name, form.texts(name)])),
   };
@@ -188,9 +191,22 @@ export async function loadFiles(context: Context) {
   const { client, headers, page, at } = cleanup;
   const index = await load(catalogueReviewIndex({ client, headers }));
   const groups = index.groups.filter(({ topic }) => topic === "attachments");
+  const form = cleanup.posting ? await PostedForm.read(context.request) : null;
+  // Earlier posts can leave the queue while the reviewer is choosing files.
+  const posted = form?.texts("build") ?? [];
+  const ids = posted.map((value) => Number(value.split(":")[0]));
+  const position =
+    ids.length === 0
+      ? page
+      : groups.findIndex(
+          (candidate) =>
+            candidate.builds.length === ids.length &&
+            candidate.builds.every((id, i) => id === ids[i]),
+        ) + 1;
+  const current = position || Math.min(page, Math.max(groups.length, 1));
   const beyond = cleanup.beyond(groups.length);
-  if (beyond) return beyond;
-  const group = groups[page - 1];
+  if (!form && beyond) return beyond;
+  const group = groups[current - 1];
   const [issues, builds] = await Promise.all([
     Promise.all(
       (group?.builds ?? []).map((id) =>
@@ -206,9 +222,8 @@ export async function loadFiles(context: Context) {
   const files = postFiles(issues);
 
   let failure: Failure | null = null;
-  if (cleanup.posting) {
+  if (form) {
     const writes = requireWriteSession(context);
-    const form = await PostedForm.read(context.request);
     try {
       const answered = await cleanup.shared(form, writes);
       if (answered) return answered;
@@ -230,11 +245,11 @@ export async function loadFiles(context: Context) {
             },
           }),
         );
-        return context.redirect(at(page, { done: "added", receipt }), 303);
+        return context.redirect(at(current, { done: "added", receipt }), 303);
       }
       // The boxes were ticked against these revisions, and the queue may have moved since.
       const shown = issues.map(({ id, revision }) => `${id}:${revision}`);
-      if (form.texts("build").join() !== shown.join()) throw new ApiError(409);
+      if (!position || !shown.length || posted.join() !== shown.join()) throw new ApiError(409);
       const changes = sortedFiles(issues, form);
       const split = issues.find(({ id }) => String(id) === form.text("split"));
       // The draft comes first: it can only take files while they are unsorted.
@@ -259,7 +274,7 @@ export async function loadFiles(context: Context) {
               }),
             );
       if (changes.length === 0 && draft !== undefined)
-        return context.redirect(at(page, { draft: draft.draft_id }), 303);
+        return context.redirect(at(current, { draft: draft.draft_id }), 303);
       if (changes.length === 0) return context.redirect(cleanup.at(page + 1), 303);
       const receipt = await save(client, writes, changes);
       // A post leaves the queue once every file is sorted, which brings the next one here.
@@ -269,13 +284,13 @@ export async function loadFiles(context: Context) {
         0,
       );
       const all = issues.reduce((total, { attachments }) => total + attachments.length, 0);
-      const next = decided === all ? page : (page % groups.length) + 1;
+      const next = decided === all ? current : (current % groups.length) + 1;
       return context.redirect(at(next, { done: "saved", receipt, draft: draft?.draft_id }), 303);
     } catch (caught) {
       failure = refused(caught, form);
     }
   }
-  const view = cleanup.view(groups.length);
+  const view = cleanup.view(groups.length, current);
   const byId = new Map(index.builds.map((build) => [build.id, build]));
   return {
     ...view,
@@ -294,7 +309,7 @@ export async function loadFiles(context: Context) {
         detail: m.filesListed({ files: count, builds: ids.length }),
         date: first?.date,
         href: at(view.list.start + offset + 1),
-        current: view.list.start + offset + 1 === page,
+        current: view.list.start + offset + 1 === current,
       };
     }),
   };
