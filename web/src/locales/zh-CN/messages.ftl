@@ -3080,6 +3080,8 @@ story-poll-signed-out = 未登录，结果隐藏
 story-poll-closed = 已结束，显示投票者
 
 review-tab-files = 文件
+workspace-unknown = 未知
+workspace-none = 无
 review-tab-questions = 疑问
 files-which = 文件 { NUMBER($number) } 展示了哪些作品？
 files-which-any = 这些文件展示了哪些作品？
@@ -3096,6 +3098,7 @@ files-none-unset = 尚未归类
 files-media = 已发布 { NUMBER($count) } 个
 files-versions = 适用版本
 files-restrictions = 限制
+files-unofficial = 尚未正式收录
 files-credits = 创作者
 files-description = 描述
 files-split = 拆分为两个作品

@@ -3245,6 +3245,7 @@ workspace-wrong = Other build
 workspace-repeat = Already published
 workspace-unrelated = Unrelated
 workspace-unknown = Unknown
+workspace-none = None
 workspace-stale = These builds changed. Reload the queue before saving.
 
 review-tab-files = Files
@@ -3264,6 +3265,7 @@ files-none-unset = Not sorted yet
 files-media = { NUMBER($count) } published
 files-versions = Works in
 files-restrictions = Restrictions
+files-unofficial = Not yet official
 files-credits = Creators
 files-description = Description
 files-split = Split into two builds
