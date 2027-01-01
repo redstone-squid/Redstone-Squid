@@ -1,6 +1,6 @@
 """Record recomputation fixtures. Uncommitted batches and queue changes are discarded."""
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.models import BuildKind
@@ -8,7 +8,7 @@ from squid.core.builds.domain.openings import Opening
 from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
-from squid.core.records.application.computation.snapshots import PriorPublication
+from squid.core.records.application.computation.snapshots import LiveGroup
 from squid.core.records.application.inspection import RecomputeItem
 from squid.core.records.application.ports import RecomputeLease, RecordDiagnosticsRepository, RecordQueryRepository
 from squid.core.records.application.read_models import RecordReleaseAlias
@@ -102,8 +102,16 @@ class FakeRuns:
     async def input_generation(self, kind: BuildKind) -> int:
         return 1
 
-    async def prior_publication(self, kind: BuildKind, build_ids: frozenset[int]) -> PriorPublication:
-        return PriorPublication()
+    async def live_groups(self, kind: BuildKind) -> tuple[LiveGroup, ...]:
+        return ()
+
+    async def live_categories(
+        self, kind: BuildKind, groups: Iterable[LiveGroup] | None = None
+    ) -> frozenset[ScopedCategory]:
+        return frozenset()
+
+    async def memberships(self, kind: BuildKind, build_ids: frozenset[int]) -> dict[int, frozenset[ScopedCategory]]:
+        return {}
 
     async def pending_builds(self, kind: BuildKind) -> frozenset[int]:
         return frozenset()

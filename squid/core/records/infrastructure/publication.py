@@ -9,6 +9,7 @@ from operator import itemgetter
 from sqlalchemy import BigInteger, ColumnElement, any_, exists, func, literal, or_, select, union, update
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql import Subquery
 from sqlalchemy.sql.elements import SQLColumnExpression
 
 from squid.core.builds.domain.models import BuildKind
@@ -16,7 +17,7 @@ from squid.core.errors import ServiceUnavailableError
 from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
-from squid.core.records.application.computation.snapshots import PriorPublication
+from squid.core.records.application.computation.snapshots import LiveGroup
 from squid.core.records.application.results import RecordResult
 from squid.core.records.domain import FormattedTitle, MissingFact, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
@@ -112,53 +113,93 @@ class PostgresRecordPublication:
             )
         ).scalar_one()
 
-    async def prior_publication(self, kind: BuildKind, build_ids: frozenset[int]) -> PriorPublication:
-        """Read the kind's live categories and the live categories `build_ids` belong to.
+    async def live_groups(self, kind: BuildKind) -> tuple[LiveGroup, ...]:
+        """Summarize the kind's live categories by size and restriction values.
 
         A category is live in a catalogue scope while one of its records has a current result there.
         """
-        session = self._active_session()
-        releases = await self.catalogue_releases(kind)
-        # A kind has around 100,000 live categories. Loading objects, or the ranges of every
-        # record, takes several times longer than testing the few catalogue releases here.
-        scopes = (None, *releases)
-        published = (
+        scopes, live = await self._live(kind)
+        columns = RecordCategory.__table__.c
+        shared = [columns[name] for name in RecordCategory.IDENTITY_COLUMNS if name != "restriction_ids"]
+        rows = await self._active_session().execute(
             select(
-                Record.category_id,
-                func.bool_or(TimelineCurrent.releases.is_(None)).label("all_time"),
-                *(func.bool_or(TimelineCurrent.releases.contains(id_)).label(f"release_{id_}") for id_ in releases),
+                *shared,
+                literal([], ARRAY(BigInteger)).label("restriction_ids"),
+                func.array_agg(live.c.category_id).label("category_ids"),
+                *(func.bool_or(live.c[_scope_label(scope)]) for scope in scopes),
             )
+            .join(live, live.c.category_id == RecordCategory.id)
+            .group_by(*shared)
+        )
+        groups: list[LiveGroup] = []
+        for row in rows:
+            identity = RecordCategory.identity_from(row)
+            groups.append(
+                LiveGroup(
+                    identity.edition,
+                    identity.shape,
+                    frozenset((tag_id, value) for tag_id, _, value in identity.restriction_values),
+                    frozenset(scope for scope, held in zip(scopes, row[-len(scopes) :], strict=True) if held),
+                    tuple(row.category_ids),
+                )
+            )
+        return tuple(groups)
+
+    async def live_categories(
+        self, kind: BuildKind, groups: Iterable[LiveGroup] | None = None
+    ) -> frozenset[ScopedCategory]:
+        """Return the kind's live categories, or only those in `groups`.
+
+        Doors have around 100,000, so name `groups` unless a batch replaces them all.
+        """
+        scopes, live = await self._live(kind)
+        statement = select(RecordCategory.__table__, *(live.c[_scope_label(scope)] for scope in scopes)).join(
+            live, live.c.category_id == RecordCategory.id
+        )
+        if groups is not None:
+            if not (ids := [id_ for group in groups for id_ in group.category_ids]):
+                return frozenset()
+            statement = statement.where(_id_in(RecordCategory.id, ids))
+        found: set[ScopedCategory] = set()
+        # Plain columns: loading objects takes several times longer.
+        for row in await self._active_session().execute(statement):
+            identity = RecordCategory.identity_from(row)
+            found.update((scope, identity) for scope, held in zip(scopes, row[-len(scopes) :], strict=True) if held)
+        return frozenset(found)
+
+    async def _live(self, kind: BuildKind) -> tuple[tuple[int | None, ...], Subquery]:
+        """Return the kind's catalogue scopes, and a query of which ones each category has a result in."""
+        scopes = (None, *await self.catalogue_releases(kind))
+        releases = TimelineCurrent.releases
+        held = (
+            func.bool_or(releases.is_(None) if scope is None else releases.contains(scope)).label(_scope_label(scope))
+            for scope in scopes
+        )
+        return scopes, (
+            select(Record.category_id, *held)
             .join(TimelineCurrent, TimelineCurrent.record_id == Record.id)
             .where(Record.build_kind == kind)
             .group_by(Record.category_id)
             .subquery()
         )
-        columns = RecordCategory.__table__.c
-        live: set[ScopedCategory] = set()
-        for row in await session.execute(
-            select(RecordCategory.__table__, *list(published.c)[1:]).join(
-                published, published.c.category_id == columns.id
-            )
-        ):
-            identity = RecordCategory.identity_from(row)
-            live.update((scope, identity) for scope, held in zip(scopes, row[len(columns) :], strict=True) if held)
+
+    async def memberships(self, kind: BuildKind, build_ids: frozenset[int]) -> dict[int, frozenset[ScopedCategory]]:
+        """Return the live categories each of `build_ids` was a member of when last published."""
+        if not build_ids:
+            return {}
         memberships: dict[int, set[ScopedCategory]] = defaultdict(set)
-        if build_ids:
-            rows = await session.execute(
-                select(RecordCategoryMembership, RecordCategory)
-                .join(RecordCategory, RecordCategory.id == RecordCategoryMembership.category_id)
-                .where(
-                    RecordCategoryMembership.build_kind == kind,
-                    RecordCategoryMembership.build_ids.overlap(sorted(build_ids)),
-                )
+        rows = await self._active_session().execute(
+            select(RecordCategoryMembership, RecordCategory)
+            .join(RecordCategory, RecordCategory.id == RecordCategoryMembership.category_id)
+            .where(
+                RecordCategoryMembership.build_kind == kind,
+                RecordCategoryMembership.build_ids.overlap(sorted(build_ids)),
             )
-            for row, category in rows:
-                for build_id in build_ids.intersection(row.build_ids):
-                    memberships[build_id].add((row.version_id, category.identity))
-        return PriorPublication(
-            live=frozenset(live),
-            memberships={build_id: frozenset(categories) for build_id, categories in memberships.items()},
         )
+        for row, category in rows:
+            for build_id in build_ids.intersection(row.build_ids):
+                memberships[build_id].add((row.version_id, category.identity))
+        return {build_id: frozenset(categories) for build_id, categories in memberships.items()}
 
     async def record_categories(self, record_ids: frozenset[int]) -> frozenset[ScopedCategory]:
         if not record_ids:
@@ -449,6 +490,10 @@ class PostgresRecordPublication:
                 ],
             )
         return by_key
+
+
+def _scope_label(scope: int | None) -> str:
+    return "all_time" if scope is None else f"release_{scope}"
 
 
 def _id_in(column: SQLColumnExpression[int], ids: Iterable[int]) -> ColumnElement[bool]:

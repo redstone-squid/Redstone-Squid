@@ -1,7 +1,7 @@
 """Ports used by record application services."""
 
 import uuid
-from collections.abc import Collection, Hashable, Mapping, Sequence
+from collections.abc import Collection, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -19,7 +19,7 @@ from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
-from squid.core.records.application.computation.snapshots import PriorPublication
+from squid.core.records.application.computation.snapshots import LiveGroup
 from squid.core.records.application.doors.multi_size_records import MultiSizeRecordReader, MultiSizeWins
 from squid.core.records.application.inspection import (
     RecomputeItem,
@@ -196,7 +196,13 @@ class RecordPublicationRepository(Protocol):
 
     async def input_generation(self, kind: BuildKind) -> int: ...
 
-    async def prior_publication(self, kind: BuildKind, build_ids: frozenset[int]) -> PriorPublication: ...
+    async def live_groups(self, kind: BuildKind) -> tuple[LiveGroup, ...]: ...
+
+    async def live_categories(
+        self, kind: BuildKind, groups: Iterable[LiveGroup] | None = None
+    ) -> frozenset[ScopedCategory]: ...
+
+    async def memberships(self, kind: BuildKind, build_ids: frozenset[int]) -> dict[int, frozenset[ScopedCategory]]: ...
 
     async def record_categories(self, record_ids: frozenset[int]) -> frozenset[ScopedCategory]: ...
 

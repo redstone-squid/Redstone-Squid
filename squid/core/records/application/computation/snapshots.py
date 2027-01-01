@@ -6,19 +6,40 @@ from datetime import datetime
 
 from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.candidates import CandidateBuild
-from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
+from squid.core.records.domain.categories import CategoryIdentity, CategoryShape, ScopedCategory
 from squid.core.versions.domain import Edition
+
+type Limit = tuple[int, str]
+"""A restriction tag ID and a serialized value some build in the scope has."""
+
+
+@dataclass(frozen=True, slots=True)
+class LiveGroup:
+    """Published categories that differ only in which restrictions they ask for.
+
+    There are hundreds of these where there are around 100,000 categories.
+    """
+
+    edition: Edition
+    shape: CategoryShape
+    limits: frozenset[Limit]
+    scopes: frozenset[int | None]
+    """The version scopes where at least one of the categories has a current result."""
+    category_ids: tuple[int, ...] = field(default=(), compare=False)
 
 
 @dataclass(frozen=True, slots=True)
 class PriorPublication:
     """What is published now, as far as working out an affected set needs.
 
-    `live` holds every category with a current result. `memberships` holds, for
-    each build the batch changes, the live categories it was a member of.
+    `memberships` holds, for each build the batch changes, the live categories it was a
+    member of. `live_groups` summarizes the categories with a current result. `live` names
+    them all in a full batch. Otherwise it only has to name those whose size or limits no
+    build has any more (see `unheld_groups`), and `live_groups` is empty in a full batch.
     """
 
     live: frozenset[ScopedCategory] = frozenset()
+    live_groups: tuple[LiveGroup, ...] = ()
     memberships: Mapping[int, frozenset[ScopedCategory]] = field(default_factory=dict)
 
 
@@ -70,6 +91,7 @@ class RecordSnapshot:
             targets=frozenset(c for c in self.targets if belongs(c[1])),
             prior=PriorPublication(
                 frozenset(c for c in self.prior.live if belongs(c[1])),
+                tuple(group for group in self.prior.live_groups if group.edition == edition),
                 {
                     id: frozenset(c for c in categories if belongs(c[1]))
                     for id, categories in self.prior.memberships.items()

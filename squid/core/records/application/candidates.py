@@ -114,6 +114,10 @@ class CandidateBuild:
         """Whether the opening and volume are one tile's, so it never meets doors of one size."""
         return any(tag.per_tile for tag in self.restrictions)
 
+    @property
+    def has_restriction_values(self) -> bool:
+        return any(tag.assigned_value is not None for tag in self.restrictions)
+
     def configurations_at(self, opening: tuple[int, int, int], *, first_id: int = 0) -> Iterator[EnteredConfiguration]:
         """Yield point evidence with consecutive IDs, including unresolved variant claims."""
         build = self.candidate

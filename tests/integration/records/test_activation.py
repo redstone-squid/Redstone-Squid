@@ -16,7 +16,6 @@ from squid.core.records.application.computation.results import (
     CategoryCandidates,
     ComputedRecordResult,
 )
-from squid.core.records.application.computation.snapshots import PriorPublication
 from squid.core.records.domain import Candidate, Ranking, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.frontier import HolderPeriod
@@ -154,21 +153,26 @@ async def test_retirement_and_revival_keep_the_title(
     async with records() as uow:
         assert (await uow.record_queries.list_published_records(page_size=1)).total == 0
         shown = await uow.record_queries.get_in_scope(record_id, "all_time")
-        prior = await uow.record_publication.prior_publication(BuildKind.DOOR, frozenset(build_ids))
+        live = await uow.record_publication.live_categories(BuildKind.DOOR)
+        groups = await uow.record_publication.live_groups(BuildKind.DOOR)
     assert shown is not None
     assert shown.retired_at is not None
     assert shown.holder_build_ids == ()
-    assert prior == PriorPublication()
+    assert not live
+    assert not groups
 
     await transact(records, lambda uow: uow.record_publication.publish(replace(batch, input_generation=3)), commit=True)
     async with records() as uow:
         assert (await uow.record_queries.record_category_choices()).openings == ("nx(n+1)", "tall")
         revived = await uow.record_queries.get_in_scope(record_id, "all_time")
-        prior = await uow.record_publication.prior_publication(BuildKind.DOOR, frozenset(build_ids))
+        groups = await uow.record_publication.live_groups(BuildKind.DOOR)
+        live = await uow.record_publication.live_categories(BuildKind.DOOR, groups)
+        memberships = await uow.record_publication.memberships(BuildKind.DOOR, frozenset(build_ids))
     assert revived is not None
     assert revived.retired_at is None
     assert revived.holder_build_ids == (build_ids[-1],)
-    assert prior.memberships == {build_id: batch.affected_categories for build_id in build_ids}
+    assert live == batch.affected_categories
+    assert memberships == {build_id: batch.affected_categories for build_id in build_ids}
     assert [change[0][0] for change in _changes(await _events(sessions))] == ["appeared", "retired", "revived"]
 
 

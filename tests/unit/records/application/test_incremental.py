@@ -8,6 +8,7 @@ limits, restrictions, sizes, versions and families, the cases where a
 change reaches categories without the changed build.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -21,9 +22,10 @@ from squid.core.builds.domain.expansion import ExpansionFormulas, ExpansionParam
 from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
+from squid.core.records.application.computation.affected import unheld_groups
 from squid.core.records.application.computation.batch import ComputationBatch
 from squid.core.records.application.computation.brackets import CategoryMembers, EditionBuilds, ScopePool
-from squid.core.records.application.computation.snapshots import PriorPublication, RecordSnapshot
+from squid.core.records.application.computation.snapshots import LiveGroup, PriorPublication, RecordSnapshot
 from squid.core.records.domain import Candidate, DoorCategory, RecordCriterion, TimingVariant
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
 from squid.core.records.domain.models import RecordTagRole
@@ -108,9 +110,21 @@ class _Publication:
     records: dict[tuple[int | None, CategoryIdentity, RecordCriterion], object] = field(default_factory=dict)
     members: dict[ScopedCategory, frozenset[int]] = field(default_factory=dict)
 
-    def prior(self, changed: frozenset[int]) -> PriorPublication:
+    def prior(self, changed: frozenset[int], sources: Sequence[CandidateBuild]) -> PriorPublication:
+        groups = tuple(
+            LiveGroup(
+                key.edition,
+                key.shape,
+                frozenset((tag_id, value) for tag_id, _, value in key.restriction_values),
+                frozenset({version_id}),
+                (position,),
+            )
+            for position, (version_id, key) in enumerate(self.members)
+        )
+        unheld = {position for group in unheld_groups(groups, sources) for position in group.category_ids}
         return PriorPublication(
-            live=frozenset(self.members),
+            live=frozenset(category for position, category in enumerate(self.members) if position in unheld),
+            live_groups=groups,
             memberships={
                 build_id: frozenset(category for category, ids in self.members.items() if build_id in ids)
                 for build_id in changed
@@ -172,7 +186,9 @@ def test_incremental_publication_matches_a_full_recompute(data: st.DataObject) -
             count = max(count, build_id)
         changed = frozenset({build_id})
         batch = computation.compute_snapshot(
-            _snapshot(sources, full=False, changed_builds=changed, prior=publication.prior(changed))
+            _snapshot(
+                sources, full=False, changed_builds=changed, prior=publication.prior(changed, tuple(sources.values()))
+            )
         )
         publication.apply(batch)
 

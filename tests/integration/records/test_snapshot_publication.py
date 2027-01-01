@@ -93,8 +93,8 @@ async def test_membership_is_shared_and_follows_a_build_to_its_new_category(
         door.door_width = 3
 
     async with factory() as uow:
-        prior = await uow.record_publication.prior_publication(BuildKind.DOOR, frozenset({second}))
-        assert prior.memberships == {second: frozenset({(None, old_key)})}
+        memberships = await uow.record_publication.memberships(BuildKind.DOOR, frozenset({second}))
+        assert memberships == {second: frozenset({(None, old_key)})}
 
     await worker(actor=context.effective).process_queue()
     async with sessions() as session:

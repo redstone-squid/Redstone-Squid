@@ -170,7 +170,7 @@ class ScopePool:
     @cached_property
     def limits(self) -> Limits:
         """The values that builds competing at some size have for each restriction with a limit."""
-        return observed_limits(tuple(self.sized_builds()))
+        return observed_limits(tuple(self.limiting_builds()))
 
     def shapes_without(self, build_ids: frozenset[int]) -> set[CategoryShape]:
         """The sizes that stay when these builds leave: requested ones and those of the other fixed builds."""
@@ -214,15 +214,12 @@ class ScopePool:
         for kind, families in self._families.items():
             yield Bracket(category_identity(families[0], self.edition), (*doors[kind], *families))
 
-    def sized_builds(self, tag_ids: frozenset[int] | None = None) -> Iterator[CandidateBuild]:
-        """Builds that compete at some size, whose values set the limits of categories.
-
-        With `tag_ids`, leave out expandable doors without any of those restrictions.
-        """
-        yield from (build for build in self.builds if build.formulas is None)
+    def limiting_builds(self) -> Iterator[CandidateBuild]:
+        """Builds that set the limits of categories: those with a restriction value that compete at some size."""
+        yield from (build for build in self.builds if build.formulas is None and build.has_restriction_values)
         for kind, families in self._families.items():
             for family in families:
-                if tag_ids is not None and not any(tag.id in tag_ids for tag in family.restrictions):
+                if not family.has_restriction_values:
                     continue
                 if any(self._at(family, base) is not None for base in self._sizes_of.get(kind, ())):
                     yield family

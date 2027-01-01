@@ -19,30 +19,34 @@ used has nothing to retire, so leaving it out of "before" at worst recomputes
 categories that come out unchanged.
 """
 
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Iterable, Iterator
 
 from squid.core.records.application.candidates import CandidateBuild, serialize_category_value
-from squid.core.records.application.computation.brackets import CategoryMembers, ScopePool
-from squid.core.records.domain.categories import CategoryIdentity
-
-type Limit = tuple[int, str]
-"""A restriction tag ID and a serialized value some build in the scope has."""
+from squid.core.records.application.computation.brackets import CategoryMembers, ScopePool, category_identity
+from squid.core.records.application.computation.snapshots import Limit, LiveGroup
+from squid.core.records.domain.categories import CategoryIdentity, CategoryShape
+from squid.core.versions.domain import Edition
 
 
 class ScopeChanges:
     """What a batch of changed builds can affect in one pool of builds.
 
-    `live` holds the scope's published categories, and is empty for releases outside every
-    catalogue scope.
+    `groups` and `live` hold the scope's published categories as in `PriorPublication`, and
+    are empty for releases outside every catalogue scope.
     """
 
-    def __init__(self, pool: ScopePool, live: Collection[CategoryIdentity], *, max_size: int) -> None:
+    def __init__(
+        self, pool: ScopePool, groups: Iterable[LiveGroup], live: Collection[CategoryIdentity], *, max_size: int
+    ) -> None:
         self._pool = pool
         self._live = live
         self._max_size = max_size
-        self._limits = [(b.candidate.build_id, values) for b in pool.sized_builds() if (values := _limits_of(b))]
-        self._live_limits = {(tag_id, value) for key in live for tag_id, _, value in key.restriction_values}
-        self._live_shapes = {key.shape for key in live}
+        self._limits = [(b.candidate.build_id, values) for b in pool.limiting_builds() if (values := _limits_of(b))]
+        self._live_limits: set[Limit] = set()
+        self._live_shapes: set[CategoryShape] = set()
+        for group in groups:
+            self._live_limits |= group.limits
+            self._live_shapes.add(group.shape)
 
     def affected(self, changed: frozenset[int]) -> set[CategoryIdentity]:
         """Return the affected categories, apart from those the changed builds used to be in.
@@ -90,6 +94,38 @@ class ScopeChanges:
                 yield members.identity
             for members in pool.requested_at(base):
                 yield members.identity
+
+
+def unheld_groups(groups: Iterable[LiveGroup], sources: Iterable[CandidateBuild]) -> list[LiveGroup]:
+    """The groups with a size or limit that no fixed build has in one of their scopes.
+
+    These include every published category that `ScopeChanges` can find affected only because
+    its size or limit is gone. A few may still be at a requested size, or have an expandable
+    door's limit, which `ScopeChanges` then leaves alone.
+    """
+    groups = list(groups)
+    scopes = {scope for group in groups for scope in group.scopes}
+    shapes: set[tuple[Edition, int | None, CategoryShape]] = set()
+    limits: set[tuple[Edition, int | None, Limit]] = set()
+    for source in sources:
+        if source.formulas is not None:
+            continue
+        for edition in source.editions:
+            build = source.for_edition(edition)
+            shape, values = category_identity(build, edition).shape, _limits_of(build)
+            for scope in scopes:
+                if scope is None or scope in build.version_ids:
+                    shapes.add((edition, scope, shape))
+                    limits.update((edition, scope, limit) for limit in values)
+    return [
+        group
+        for group in groups
+        if any(
+            (group.edition, scope, group.shape) not in shapes
+            or any((group.edition, scope, limit) not in limits for limit in group.limits)
+            for scope in group.scopes
+        )
+    ]
 
 
 def _limits_of(build: CandidateBuild) -> frozenset[Limit]:

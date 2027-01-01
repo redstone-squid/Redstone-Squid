@@ -72,6 +72,15 @@ class RecordCategory(Base, kw_only=True):
         "restriction_ids",
         "restriction_values",
     )
+    IDENTITY_COLUMNS: ClassVar[tuple[str, ...]] = (
+        *SERIES_COLUMNS,
+        "door_size",
+        "door_width",
+        "door_height",
+        "door_depth",
+        "extender_length",
+    )
+    """Everything `identity_from` reads."""
     __table_args__ = (
         UniqueConstraint(
             "build_kind",

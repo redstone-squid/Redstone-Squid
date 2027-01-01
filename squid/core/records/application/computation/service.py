@@ -10,6 +10,7 @@ import anyio
 from squid.core.actors import ActingContext, Actor
 from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.candidates import CandidateBuild
+from squid.core.records.application.computation.affected import unheld_groups
 from squid.core.records.application.computation.batch import ComputationBatch, QueueProcessSummary, RebuildSummary
 from squid.core.records.application.computation.brackets import EditionBuilds
 from squid.core.records.application.computation.calculator import RecordCalculator
@@ -18,7 +19,7 @@ from squid.core.records.application.computation.release_history import ReleaseHi
 from squid.core.records.application.computation.results import (
     ComputedRecordResult,
 )
-from squid.core.records.application.computation.snapshots import RecordSnapshot
+from squid.core.records.application.computation.snapshots import PriorPublication, RecordSnapshot
 from squid.core.records.application.doors.spans import SpanAnalyses, compute_multi_size_records
 from squid.core.records.application.inspection import RecordInspection
 from squid.core.records.application.ports import (
@@ -94,7 +95,15 @@ class RecordComputationService(RecordCalculator):
         async with self._uow_factory() as uow:
             await uow.record_candidates.begin_computation()
             revision = await uow.record_settings.active_rules_revision_id()
-            releases = await uow.record_publication.catalogue_releases(kind)
+            publication = uow.record_publication
+            releases = await publication.catalogue_releases(kind)
+            sources = tuple(await uow.record_candidates.list_confirmed(kind))
+            groups = () if full else await publication.live_groups(kind)
+            prior = PriorPublication(
+                live=await publication.live_categories(kind, None if full else unheld_groups(groups, sources)),
+                live_groups=groups,
+                memberships=await publication.memberships(kind, builds),
+            )
             snapshot = RecordSnapshot(
                 rules_revision_id=revision,
                 kind=kind,
@@ -103,7 +112,7 @@ class RecordComputationService(RecordCalculator):
                 java_pin=await uow.record_settings.active_current_version_id(),
                 bedrock_version_ids=await uow.record_candidates.bedrock_version_ids(),
                 bedrock_pin=await uow.record_settings.active_current_version_id("Bedrock"),
-                sources=tuple(await uow.record_candidates.list_confirmed(kind)),
+                sources=sources,
                 requested=tuple(await uow.record_publication.list_requested_categories(kind)),
                 captured_at=datetime.now(UTC),
                 input_generation=await uow.record_publication.input_generation(kind),
@@ -112,7 +121,7 @@ class RecordComputationService(RecordCalculator):
                 targets=await uow.record_publication.record_categories(lease.records)
                 if lease is not None
                 else frozenset(),
-                prior=await uow.record_publication.prior_publication(kind, builds),
+                prior=prior,
                 expected_builds=await uow.record_queue.pending_builds(kind)
                 if lease is not None and lease.audit
                 else None,

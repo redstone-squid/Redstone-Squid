@@ -115,7 +115,9 @@ keys a batch of changed builds can affect:
   other restrictions. "Before" is the unchanged builds plus every limit
   and size in a live key. *b*'s own old memberships are not enough: a limit
   that only *b* had can live on in a category at another size that *b* was
-  never in.
+  never in. Doors have around 100,000 live keys but only hundreds of
+  sizes and limits, so a batch reads that summary and loads only the live
+  keys whose size or limit is gone.
 
 A batch still loads every candidate of the kind, but works out, resolves and
 publishes only the affected categories. Memberships are kept for

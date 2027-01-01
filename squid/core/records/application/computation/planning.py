@@ -15,11 +15,10 @@ from squid.core.records.application.computation.brackets import (
 )
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.results import CategoryCandidates
-from squid.core.records.application.computation.snapshots import RecordSnapshot
+from squid.core.records.application.computation.snapshots import LiveGroup, RecordSnapshot
 from squid.core.records.application.doors.categories import family_at_category
 from squid.core.records.application.restrictions import (
     decisive_combinations,
-    observed_limits,
     restriction_choice_groups,
 )
 from squid.core.records.domain import TitleFormatter
@@ -126,14 +125,18 @@ class RecordPlanner:
                         for version_id, key in snapshot.prior.memberships.get(build_id, ())
                         if version_id in snapshot.version_ids
                     )
+            groups: dict[int | None, list[LiveGroup]] = defaultdict(list)
+            for group in snapshot.prior.live_groups:
+                for version_id in group.scopes:
+                    groups[version_id].append(group)
             live: dict[int | None, list[CategoryIdentity]] = defaultdict(list)
             for version_id, key in snapshot.prior.live:
                 live[version_id].append(key)
             for release_group in release_groups:
                 record_rebuild_checkpoint("planning categories")
                 # Published categories are stored per version scope. Other releases have none.
-                for published in [live[version_id] for version_id in release_group.scopes] or [[]]:
-                    changes = ScopeChanges(release_group.pool, published, max_size=self.category_limit)
+                for published, named in [(groups[v], live[v]) for v in release_group.scopes] or [([], [])]:
+                    changes = ScopeChanges(release_group.pool, published, named, max_size=self.category_limit)
                     keys |= changes.affected(snapshot.changed_builds)
                     if expected is not None and snapshot.expected_builds is not None:
                         expected |= changes.affected(snapshot.expected_builds)
@@ -186,8 +189,7 @@ class RecordPlanner:
         target = next((build for build in pool.builds if build.candidate.build_id == build_id), None)
         if target is None:
             return {}
-        valued = frozenset(tag.id for tag in target.restrictions if tag.assigned_value is not None)
-        limits = observed_limits(tuple(pool.sized_builds(valued)))
+        limits = pool.limits
         categories: dict[CategoryIdentity, CategoryCandidates] = {}
         for bracket in pool.brackets_of(target):
             if decisive:
