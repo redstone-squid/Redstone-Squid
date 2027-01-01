@@ -12,7 +12,7 @@ compatible_with_parent = True
 
 
 def upgrade() -> None:
-    # `python -m squid.worker.reanalyze` fills them in.
+    # The worker fills these in as it analyzes each file again.
     op.add_column(
         "schematic_files",
         sa.Column(
@@ -43,6 +43,16 @@ def upgrade() -> None:
             comment="A component added in `oldest_release`, such as `observer`.",
         ),
     )
+    op.add_column(
+        "schematic_files",
+        sa.Column(
+            "failed_analysis",
+            sa.Text(),
+            nullable=True,
+            comment="The analyzer and schema version, such as `nucleation-0.22.0/6`, that failed to analyze the stored "
+            "file again.\n\nThe worker tries again once either is newer or someone changes the launches.",
+        ),
+    )
     op.create_check_constraint(
         "schematic_files_oldest_release_complete",
         "schematic_files",
@@ -52,6 +62,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_constraint("schematic_files_oldest_release_complete", "schematic_files", type_="check")
+    op.drop_column("schematic_files", "failed_analysis")
     op.drop_column("schematic_files", "oldest_release_component")
     op.drop_column("schematic_files", "oldest_release")
     op.drop_column("schematic_files", "layout")

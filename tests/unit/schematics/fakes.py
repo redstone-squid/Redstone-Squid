@@ -225,10 +225,10 @@ class FakeSchematicStore(ActorBound):
         self.stored.append(stored)
         return stored.id
 
-    async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]:
+    async def outdated_files(self, analyzer_version: str, *, limit: int) -> tuple[OutdatedSchematic, ...]:
         raise NotImplementedError
 
-    async def relaunched_files(self) -> tuple[OutdatedSchematic, ...]:
+    async def record_failed_analysis(self, sha256: str, analyzer_version: str) -> None:
         raise NotImplementedError
 
     async def replace_analysis(self, analysis: SchematicAnalysis, launches: tuple[Launch, ...]) -> int:

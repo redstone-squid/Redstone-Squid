@@ -6935,6 +6935,7 @@ CREATE TABLE public.schematic_files (
     layout jsonb,
     oldest_release text,
     oldest_release_component text,
+    failed_analysis text,
     CONSTRAINT schematic_files_object_key_check CHECK ((object_key = ((('schematics/'::text || "left"(sha256, 2)) || '/'::text) || sha256))),
     CONSTRAINT schematic_files_oldest_release_complete CHECK (((oldest_release IS NULL) = (oldest_release_component IS NULL))),
     CONSTRAINT schematic_files_size_bounded CHECK (((byte_size > 0) AND (byte_size <= 16777216)))
@@ -6993,6 +6994,15 @@ than the version catalogue.';
 --
 
 COMMENT ON COLUMN public.schematic_files.oldest_release_component IS 'A component added in `oldest_release`, such as `observer`.';
+
+
+--
+-- Name: COLUMN schematic_files.failed_analysis; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.schematic_files.failed_analysis IS 'The analyzer and schema version, such as `nucleation-0.22.0/6`, that failed to analyze the stored file again.
+
+The worker tries again once either is newer or someone changes the launches.';
 
 
 --

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import anyio
 
 from squid.core.actors import Actor, WorkerActor
-from squid.core.errors import DataIntegrityError, InfrastructureError, SquidError
+from squid.core.errors import DataIntegrityError, SquidError
 from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, collection_page
 from squid.core.permissions.domain.catalogue import (
@@ -211,43 +211,35 @@ class SchematicService:
             return analysis
         return replace(analysis, flight=flight)
 
-    async def outdated_files(self) -> tuple[OutdatedSchematic, ...]:
-        """List attached files whose stored analysis this release would no longer produce."""
-        self._actor.require_worker()
-        capabilities = await self.capabilities()
-        if capabilities.analyzer_version is None:
-            raise SchematicSupportUnavailableError(developer_action=capabilities.unavailable_reason)
-        return await self._store.outdated_files(capabilities.analyzer_version)
+    async def reanalyze_outdated(self, analyzer_version: str, *, limit: int) -> None:
+        """Analyze up to `limit` stored files that an older analyzer read or whose launches changed.
 
-    async def reanalyze(self, file: OutdatedSchematic) -> int:
-        """Analyze a stored file again under the upload limits, returning how many attachments it updated.
-
-        Returns 0 if every build dropped or refreshed the file meanwhile. A failure leaves the old analysis.
+        Files go through the job queue one at a time, so uploads keep their turn. One that fails keeps its old
+        analysis and waits for another analyzer version.
         """
         self._actor.require_worker()
+        for file in await self._store.outdated_files(analyzer_version, limit=limit):
+            try:
+                await self._reanalyze(file, analyzer_version)
+            except SchematicSupportUnavailableError:
+                raise
+            except Exception:
+                # Any file can break in its own way, and the rest should still be analyzed.
+                logger.exception("Could not analyze stored schematic %s again", file.sha256)
+                await self._store.record_failed_analysis(file.sha256, analyzer_version)
+
+    async def _reanalyze(self, file: OutdatedSchematic, analyzer_version: str) -> None:
         data = await self._store.get_file(file.sha256)
         if data is None:
-            return 0
+            return
         # The stored format stands in for the uploaded name, which only matters when the bytes are inconclusive.
         source_format = self._vet(data, filename=f"schematic.{file.source_format}")
         analysis = await self._analyze(file.sha256, data, source_format=source_format)
-        if analysis.analysis_schema_version != ANALYSIS_SCHEMA_VERSION:
-            msg = "The schematic worker runs another release. Deploy it before analyzing files again."
-            raise InfrastructureError(msg, resource="schematic")
+        if (analysis.analyzer_version, analysis.analysis_schema_version) != (analyzer_version, ANALYSIS_SCHEMA_VERSION):
+            # Another release's worker took the job during a deploy.
+            raise SchematicSupportUnavailableError(developer_action="Wait for the old schematic worker to stop.")
         analysis = await self._with_simulation(data, analysis, file.launches)
-        return await self._store.replace_analysis(analysis, file.launches)
-
-    async def reanalyze_relaunched(self) -> None:
-        """Fly machines again after an edit changed how to start them.
-
-        A file that fails stays queued, and the others still get their turn.
-        """
-        self._actor.require_worker()
-        for file in await self._store.relaunched_files():
-            try:
-                await self.reanalyze(file)
-            except Exception:
-                logger.exception("Could not analyze %s with its new launches; will retry", file.sha256)
+        await self._store.replace_analysis(analysis, file.launches)
 
     async def attach(
         self,

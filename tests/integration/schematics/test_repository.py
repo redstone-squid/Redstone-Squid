@@ -146,17 +146,22 @@ async def test_a_new_analysis_replaces_outdated_ones_and_redraws_only_changed_bu
     store = repository(actor=TEST_WORKER.effective)
     sha256 = await store.put_file(b"s" * 256, source_format=SchematicFormat.LITEMATIC)
     current = replace(
-        make_analysis(sha256=sha256, analyzer_version="new", block_counts={"minecraft:repeater": 42}),
+        make_analysis(sha256=sha256, analyzer_version="nucleation-2.0", block_counts={"minecraft:repeater": 42}),
         analysis_schema_version=ANALYSIS_SCHEMA_VERSION,
     )
-    misread = make_analysis(sha256=sha256, analyzer_version="old", block_counts={"minecraft:stone": 42})
+    misread = make_analysis(sha256=sha256, analyzer_version="nucleation-1.0", block_counts={"minecraft:stone": 42})
     await store.record_analysis(1, sha256, misread, primary=True, original_filename="first.litematic")
-    await store.record_analysis(2, sha256, replace(current, analyzer_version="old"), primary=True)
+    await store.record_analysis(2, sha256, replace(current, analyzer_version="nucleation-1.0"), primary=True)
     async with async_session_factory.begin() as session:
         await session.execute(text("DELETE FROM schematic_render_queue"))
     before = [await store.get_featured(build_id) for build_id in (1, 2)]
 
-    assert [set(file.build_ids) for file in await store.outdated_files("new")] == [{1, 2}]
+    assert [set(file.build_ids) for file in await store.outdated_files("nucleation-2.0", limit=5)] == [{1, 2}]
+    # After a rollback, the newer analysis stays.
+    assert await store.outdated_files("nucleation-0.9", limit=5) == ()
+    await store.record_failed_analysis(sha256, "nucleation-2.0")
+    assert await store.outdated_files("nucleation-2.0", limit=5) == ()
+    assert await store.outdated_files("nucleation-3.0", limit=5) != ()
     layout = ComponentLayout({"repeater[delay=1,facing=east]": ((0, 0, 0),)})
     assert await store.replace_analysis(replace(current, layout=layout), ()) == 2
 
@@ -171,7 +176,7 @@ async def test_a_new_analysis_replaces_outdated_ones_and_redraws_only_changed_bu
             "Beta 1.3",
             "repeater",
         )
-    assert await store.outdated_files("new") == ()
+    assert await store.outdated_files("nucleation-2.0", limit=5) == ()
     assert await store.replace_analysis(current, ()) == 0
 
 
@@ -383,9 +388,9 @@ async def test_simulation_results_and_launches_survive_an_analysis_that_cannot_m
     assert stored.starts(flight.modes) == (FlightStart(launch, (0, 0, -1)),)
     # Another build of the file has no launches, so neither result may replace the other.
     await worker.record_analysis(2, digest, make_analysis(), primary=True)
-    outdated = await worker.outdated_files("later")
+    outdated = await worker.outdated_files("nucleation-1.0", limit=5)
     assert [(file.build_ids, file.launches) for file in outdated] == [((1,), (launch,)), ((2,), ())]
-    later = make_analysis(sha256=digest, analyzer_version="later")
+    later = make_analysis(sha256=digest, analyzer_version="nucleation-1.0")
     assert await worker.replace_analysis(replace(later, flight=FlightDetection()), ()) == 1
     kept = await worker.get_featured(1)
     assert kept is not None

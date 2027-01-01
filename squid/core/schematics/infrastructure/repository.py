@@ -1,5 +1,6 @@
 """SQLAlchemy persistence adapter for stored schematics."""
 
+import re
 from collections.abc import Callable
 from dataclasses import replace
 
@@ -154,18 +155,21 @@ class PostgresSchematicRepository:
         )
         if changed is not None:
             await session.execute(
+                update(SchematicFile)
+                .where(
+                    SchematicFile.sha256
+                    == select(BuildSchematic.file_sha256).where(BuildSchematic.id == changed).scalar_subquery()
+                )
+                .values(failed_analysis=None)
+            )
+            await session.execute(
                 delete(SchematicSimulation).where(
                     SchematicSimulation.schematic_id == changed, SchematicSimulation.kind == "flight"
                 )
             )
 
-    async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]:
-        return await self._files(_outdated(analyzer_version, ANALYSIS_SCHEMA_VERSION))
-
-    async def relaunched_files(self) -> tuple[OutdatedSchematic, ...]:
-        return await self._files(BuildSchematic.analysis_schema_version == RELAUNCHED_SCHEMA_VERSION)
-
-    async def _files(self, condition: ColumnElement[bool]) -> tuple[OutdatedSchematic, ...]:
+    async def outdated_files(self, analyzer_version: str, *, limit: int) -> tuple[OutdatedSchematic, ...]:
+        target = _analysis_label(analyzer_version, ANALYSIS_SCHEMA_VERSION)
         rows = await self._active_session().execute(
             select(
                 BuildSchematic.file_sha256,
@@ -174,15 +178,43 @@ class PostgresSchematicRepository:
                 func.array_agg(BuildSchematic.build_id.distinct()),
             )
             .join(SchematicFile, SchematicFile.sha256 == BuildSchematic.file_sha256)
-            .where(condition)
+            .where(
+                await self._outdated(analyzer_version, ANALYSIS_SCHEMA_VERSION),
+                SchematicFile.failed_analysis.is_distinct_from(target),
+            )
             .group_by(BuildSchematic.file_sha256, SchematicFile.source_format, BuildSchematic.launches)
-            .order_by(func.min(BuildSchematic.id))
+            # Changed launches come first: someone is waiting to see them.
+            .order_by(func.min(BuildSchematic.analysis_schema_version), func.min(BuildSchematic.id))
+            .limit(limit)
         )
         return tuple(
             OutdatedSchematic(
                 sha256, SchematicFormat(source_format), tuple(build_ids), launches=launches_from_json(launches)
             )
             for sha256, source_format, launches, build_ids in rows
+        )
+
+    async def record_failed_analysis(self, sha256: str, analyzer_version: str) -> None:
+        await self._active_session().execute(
+            update(SchematicFile)
+            .where(SchematicFile.sha256 == sha256)
+            .values(failed_analysis=_analysis_label(analyzer_version, ANALYSIS_SCHEMA_VERSION))
+        )
+
+    async def _outdated(self, analyzer_version: str, schema_version: int) -> ColumnElement[bool]:
+        """Match attachments that an older engine or an older version of our reader analyzed.
+
+        Newer analyses stay, so a rollback does not redo every file.
+        """
+        stored = await self._active_session().scalars(select(BuildSchematic.analyzer_version).distinct())
+        older = [item for item in stored if _engine_release(item) < _engine_release(analyzer_version)]
+        return or_(
+            BuildSchematic.analysis_schema_version == RELAUNCHED_SCHEMA_VERSION,
+            BuildSchematic.analyzer_version.in_(older),
+            and_(
+                BuildSchematic.analyzer_version == analyzer_version,
+                BuildSchematic.analysis_schema_version < schema_version,
+            ),
         )
 
     async def replace_analysis(self, analysis: SchematicAnalysis, launches: tuple[Launch, ...]) -> int:
@@ -195,7 +227,7 @@ class PostgresSchematicRepository:
         outdated = and_(
             BuildSchematic.file_sha256 == metrics.sha256,
             BuildSchematic.launches == launches_to_json(launches),
-            _outdated(analysis.analyzer_version, analysis.analysis_schema_version),
+            await self._outdated(analysis.analyzer_version, analysis.analysis_schema_version),
         )
         # Lock builds before attachments, as record_analysis does.
         await session.execute(
@@ -425,12 +457,13 @@ class PostgresSchematicRepository:
         ]
 
 
-def _outdated(analyzer_version: str, schema_version: int) -> ColumnElement[bool]:
-    """Match attachments analyzed by another engine version or by another version of our reader."""
-    return or_(
-        BuildSchematic.analyzer_version != analyzer_version,
-        BuildSchematic.analysis_schema_version != schema_version,
-    )
+def _engine_release(analyzer_version: str) -> tuple[int, ...]:
+    """Read the numbers in a version such as `nucleation-0.22.0`. An unknown version is older than any other."""
+    return tuple(map(int, re.findall(r"\d+", analyzer_version)))
+
+
+def _analysis_label(analyzer_version: str, schema_version: int) -> str:
+    return f"{analyzer_version}/{schema_version}"
 
 
 def _dimension_within(value: int, span: int) -> ColumnElement[bool]:

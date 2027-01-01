@@ -72,6 +72,11 @@ class SchematicFile(Base):
     """
     oldest_release_component: Mapped[str | None] = mapped_column(Text, default=None)
     """A component added in `oldest_release`, such as `observer`."""
+    failed_analysis: Mapped[str | None] = mapped_column(Text, default=None)
+    """The analyzer and schema version, such as `nucleation-0.22.0/6`, that failed to analyze the stored file again.
+
+    The worker tries again once either is newer or someone changes the launches.
+    """
 
 
 class BuildSchematic(Base, kw_only=True):

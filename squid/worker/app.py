@@ -20,7 +20,7 @@ from squid.core.events import DomainEvent
 from squid.core.events.dispatcher import DomainEventRunner
 from squid.core.observability import TraceSurface, record_histogram, trace_span
 from squid.core.persistence.wake_listener import PostgresWakeListener
-from squid.core.schematics.infrastructure.capability import NullSchematicAnalyzer, engine_installed
+from squid.core.schematics.infrastructure.capability import NullSchematicAnalyzer, analyzer_version, engine_installed
 from squid.core.schematics.infrastructure.durable import SchematicJobRunner
 from squid.core.schematics.infrastructure.worker import SchematicWorkerPool
 from squid.health import ProcessHealthServer
@@ -40,6 +40,9 @@ from squid_reactivity.topics import LocalTopicBus
 logger = logging.getLogger(__name__)
 
 type WakeSource = Literal["events", "jobs"]
+
+_REANALYSIS_BATCH = 5
+"""Stored schematics analyzed again per pass, so an upgrade spreads its work over time."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,9 +206,9 @@ class DatabaseWorker:
                 critical=False,
             ),
             WorkerJobSpec(
-                "schematic-relaunches",
+                "schematic-reanalysis",
                 maintenance_interval,
-                self._reanalyze_relaunched,
+                self._reanalyze_schematics,
                 critical=False,
             ),
             WorkerJobSpec(
@@ -344,8 +347,10 @@ class DatabaseWorker:
     async def _process_submission_schematics(self, context: ActingContext) -> None:
         await self._open(context).submission_schematics.process_pending()
 
-    async def _reanalyze_relaunched(self, context: ActingContext) -> None:
-        await self._open(context).schematics.reanalyze_relaunched()
+    async def _reanalyze_schematics(self, context: ActingContext) -> None:
+        schematics = self._open(context).schematics
+        if schematics.available:
+            await schematics.reanalyze_outdated(analyzer_version(), limit=_REANALYSIS_BATCH)
 
     async def _apply_vote_outcome(self, event: DomainEvent, context: ActingContext) -> None:
         application = self._open(context)

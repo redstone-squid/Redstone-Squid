@@ -743,7 +743,7 @@ async def test_a_flying_machines_schematic_decides_its_component_tags(
             "minecraft:piston_head[type=sticky]": 1,
             "minecraft:redstone_block": 1,
         },
-        analyzer_version="later",
+        analyzer_version="nucleation-1.0",
     )
     async with factory() as uow:
         assert await uow.schematic_metadata.replace_analysis(reread, ()) == 1

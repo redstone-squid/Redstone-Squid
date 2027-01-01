@@ -2,6 +2,7 @@
 
 import importlib.util
 from functools import cache
+from importlib.metadata import PackageNotFoundError, version
 
 from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.domain.doors.detection import DoorDetection
@@ -35,6 +36,18 @@ def engine_installed() -> bool:
         # A shadowed or half-installed distribution can leave find_spec raising rather than
         # returning None; treat that as "not usable" instead of taking the bot down.
         return False
+
+
+def analyzer_version() -> str:
+    """Return the identifier stamped onto every fingerprint this process produces.
+
+    Fingerprints are not comparable across engine versions, so this value is persisted beside
+    them and every duplicate lookup filters on it.
+    """
+    try:
+        return f"nucleation-{version('nucleation')}"
+    except PackageNotFoundError:  # pragma: no cover - only when running from a source tree
+        return "nucleation-unknown"
 
 
 class NullSchematicAnalyzer:

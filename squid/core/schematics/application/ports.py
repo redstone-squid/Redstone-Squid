@@ -121,12 +121,15 @@ class SchematicRepository(Protocol):
         launches: tuple[Launch, ...] | None = None,
     ) -> int: ...
 
-    async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]:
-        """List attached files analyzed by another engine version or an older reader of ours."""
+    async def outdated_files(self, analyzer_version: str, *, limit: int) -> tuple[OutdatedSchematic, ...]:
+        """List attached files that an older analyzer read or whose launches changed since, changed launches first.
+
+        Leave out files this version already failed to read.
+        """
         ...
 
-    async def relaunched_files(self) -> tuple[OutdatedSchematic, ...]:
-        """List attached files whose launches changed since they were analyzed."""
+    async def record_failed_analysis(self, sha256: str, analyzer_version: str) -> None:
+        """Leave the file out of `outdated_files` until the analyzer or the file's launches change."""
         ...
 
     async def replace_analysis(self, analysis: SchematicAnalysis, launches: tuple[Launch, ...]) -> int:

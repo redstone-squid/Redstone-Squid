@@ -18,7 +18,6 @@ import shutil
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Annotated, Any, Literal, cast
 
@@ -59,6 +58,7 @@ from squid.core.schematics.errors import (
     SchematicSupportUnavailableError,
     SchematicTooLargeError,
 )
+from squid.core.schematics.infrastructure.capability import analyzer_version
 from squid.core.schematics.infrastructure.java_structure import (
     decode_java_structure,
     snbt,
@@ -149,18 +149,6 @@ _PLACED_WIRE = TypeAdapter(list[_PlacedBlock])
 _BLOCK_COUNTS_WIRE = TypeAdapter(dict[str, Annotated[StrictInt, Field(ge=0)]])
 _REGION_NAMES_WIRE = TypeAdapter(list[str])
 _LOSSES_WIRE = TypeAdapter(list[_LossWire])
-
-
-def analyzer_version() -> str:
-    """Return the identifier stamped onto every fingerprint this process produces.
-
-    Fingerprints are not comparable across engine versions, so this value is persisted beside
-    them and every duplicate lookup filters on it.
-    """
-    try:
-        return f"nucleation-{version('nucleation')}"
-    except PackageNotFoundError:  # pragma: no cover - only when running from a source tree
-        return "nucleation-unknown"
 
 
 def capabilities() -> AnalyzerCapabilities:

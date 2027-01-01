@@ -88,18 +88,12 @@ docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "VAC
 
 ## Schematic analyses
 
-After a release that changes `nucleation` or `ANALYSIS_SCHEMA_VERSION`, analyze stored schematics again.
-Until then they keep their old block counts and signs, and duplicate checks miss them.
+After a release that upgrades `nucleation` or raises `ANALYSIS_SCHEMA_VERSION`, the worker analyzes stored
+schematics again, a few every 30 seconds. Until a file's turn it keeps its old block counts and signs, and
+duplicate checks can miss it. Builds whose blocks or size changed get a new preview.
 
-```sh
-docker exec -it redstone-squid-worker python -m squid.worker.reanalyze --dry-run
-docker exec -it redstone-squid-worker python -m squid.worker.reanalyze
-```
-
-The bot can stay up. Each file is saved separately, so an interrupted run continues where it stopped.
-Files that fail keep their old analysis, are listed at the end, and make the command exit with status 1.
-Builds whose blocks or size changed get a new preview. Drafts keep the analysis they were uploaded with, so
-run it again once drafts from the previous release have been submitted.
+A file that fails keeps its old analysis until the next upgrade. The worker logs the error and sets
+`failed_analysis` in `schematic_files`. Clear that column to try again sooner.
 
 ## Recovery
 

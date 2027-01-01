@@ -1171,9 +1171,10 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
     storage = SchematicStorageService(objects, uow_factory=factory, actor=owner)
     data = gzip.compress(b"\x0a\x00\x00\x00")  # An empty NBT compound.
     digest = await storage.put_file(data, source_format=SchematicFormat.LITEMATIC)
+    analysis = replace(make_analysis(sha256=digest), analysis_schema_version=ANALYSIS_SCHEMA_VERSION)
     open_schematics = partial(
         SchematicService,
-        FakeSchematicAnalyzer(replace(make_analysis(sha256=digest), analysis_schema_version=ANALYSIS_SCHEMA_VERSION)),
+        FakeSchematicAnalyzer(analysis),
         storage,
         FakeVersionResolver(),
         previews=AsyncMock(spec=SchematicPreviewService),
@@ -1185,7 +1186,7 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
     async with factory() as uow:
         await uow.draft_schematics.register(draft, source, owner.require_account_id())
         await uow.draft_schematics.finish_upload(source.id, succeeded=True)
-        await uow.draft_schematics.finish_analysis(source, IngestedSchematic(digest, make_analysis(sha256=digest)))
+        await uow.draft_schematics.finish_analysis(source, IngestedSchematic(digest, analysis))
         await uow.commit()
     selection = EditFileSelection(
         schematic_policy=SchematicRightsPolicy(
@@ -1222,10 +1223,11 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
             (published,) = await schematics.list_public_for_build(build.id)
             assert published.launches == ((launch,) if step == "launch" else ())
             if step == "launch":
-                (queued,) = await storage.relaunched_files()
+                (queued,) = await storage.outdated_files(analysis.analyzer_version, limit=5)
                 assert queued.launches == (launch,)
-                await open_schematics(actor=WorkerActor(worker_name="test")).reanalyze_relaunched()
-            assert await storage.relaunched_files() == ()
+                worker = open_schematics(actor=WorkerActor(worker_name="test"))
+                await worker.reanalyze_outdated(analysis.analyzer_version, limit=5)
+            assert await storage.outdated_files(analysis.analyzer_version, limit=5) == ()
             assert (await schematics.public_view(build.id, published.id)) == data
             draft = await editor.create(build.id, "other", caps, "en")
             selection = (
