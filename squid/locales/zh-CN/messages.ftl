@@ -1392,6 +1392,7 @@ draft-editors-none = 暂无其他人可以编辑这份草稿。
 draft-editors-remove = 移除
 draft-hallway-candidate = { $axis } 轴，{ $sizes }。{ $seal }。{ $count } 个方块无法判断。{ $arrangements }
 draft-hallway-download = 走廊候选位置和方块坐标
+draft-hallway-frameless = 未找到门框，请核对尺寸并自行填写
 draft-hallway-passage = 仍有空气通路
 draft-hallway-review = 请核对下列可能的样式。只有所有匹配结果共有的样式才会自动填入。
 draft-hallway-seal-unknown = 无法确定是否封闭

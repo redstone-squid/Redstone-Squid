@@ -241,6 +241,20 @@
     }),
   );
 
+  /** An opening measured without a frame around it, which the author should confirm. */
+  const uncertain = $derived(
+    (analysis?.detections ?? []).flatMap((item) => {
+      if (item.status !== "ambiguous" || typeof item.value !== "number") return [];
+      const suggestion = {
+        field_id: item.field_id,
+        value: item.value,
+        evidence: item.reason ?? "",
+      };
+      const shown = describe(suggestion);
+      return shown ? [{ suggestion, shown }] : [];
+    }),
+  );
+
   const alternatives = $derived.by(() => {
     const patterns = analysis?.detections?.find(
       (item) => item.field_id === "patterns" && item.status === "ambiguous",
@@ -546,7 +560,19 @@
       />
     </Notice>
   {/if}
-  {#if alternatives.length > 1}
+  {#if uncertain.length > 0}
+    <Notice
+      title={m.draftOpeningReview()}
+      role="status"
+      actions={editable ? applyUncertain : undefined}
+    >
+      <p>{m.draftOpeningFrameless()}</p>
+      <DescriptionList
+        items={uncertain.map(({ shown }) => ({ term: shown.label, value: shown.value }))}
+      />
+    </Notice>
+  {/if}
+  {#if alternatives.length > 0}
     <Notice title={m.draftPatternReview()} role="status">
       <ul class="list-inside list-disc">
         {#each alternatives as combination, index (index)}
@@ -556,6 +582,12 @@
     </Notice>
   {/if}
 </Layout>
+
+{#snippet applyUncertain()}
+  <Button size="sm" onclick={() => onapply(uncertain.map(({ suggestion }) => suggestion))}>
+    {m.draftSuggestionsApply()}
+  </Button>
+{/snippet}
 
 {#snippet applyAll()}
   <Button size="sm" onclick={() => onapply(offered.map(({ suggestion }) => suggestion))}>

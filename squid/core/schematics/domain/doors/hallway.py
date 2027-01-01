@@ -27,6 +27,11 @@ type World = Mapping[Vector3, str]
 type Point = tuple[int, int]
 type Seal = Literal["sealed", "passage_remains", "unknown"]
 
+# Full blocks that pistons often move as part of the circuit.
+MACHINERY = frozenset(
+    f"minecraft:{name}" for name in ("dispenser", "dropper", "honey_block", "observer", "redstone_block", "slime_block")
+)
+
 
 @dataclass(frozen=True, slots=True)
 class PassageAxis:
@@ -75,6 +80,20 @@ class Hallway:
     interior: frozenset[Vector3]
     entrance: frozenset[Vector3]
     exit: frozenset[Vector3]
+
+    @classmethod
+    def around(cls, panel: Set[Point], opened: World, closed: World, axis: PassageAxis) -> Hallway:
+        """Box in the blocks that close these columns, for a door without a frame.
+
+        The box is a rectangle as deep as those blocks, so a shaped opening loses its outline.
+        """
+        across, up = zip(*panel, strict=True)
+        depths = [position[axis.travel] for position in closed.keys() - opened.keys() if axis.face(position) in panel]
+        front, back = min(depths), max(depths)
+        face = tuple(product(range(min(across), max(across) + 1), range(min(up), max(up) + 1)))
+        entrance, exit_cells = (frozenset(axis.position(point, depth) for point in face) for depth in (front, back))
+        interior = frozenset(axis.position(point, depth) for point in face for depth in range(front, back + 1))
+        return cls(axis.travel, interior, entrance, exit_cells)
 
     def connects(self, blocked: Set[Vector3]) -> bool:
         """Test face-connected voxel passage between the two mouths.
@@ -208,3 +227,28 @@ def hallways(world: World, full_blocks: Set[str], axis: PassageAxis, changes: se
             if all(axis.position(face, depth) in tunnel for depth in range(front, back + 1)):
                 yield Hallway(axis.travel, frozenset(tunnel), frozenset(entrance), frozenset(exit_cells))
                 break
+
+
+def closing_panels(opened: World, closed: World, full_blocks: Set[str], axis: PassageAxis) -> Iterator[set[Point]]:
+    """Group the neighbouring columns that are see-through when open and blocked when closed.
+
+    This finds a door by what closes it, so it needs no frame. A block that leaves the
+    machinery can look the same, so callers should prefer the largest panel.
+    """
+    obstructed = {axis.face(position) for position in opened}
+    remaining = {
+        axis.face(position)
+        for position, state in closed.items()
+        if state in full_blocks and state.partition("[")[0] not in MACHINERY
+    } - obstructed
+    while remaining:
+        pending = [remaining.pop()]
+        panel = set(pending)
+        while pending:
+            x, y = pending.pop()
+            for other in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                if other in remaining:
+                    remaining.remove(other)
+                    panel.add(other)
+                    pending.append(other)
+        yield panel

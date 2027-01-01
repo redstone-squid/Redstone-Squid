@@ -451,6 +451,8 @@ class DraftWorkspace(ui.Reactive):
                         "passage_remains": tr(t"draft-hallway-passage = An air path remains"),
                         "unknown": tr(t"draft-hallway-seal-unknown = Seal uncertain"),
                     }[hall.seal]
+                    if not hall.framed:
+                        seal = tr(t"draft-hallway-frameless = No frame found, so check this size and enter it yourself")
                     count = len(hall.disputed_blocks)
                     summaries.append(
                         tr(

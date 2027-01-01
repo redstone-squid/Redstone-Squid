@@ -2906,6 +2906,8 @@ draft-hallway-candidate = { $axis } axis, { $sizes }. { $seal }. { $count } unre
 
 draft-hallway-download = Hallway candidates and block coordinates
 
+draft-hallway-frameless = No frame found, so check this size and enter it yourself
+
 draft-hallway-passage = An air path remains
 
 draft-hallway-review = Check the possible patterns below. Only shared patterns can be filled.

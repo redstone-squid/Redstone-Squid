@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from math import prod
 from typing import Literal
 
-from squid.core.schematics.domain.doors.hallway import AXES, Hallway, Point, Seal, World, hallways
+from squid.core.schematics.domain.doors.hallway import AXES, Hallway, Point, Seal, World, closing_panels, hallways
 from squid.core.schematics.domain.doors.patterns import PatternMatch, matches
 from squid.core.schematics.domain.values import Vector3
 
@@ -38,6 +38,8 @@ class DoorCandidate:
     patterns: tuple[PatternMatch, ...]
     agreed_blocks: tuple[Vector3, ...]
     disputed_blocks: tuple[Vector3, ...]
+    framed: bool = True
+    """False when no frame surrounds the opening, so its size comes from the blocks that close it."""
 
     @property
     def opening_sizes(self) -> set[tuple[int, int]]:
@@ -70,6 +72,8 @@ class DoorCandidate:
         closed_blocks: World,
         seal: Seal,
         patterns: tuple[PatternMatch, ...],
+        *,
+        framed: bool = True,
     ) -> DoorCandidate:
         """Summarize which coordinates a reviewer needs to distinguish.
 
@@ -93,6 +97,7 @@ class DoorCandidate:
             patterns=patterns,
             agreed_blocks=tuple(sorted(agreed)),
             disputed_blocks=tuple(sorted(disputed)),
+            framed=framed,
         )
 
 
@@ -214,4 +219,30 @@ def detect_cycle(initial: World, actuated: World, returned: World, full_blocks: 
                     supported.append(match)
                 patterns = tuple(supported)
                 candidates.append(DoorCandidate.from_matches(hall, endpoint, observed, seal, patterns))
+    if not candidates and (candidate := _frameless(endpoints, full_blocks)):
+        candidates.append(candidate)
     return DoorDetection(tuple(candidates), "" if candidates else "No repeatable straight hallway found.")
+
+
+def _frameless(endpoints: Sequence[tuple[World, World, Endpoint]], full_blocks: Set[str]) -> DoorCandidate | None:
+    """Take the largest panel that closes a clear view, or None when two are equally large.
+
+    Skip vertical views: the blocks of an ordinary door also move in and out of sight from above.
+    The door need not open again, because this only suggests a size for the submitter to confirm.
+    """
+    panels = [
+        (panel, axis, opened, closed, endpoint)
+        for opened, closed, endpoint in endpoints
+        for axis in AXES
+        if axis.travel != 1
+        for panel in closing_panels(opened, closed, full_blocks, axis)
+    ]
+    largest = max((len(panel) for panel, *_ in panels), default=0)
+    found = [entry for entry in panels if len(entry[0]) == largest]
+    if len(found) != 1:
+        return None
+    ((panel, axis, opened, closed, endpoint),) = found
+    hall = Hallway.around(panel, opened, closed, axis)
+    observed = {p: closed[p] for p in hall.interior if p in closed}
+    patterns = tuple(matches(hall, observed, opened, closed))
+    return DoorCandidate.from_matches(hall, endpoint, observed, "unknown", patterns, framed=False)

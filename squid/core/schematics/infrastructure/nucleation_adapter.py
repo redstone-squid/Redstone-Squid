@@ -362,7 +362,9 @@ def detect_door(data: bytes, *, source_format: SchematicFormat, control: Vector3
         nucleation.TickSimulation.block_entity_audit_json(schematic), _AUDIT_WIRE, "block entity audit"
     )
     # Containers and comparators without their data can change when pistons fire.
-    if audit.missing_total or not all(movements):
+    # A door that didn't come back to where it started has no second half to time.
+    repeats = all(initial.get(p) == returned.get(p) for hall in door.candidates for p in hall.interior)
+    if audit.missing_total or not all(movements) or not repeats:
         return door
     return replace(door, cycle=DoorCycle.measure((uses[0], uses[1]), (movements[0], movements[1]), door.candidates))
 

@@ -1591,6 +1591,7 @@ export type DoorCandidate = {
         number,
         number
     ]>;
+    framed?: boolean;
 };
 
 /**

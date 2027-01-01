@@ -59,7 +59,8 @@ class SchematicSubmissionInference:
         Measure the opening across the passage. Depth is the span of a matched
         closed arrangement, which may be much shorter than the captured tunnel.
         Missing patterns leave depth unknown. A vertical axis alone cannot
-        distinguish a skydoor from a trapdoor.
+        distinguish a skydoor from a trapdoor. An opening without a frame is ambiguous
+        and carries its size as the value, for the submitter to confirm.
         """
         fields = (
             "category",
@@ -93,6 +94,15 @@ class SchematicSubmissionInference:
                 distances = [pos[hall.axis] for pos in match.blocks]
                 values["opening_depth"].add(max(distances) - min(distances) + 1)
         agreed = sorted(set.intersection(*(set(keys) for keys in patterns)))
+        if not all(hall.framed for hall in analysis.door.candidates):
+            reason = "No frame was found, so this comes from the blocks that close the door."
+            if any(patterns):
+                shown: JSONValue = [list(keys) for keys in sorted(patterns)]
+                detections["patterns"] = SchematicDetection("patterns", "ambiguous", shown, reason)
+            for field, options in values.items():
+                value = next(iter(options)) if len(options) == 1 else None
+                detections[field] = SchematicDetection(field, "ambiguous", value, reason)
+            return tuple(detections.values()), []
         if len(patterns) > 1:
             detections["patterns"] = SchematicDetection(
                 "patterns",

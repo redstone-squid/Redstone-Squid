@@ -84,6 +84,16 @@ def test_full_checkerboard_requires_quartz_like_backing() -> None:
         assert ("full_checkerboard" in names) == full
 
 
+def test_frameless_door_is_sized_by_its_largest_panel() -> None:
+    panel = {(x, y, 0): STONE for x in range(4) for y in range(3)}
+    opened = {(9, 0, 0): GLASS}
+    closed = opened | panel | {(7, 0, 0): STONE, (-3, 1, 0): "minecraft:slime_block"}
+    (candidate,) = detect_cycle(opened, closed, opened, FULL | {"minecraft:slime_block"}).candidates
+    assert not candidate.framed
+    assert candidate.opening_sizes == {(4, 3)}
+    assert {match.pattern_keys for match in candidate.patterns} == {("regular",)}
+
+
 @pytest.mark.parametrize(("layers", "expected"), [({1}, "semi_tnt"), ({0, 1, 2}, "full_tnt")])
 def test_tnt_patterns_need_a_tnt_frame(layers: set[int], expected: str) -> None:
     tnt = "minecraft:tnt"

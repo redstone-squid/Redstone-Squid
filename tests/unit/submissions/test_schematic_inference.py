@@ -10,6 +10,7 @@ from pytest_mock import MockerFixture
 from squid.core.actors import UserActor
 from squid.core.builds.form import CheckedInFormManifestRegistry, ChoiceOption, SubmissionOrigin
 from squid.core.errors import NotFoundError
+from squid.core.schematics.domain.doors.detection import detect_cycle
 from squid.core.submissions.application.forms import FormOptionSet, SubmissionFormService
 from squid.core.submissions.application.schematic_inference import SchematicSubmissionInference
 from squid.core.submissions.application.schematics import DraftSchematicService
@@ -77,6 +78,19 @@ async def test_suggestions_preserve_player_answers_and_leave_semantic_fields_unk
         detection.field_id for detection in result.detections
     }
     assert not {"version_compatibility", "opening_width", "rights_attestation"}.intersection(values)
+
+
+async def test_frameless_opening_is_reported_but_never_filled_in(inference: SchematicSubmissionInference) -> None:
+    panel = {(x, y, 0): "minecraft:stone" for x in range(4) for y in range(3)}
+    door = detect_cycle({}, panel, {}, {"minecraft:stone"})
+    result = await inference.suggest(
+        stored_draft(), uuid4(), DraftSchematicState.READY, replace(make_analysis(), door=door)
+    )
+    found = {item.field_id: (item.status, item.value) for item in result.detections}
+    assert found["opening_width"] == ("ambiguous", 4)
+    assert found["opening_height"] == ("ambiguous", 3)
+    assert found["patterns"] == ("ambiguous", [["regular"]])
+    assert not {"opening_width", "opening_height", "patterns"} & {item.field_id for item in result.suggestions}
 
 
 async def test_untrusted_metadata_is_validated_and_source_version_respects_origin(

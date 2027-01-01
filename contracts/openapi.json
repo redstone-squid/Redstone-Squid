@@ -75878,6 +75878,10 @@
               "type": "array"
             },
             "type": "array"
+          },
+          "framed": {
+            "type": "boolean",
+            "default": true
           }
         },
         "type": "object",

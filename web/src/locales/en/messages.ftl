@@ -2527,6 +2527,8 @@ draft-file-summary = { $ready ->
     [one] , { $failed } failed
    *[other] , { $failed } failed
 }
+draft-opening-review = Check the size of this opening
+draft-opening-frameless = No frame was found around it, so this comes from the blocks that close the door.
 draft-pattern-review = Check which pattern combination fits your door
 draft-pattern-unknown = No matching pattern
 draft-restriction-inventory = Check that the schematic includes the whole build before using these restrictions.
