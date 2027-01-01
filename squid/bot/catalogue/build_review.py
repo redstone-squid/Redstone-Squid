@@ -1,6 +1,7 @@
 """Edit and review actions for the build shown on a catalogue card."""
 
 from collections.abc import Iterator
+from dataclasses import dataclass
 from functools import partial
 
 import squid_ui as ui
@@ -87,7 +88,7 @@ class BuildReview(ui.Reactive):
                 yield ui.form_trigger(
                     tr(t"build-review-merge = Merge duplicate"),
                     MergeForm().spec(),
-                    on_submit=partial(self._compare, view.id),
+                    on_submit=partial(_compare, view.id),
                 )
             yield ui.form_trigger(
                 tr(t"build-review-take-down = Take down"),
@@ -122,11 +123,6 @@ class BuildReview(ui.Reactive):
             )
         if BUILD_SUBMISSION_DISCUSS in self.grants:
             yield ui.action(tr(t"build-review-discuss = Discuss"), discuss.bind(build_id=view.id))
-
-    async def _compare(self, keep: int, event: ui.SubmitEvent[AppRequest]) -> None:
-        duplicate = MergeForm.from_submission(event).duplicate
-        request = event.context
-        await request.client.ui_router.dispatch(request, f"/review/{duplicate}/into/{keep}")
 
     async def _request(self, build_id: int, revision: int, _event: ui.ActionEventView) -> None:
         prompt = ui.section(
@@ -190,6 +186,49 @@ class BuildReview(ui.Reactive):
     @staticmethod
     async def _save(edit: BoundEdit, values: EditValues) -> None:
         await edit.save(values, tr(t"build-review-state-updated = Build review state updated."))
+
+
+async def _compare(keep: int, event: ui.SubmitEvent[AppRequest]) -> None:
+    duplicate = MergeForm.from_submission(event).duplicate
+    request = event.context
+    await request.client.ui_router.dispatch(request, f"/review/{duplicate}/into/{keep}")
+
+
+@dataclass(frozen=True, slots=True)
+class HolderReview:
+    """Merge or take down the published build that holds a record, without opening its card."""
+
+    grants: Grants
+
+    def actions(self, build_id: int) -> Iterator[build.Action]:
+        if BUILD_SUBMISSION_REJECT not in self.grants:
+            return
+        if BUILD_SUBMISSION_EDIT in self.grants:
+            yield ui.form_trigger(
+                tr(t"record-holder-merge = Merge duplicate of #{build_id!s}"),
+                MergeForm().spec(),
+                on_submit=partial(_compare, build_id),
+            )
+        yield ui.form_trigger(
+            tr(t"record-holder-take-down = Take down #{build_id!s}"),
+            TakeDownForm().spec(),
+            tone=ui.Tone.DANGER,
+            on_submit=partial(self._take_down, build_id),
+        )
+
+    async def _take_down(self, build_id: int, event: ui.SubmitEvent[AppRequest]) -> None:
+        if not await self.grants.confirm(event, BUILD_SUBMISSION_REJECT):
+            return
+        form = TakeDownForm.from_submission(event)
+        request = event.context
+        await ensure_account(request)
+        actor = await request.client.actors.resolve(request, refresh=True)
+        await request.client.application_for(actor).catalogue_reports.take_down(
+            build_id, [ReasonChoice(code=code) for code in form.reasons or ()], form.message or None
+        )
+        await event.notice(
+            tr(t"report-inbox-taken-down = Taken down. Its maintainers were told, and its reports are closed.")
+        )
 
 
 def _reason_options(use: ReasonUse) -> tuple[ui.forms.ChoiceOption[str], ...]:

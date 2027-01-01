@@ -4730,6 +4730,10 @@ record-history-since = Since { $start }
 
 record-history-unavailable = This record is unavailable.
 
+record-holder-merge = Merge duplicate of #{ $build_id }
+
+record-holder-take-down = Take down #{ $build_id }
+
 record-impact-action = Check record impact
 
 record-impact-failed = Could not compare records.

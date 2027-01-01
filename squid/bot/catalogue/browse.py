@@ -15,7 +15,7 @@ from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE, bu
 from squid.bot.catalogue.build_feedback import report_action, versions_action
 from squid.bot.catalogue.build_label import build_label, build_reference, build_subtitle
 from squid.bot.catalogue.build_records import BuildRecordsScreen
-from squid.bot.catalogue.build_review import BuildReview
+from squid.bot.catalogue.build_review import BuildReview, HolderReview
 from squid.bot.catalogue.discovery import similar_builds
 from squid.bot.catalogue.record_browser import record_browser
 from squid.bot.catalogue.records import RecordsScreen
@@ -350,7 +350,12 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         }
         self._query_on_entry = self._search.query
         self._records = {
-            version: record_browser(self.client, self._open_holder, filters=RecordListFilters(version_scope=version))
+            version: record_browser(
+                self.client,
+                self._open_holder,
+                review=HolderReview(self.grants),
+                filters=RecordListFilters(version_scope=version),
+            )
             for version in RecordVersionShortcut
         }
         if self.record_tools is not None:
@@ -921,6 +926,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         return record_browser(
             self.client,
             self._open_holder,
+            review=HolderReview(self.grants),
             filters=chosen.criteria(),
             sort=chosen.sort,
             key="saved-records",
