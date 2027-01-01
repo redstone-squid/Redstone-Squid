@@ -1,6 +1,5 @@
 """Discover accessible review queues and report published builds and records."""
 
-import asyncio
 from typing import Literal, Self
 from uuid import UUID
 
@@ -17,11 +16,11 @@ from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, 
 from squid.api.private_responses import PRIVATE_RESPONSE
 from squid.api.security import requires
 from squid.core.accounts.domain import IdentityProvider
+from squid.core.attachments.service import preview_type
 from squid.core.builds.application.issues import ReviewBatch, ReviewCandidate, published_build
 from squid.core.builds.application.moderation import IssueSource
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.application.review_groups import CleanupQuestion, ReviewIndex
-from squid.core.builds.archive import preview_type, retained_bytes
 from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.models import Door
@@ -472,7 +471,7 @@ async def issue_file(
     if not mime:
         raise NotFoundError
     try:
-        data = await asyncio.to_thread(retained_bytes, item["attachment_id"], item["filename"])
+        data = await application.build_moderation.attachments.read(item["attachment_id"], item["filename"])
     except (OSError, ValueError, TypeError, KeyError) as error:
         raise NotFoundError from error
     return Response(
@@ -591,7 +590,13 @@ async def review_split(
     editor = application.submission_finalization.editor
     if editor is None or application.media_jobs is None:
         raise NotFoundError
-    draft = await BuildSplits(application.builds, editor, application.submission_drafts, application.media_jobs).start(
+    draft = await BuildSplits(
+        application.builds,
+        editor,
+        application.submission_drafts,
+        application.media_jobs,
+        application.build_moderation.attachments,
+    ).start(
         data.source,
         data.source_revision,
         data.files,

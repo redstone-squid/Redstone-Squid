@@ -96,7 +96,7 @@ class MediaDraftUploadAuthorization:
 
 @dataclass(frozen=True, slots=True)
 class ReviewedUpload:
-    """A staff-selected archive file for an already published build."""
+    """A staff-selected original for an already published build."""
 
     build_id: int
     revision: int

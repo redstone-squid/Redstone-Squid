@@ -1,14 +1,13 @@
 """Move a published post's unsorted files onto a new build split from one of its builds."""
 
-import asyncio
 from collections.abc import Sequence
 from uuid import UUID, uuid5
 
 from pydantic import BaseModel, Field
 
+from squid.core.attachments.service import AttachmentService, preview_type
 from squid.core.builds.application.issues import published_build
 from squid.core.builds.application.services import BuildService
-from squid.core.builds.archive import preview_type, retained_bytes
 from squid.core.errors import ValidationError
 from squid.core.media.application.jobs import (
     MediaDraftUploadAuthorization,
@@ -34,10 +33,12 @@ class BuildSplits:
         editor: DraftEditor,
         drafts: SubmissionDraftService,
         jobs: MediaProcessingJobService,
+        attachments: AttachmentService,
     ) -> None:
         self._builds = builds
         self._editor = editor
         self._drafts = drafts
+        self._attachments = attachments
         self._jobs = jobs
 
     async def start(
@@ -72,14 +73,16 @@ class BuildSplits:
             if await self._jobs.get(upload) is not None:
                 continue
             try:
-                data = await asyncio.to_thread(retained_bytes, identity, filename)
+                data = await self._attachments.read(identity, filename)
             except (OSError, ValueError, TypeError, KeyError) as error:
                 msg = "Verified original unavailable."
                 raise ValidationError(msg) from error
             # Each upload advances the draft's revision.
             draft = await self._drafts.get_accessible(draft_id)
             await self._jobs.submit(
-                MediaUploadSubmission(draft_id, MediaKind(mime.split("/")[0]), data, mime, upload),
+                MediaUploadSubmission(
+                    draft_id, MediaKind(mime.split("/")[0]), data, mime, upload, attachment_id=UUID(identity)
+                ),
                 authorization=MediaDraftUploadAuthorization(draft.snapshot.owner_account_id, draft.snapshot.revision),
             )
         return await self._drafts.get_accessible(draft_id)

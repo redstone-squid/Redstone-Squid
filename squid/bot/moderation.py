@@ -95,7 +95,9 @@ class _QueueSource(ui.sources.OffsetSource[ReviewItem]):
             previews = {}
             for item in inbox.items:
                 failures = item.build.extra_info.get("attachment_failures", [])
-                if failures and (asset := await original_preview(failures[0], limit=2 * 1024 * 1024)):
+                if failures and (
+                    asset := await original_preview(failures[0], self._moderation.attachments, limit=2 * 1024 * 1024)
+                ):
                     previews[item.build.id] = asset
             self.previews = previews
         return ui.sources.Slice(inbox.items, inbox.total)

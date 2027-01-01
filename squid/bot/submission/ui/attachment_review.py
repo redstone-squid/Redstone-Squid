@@ -1,9 +1,7 @@
 """Private moderation of attachment warnings on saved builds."""
 
-import asyncio
 import io
 import logging
-import os
 from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
@@ -17,8 +15,7 @@ from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.attachment_display import attachment_issue_line
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import allows
-from squid.config import attachment_review_archive_root
-from squid.core.builds.archive import preview_type, retained_bytes
+from squid.core.attachments.service import AttachmentService, preview_type
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import AttachmentFailureInfo, AttachmentResolution
 from squid.core.builds.models import Build
@@ -31,30 +28,14 @@ router = AppRoutes()
 logger = logging.getLogger(__name__)
 
 
-def warn_if_attachment_archive_unavailable() -> None:
-    """Check archive access at startup without scanning the retained files."""
-    root = attachment_review_archive_root()
-    try:
-        with (root / "retained-files.jsonl").open("rb") as manifest:
-            manifest.read(1)
-        with os.scandir(root / "retained-files") as files:
-            next(files, None)
-    except OSError as error:
-        logger.warning(
-            "Attachment review archive unavailable at %s: %s. "
-            "Preview requires the archive. Set ATTACHMENT_REVIEW_ARCHIVE "
-            "and include deploy/compose.attachment-review.yml when deploying with Compose.",
-            root,
-            error,
-        )
-
-
-async def original_preview(item: AttachmentFailureInfo, *, limit: int) -> ui.assets.Asset | None:
+async def original_preview(
+    item: AttachmentFailureInfo, attachments: AttachmentService, *, limit: int
+) -> ui.assets.Asset | None:
     filename = item["filename"]
     if not (kind := preview_type(filename)):
         return None
     try:
-        data = await asyncio.to_thread(retained_bytes, item["attachment_id"], filename, limit=limit)
+        data = await attachments.read(item["attachment_id"], filename, limit=limit)
     except OSError, ValueError, KeyError, TypeError:
         return None
     return ui.file(data, filename=f"{item['attachment_id']}.{filename.rsplit('.', 1)[-1]}", media_type=kind)
@@ -87,7 +68,9 @@ class AttachmentReview(Screen[None]):
         if not failures:
             return
         item = failures[self.index]
-        self.preview = await original_preview(item, limit=10 * 1024 * 1024)
+        self.preview = await original_preview(
+            item, self.request.client.current_application().build_moderation.attachments, limit=10 * 1024 * 1024
+        )
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
@@ -225,7 +208,9 @@ class AttachmentReview(Screen[None]):
         if action == "preview":
             item = failures[index]
             try:
-                data = await asyncio.to_thread(retained_bytes, item["attachment_id"], item["filename"])
+                data = await request.client.current_application().build_moderation.attachments.read(
+                    item["attachment_id"], item["filename"]
+                )
             except (OSError, ValueError, KeyError, TypeError) as error:
                 logger.warning(
                     "Attachment preview failed for build %s, attachment %s: %s",
@@ -235,7 +220,7 @@ class AttachmentReview(Screen[None]):
                 )
                 await event.notice(
                     tr(
-                        t"attachment-review-original-missing = The verified original is unavailable. Check the source messages or review archive."
+                        t"attachment-review-original-missing = The verified original is unavailable. Check the source messages."
                     )
                 )
                 return
@@ -244,7 +229,7 @@ class AttachmentReview(Screen[None]):
             if len(data) > interaction.filesize_limit:
                 await event.notice(
                     tr(
-                        t"attachment-review-original-too-large = This original is too large to send on Discord. Open its source message or the review archive."
+                        t"attachment-review-original-too-large = This original is too large to send on Discord. Open its source message."
                     )
                 )
                 return

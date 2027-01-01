@@ -610,10 +610,6 @@ class WorkerConfig(_FrozenModel):
     _validate_log_file = field_validator("log_file")(_validate_relative_log_file)
 
 
-def attachment_review_archive_root() -> Path:
-    return Path(os.environ.get("ATTACHMENT_REVIEW_ARCHIVE", "/var/lib/app/attachment-review"))
-
-
 def default_render_cache_dir(*, working_directory: Path | None = None) -> Path:
     """Return the schematic cache directory, using XDG_CACHE_HOME when set.
 

@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel
 
 from squid.core.actors import Actor
+from squid.core.attachments.service import AttachmentService
 from squid.core.builds.application.issues import PreparedReview, PreviousReview, ReviewBatch, ReviewCandidate
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.application.review_groups import CleanupQuestion, QueueBuild, ReviewIndex
@@ -131,9 +132,15 @@ class DuplicatePair:
 
 class BuildModeration:
     def __init__(
-        self, factory: UnitOfWorkFactory[ModerationUnitOfWork], permissions: PermissionService, *, actor: Actor
+        self,
+        factory: UnitOfWorkFactory[ModerationUnitOfWork],
+        permissions: PermissionService,
+        attachments: AttachmentService,
+        *,
+        actor: Actor,
     ):
         self._factory = factory
+        self.attachments = attachments
         self._permissions = permissions
         self._actor = actor
 
@@ -168,7 +175,7 @@ class BuildModeration:
         # Start every requested upload before returning to poll. Nothing is published until all are ready.
         ready = []
         for change in batch.changes:
-            result = await change.prepare(builds, jobs)
+            result = await change.prepare(builds, jobs, self.attachments)
             if result:
                 ready.append(result)
         if len(ready) != len(batch.changes):

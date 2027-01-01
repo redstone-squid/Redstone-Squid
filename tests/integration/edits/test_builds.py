@@ -1,12 +1,13 @@
 """Build receipts preserve audit history and fence every aggregate change."""
 
+import hashlib
 import math
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Literal, cast
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 import anyio
@@ -20,6 +21,7 @@ from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor, WorkerActor
 from squid.core.artifacts.infrastructure import LocalArtifactStore
+from squid.core.attachments.service import AttachmentService, Original
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.auth.infrastructure.viewer import PostgresViewerRepository
 from squid.core.builds.application import BuildService
@@ -1167,8 +1169,16 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
 
 
 async def test_split_moves_unsorted_files_and_the_post_to_a_draft_that_never_expires(
+    tmp_path: Path,
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
+    identity = uuid4()
+    source = tmp_path / "source"
+    source.write_bytes(b"png")
+    attachments = AttachmentService(migrated_session_factory, LocalArtifactStore(tmp_path))
+    original = Original(identity, "b.png", "image/png", 3, hashlib.sha256(b"png").hexdigest())
+    assert await attachments.retain(original, source)
+    assert not await attachments.retain(original, source)
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     builds, _, owner, build = await setup(migrated_session_factory)
     actor = UserActor(account_id=owner.account_id, is_bot_owner=True)
@@ -1183,7 +1193,7 @@ async def test_split_moves_unsorted_files_and_the_post_to_a_draft_that_never_exp
         published.submission_status = BuildStatus.APPROVED
         published.extra_info = {
             "attachment_failures": [
-                {"stage": "download", "attachment_id": "1", "filename": "b.png", "detail": "unclear"}
+                {"stage": "download", "attachment_id": str(identity), "filename": "b.png", "detail": "unclear"}
             ]
         }
         await uow.commit()
@@ -1198,16 +1208,16 @@ async def test_split_moves_unsorted_files_and_the_post_to_a_draft_that_never_exp
     manifest = await registry.current(locale="en")
     caps = frozenset(f.required_capability for f in manifest.fields_for("other") if f.required_capability)
     draft_id = uuid4()
-    with patch("squid.core.submissions.application.build_splits.retained_bytes", return_value=b"png"):
-        draft = await BuildSplits(builds(actor=actor), editor, drafts, jobs).start(
-            build.id,
-            published.revision,
-            [SplitFile(build_id=build.id, attachment="1")],
-            draft_id=draft_id,
-            capabilities=caps,
-            locale="en",
-        )
+    draft = await BuildSplits(builds(actor=actor), editor, drafts, jobs, attachments).start(
+        build.id,
+        published.revision,
+        [SplitFile(build_id=build.id, attachment=str(identity))],
+        draft_id=draft_id,
+        capabilities=caps,
+        locale="en",
+    )
     assert draft.expires_at is None
     assert [(message.id, message.content) for message in draft.source_messages] == [(100, "Two doors")]
     upload = jobs.submit.await_args.args[0]
+    assert upload.attachment_id == identity
     assert (upload.draft_id, upload.source, upload.source_content_type) == (draft_id, b"png", "image/png")

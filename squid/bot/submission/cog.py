@@ -1,6 +1,5 @@
 """Discord commands for build search, browsing, editing, and submission."""
 
-import asyncio
 import re
 from collections.abc import Mapping, Sequence
 from enum import StrEnum
@@ -31,7 +30,6 @@ from squid.bot.submission.form import BuildKindScreen, open_submission_form, sta
 from squid.bot.submission.message_intake import BuildMessageIntake
 from squid.bot.submission.ui.attachment_review import (
     review_attachments,
-    warn_if_attachment_archive_unavailable,
 )
 from squid.bot.submission.ui.category_change import BuildCategoryEditor
 from squid.bot.submission.ui.controls import edit_build, reopen_revision
@@ -500,7 +498,6 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
     """Load search and build commands."""
-    await asyncio.to_thread(warn_if_attachment_archive_unavailable)
     await bot.add_cog(BuildCommands(bot))
     bot.ui_router.mount(
         __name__,

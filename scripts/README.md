@@ -109,11 +109,13 @@ on a confirmed build card. Preview the original and check the source messages. U
 requires a reason. Reopening the last decision restores its warning and removes any
 link added by that decision.
 
-For historical files, set `ATTACHMENT_REVIEW_ARCHIVE` to the directory containing
-`retained-files.jsonl` and `retained-files/`. With Docker Compose, include
-`-f deploy/compose.attachment-review.yml` alongside the deployment's usual Compose files.
-The bot user needs read access to the manifest and files and traversal access to
-their directories. Only those two archive entries are mounted, both read-only.
+Historical originals live in the private artifact store. Back it up alongside the database.
+For a one-time import, mount only `retained-files.jsonl` and `retained-files/` read-only under
+`/archive` in the migration container. Run `python -m squid.core.attachments.import_archive ACTION /archive`
+with `check` to validate the sources, `import` to retain them and `verify` to read back every stored
+object against the manifest. Repeating an import verifies existing originals. Use
+`REHEARSE_ATTACHMENT_ARCHIVE=/absolute/path just rehearse` to exercise the import and retry
+in disposable storage before rollout.
 
 ## Missing reset times in build search
 

@@ -71,6 +71,17 @@ docker run --rm --name "$prefix-migrate" "${isolated[@]}" "${common[@]}" "$app" 
     sh -ec 'alembic upgrade head && python -m squid.core.tags.infrastructure.official sync'
 echo "Migration and tag sync took $((SECONDS-start)) seconds."
 
+if [[ -n "$source_db" && -n "${REHEARSE_ATTACHMENT_ARCHIVE:-}" ]]; then
+    # Keep the rehearsal objects in this container's disposable writable layer.
+    docker run --rm --name "$prefix-migrate" "${isolated[@]}" "${common[@]}" \
+        --env SQUID_STORAGE_LOCAL_DIRECTORY=/var/lib/app/objects \
+        --volume "$REHEARSE_ATTACHMENT_ARCHIVE/retained-files.jsonl:/archive/retained-files.jsonl:ro" \
+        --volume "$REHEARSE_ATTACHMENT_ARCHIVE/retained-files:/archive/retained-files:ro" \
+        "$app" sh -ec 'for action in import import verify; do
+            python -m squid.core.attachments.import_archive "$action" /archive
+        done'
+fi
+
 echo 'Checking API readiness.'
 docker run -d --name "$api" "${isolated[@]}" "${common[@]}" \
     --env SQUID_API_PORT=8000 \

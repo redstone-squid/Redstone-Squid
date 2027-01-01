@@ -45,6 +45,7 @@ from squid.core.actors import ActingContext
 from squid.core.answer_cache import AnswerSharing
 from squid.core.artifacts import ArtifactStore
 from squid.core.artifacts.infrastructure import create_artifact_store
+from squid.core.attachments.service import AttachmentService
 from squid.core.auth.application import ApiKeyService
 from squid.core.auth.application.providers import PROVIDER_FACTORIES, OAuthProvider
 from squid.core.auth.application.viewer import ViewerQueries
@@ -616,6 +617,10 @@ class Services:
         return PublishedBuildMedia(self.uow_factory, self.infra.artifacts, public_base_url=str(base_url))
 
     @cached_property
+    def attachments(self) -> AttachmentService:
+        return AttachmentService(self.infra.db.async_session, self.infra.artifacts)
+
+    @cached_property
     def media_jobs(self) -> MediaProcessingJobService:
         """Build durable media metadata services even when processing is disabled."""
         return MediaProcessingJobService(
@@ -884,7 +889,9 @@ def create_api_applications(
             settings=services.settings,
             edits=services.edits,
             builds=services.builds,
-            build_moderation=BuildModeration(services.uow_factory, services.permissions, actor=context.effective),
+            build_moderation=BuildModeration(
+                services.uow_factory, services.permissions, services.attachments, actor=context.effective
+            ),
             messages=MessageService(uow_factory=services.uow_factory),
             build_compatibility=services.build_compatibility,
             error_reports=services.error_reports,
@@ -952,7 +959,9 @@ def create_bot_applications(
             builds=services.builds,
             build_compatibility=services.build_compatibility,
             catalogue_stats=CatalogueStatsService(uow_factory=services.read_uow_factory),
-            build_moderation=BuildModeration(services.uow_factory, services.permissions, actor=context.effective),
+            build_moderation=BuildModeration(
+                services.uow_factory, services.permissions, services.attachments, actor=context.effective
+            ),
             catalogue_reports=services.catalogue_reports,
             error_reports=services.error_reports,
             build_inference=services.build_inference,

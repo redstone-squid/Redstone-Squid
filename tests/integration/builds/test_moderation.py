@@ -85,7 +85,7 @@ async def test_moderators_review_and_merge_without_losing_ownership_or_history(
     def moderation(*, staff: bool) -> BuildModeration:
         actor = UserActor(account_id=owner_id, is_bot_owner=staff)
         factory = partial(SqlAlchemyUnitOfWork, sessions, ActingContext.direct(actor))
-        return BuildModeration(factory, PermissionService(uow_factory=factory), actor=actor)
+        return BuildModeration(factory, PermissionService(uow_factory=factory), AsyncMock(), actor=actor)
 
     service = moderation(staff=True)
     assert [row.build.id for row in (await service.inbox(Queue.FILES)).items] == [duplicate_id]
@@ -151,7 +151,7 @@ async def test_answering_a_description_question_keeps_it_out_of_reports_and_can_
         staff_id, build_id, report_id, revision = staff.id, build.id, report.id, build.revision
     actor = UserActor(account_id=staff_id, is_bot_owner=True)
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, ActingContext.direct(actor))
-    moderation = BuildModeration(factory, PermissionService(uow_factory=factory), actor=actor)
+    moderation = BuildModeration(factory, PermissionService(uow_factory=factory), AsyncMock(), actor=actor)
 
     async def asked() -> list[CleanupQuestion]:
         async with factory() as uow:
