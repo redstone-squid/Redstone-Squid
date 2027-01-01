@@ -63,9 +63,9 @@ async function save(
 ): Promise<string | null> {
   for (let attempt = 0; attempt < PREPARING.attempts; attempt++) {
     if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, PREPARING.delay));
-    const { receipt } = await load(
-      catalogueReviewSave({ client, headers: writes, body: { changes } }),
-    );
+    // A repeated key would replay the first "not ready" answer, or clash with the page's other write.
+    const headers = { ...writes, "Idempotency-Key": crypto.randomUUID() };
+    const { receipt } = await load(catalogueReviewSave({ client, headers, body: { changes } }));
     if (receipt !== null) return receipt;
   }
   return null;
