@@ -10,8 +10,10 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import {
     buildDetailScenarios,
+    buildFixtures,
     creatorStats,
     doorSizeRows,
+    doorSizes,
     frontierCompetitors,
     frontierRecord,
     holderChanges,
@@ -20,7 +22,10 @@
     multiSizeFixtures,
     unnamedHistory,
   } from "@/workbench/fixtures";
+  import DoorSizeTable from "@/features/catalogue/records/DoorSizeTable.svelte";
+  import UnclearDoors from "@/features/catalogue/records/UnclearDoors.svelte";
   import OtherSizes from "@/features/catalogue/records/OtherSizes.svelte";
+  import SizeComparison from "@/features/catalogue/records/SizeComparison.svelte";
   import RecentHolderChanges from "@/features/catalogue/records/RecentHolderChanges.svelte";
   import RecordChangeCards from "@/features/catalogue/records/RecordChangeCards.svelte";
   import RecordVariants from "@/features/catalogue/records/RecordVariants.svelte";
@@ -116,8 +121,19 @@
   </Layout>
 </Story>
 
-<Story name="OtherSizes" source="features/catalogue/records/OtherSizes.svelte">
-  <OtherSizes rows={doorSizeRows()} spans={multiSizeFixtures()[911] ?? []} edition="Java" />
+<Story name="OtherSizes" source="features/catalogue/records/SizeComparison.svelte">
+  {#each doorSizes() as shown (shown.category.opening)}
+    <OtherSizes spans={multiSizeFixtures()[911] ?? []} edition="Java">
+      {#snippet sizes()}
+        <SizeComparison {...shown} recordScope={{ edition: "Java", scope: "all_time" }} />
+      {/snippet}
+    </OtherSizes>
+  {/each}
+</Story>
+
+<Story name="DoorSizeTable" source="features/catalogue/records/DoorSizeTable.svelte">
+  <DoorSizeTable rows={doorSizeRows()} caption={m.recordsBySize()} />
+  <UnclearDoors builds={buildFixtures().slice(0, 1)} />
 </Story>
 
 <Story

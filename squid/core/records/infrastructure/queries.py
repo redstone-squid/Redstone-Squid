@@ -47,6 +47,7 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.opening_filter import SUGGESTED_OPENINGS
+from squid.core.builds.domain.openings import Opening
 from squid.core.builds.infrastructure.listing import door_opening_conditions, filter_measurements, has_attachments
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.filters import MatchMode, SetMatchMode
@@ -69,6 +70,7 @@ from squid.core.records.application.read_models import (
     RecordVariants,
     ReleaseRun,
     SavedRecord,
+    SavedSize,
 )
 from squid.core.records.application.results import RecordInScope, RecordResult, RecordStatus
 from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
@@ -240,6 +242,31 @@ class PostgresRecordQueries:
         current = current_rows(scope).where(TimelineCurrent.record_id.in_(found.values()))
         published = {record_id for record_id, _ in await self._active_session().execute(current)}
         return {identity: SavedRecord(id_, id_ in published) for identity, id_ in found.items()}
+
+    async def saved_sizes(
+        self, category: CategoryIdentity, criterion: RecordCriterion, scope: frozenset[int] | None
+    ) -> dict[Opening, SavedSize]:
+        values = RecordCategory.values(category)
+        statement = (
+            current_rows(scope)
+            .join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
+            .where(
+                TimelineCurrent.criterion == criterion,
+                *(getattr(RecordCategory, name) == values[name] for name in RecordCategory.SERIES_COLUMNS),
+            )
+            .with_only_columns(TimelineCurrent.record_id, RecordCategory, TimelineOutcome.payload)
+        )
+        sizes: dict[Opening, SavedSize] = {}
+        for record_id, row, payload in await self._active_session().execute(statement):
+            shape = row.identity.shape
+            opening = shape.opening if isinstance(shape, DoorShape) else None
+            result = RecordResult.from_payload(payload)
+            holder_ids = result.ranking.holder_ids
+            if opening is None or not holder_ids:
+                continue
+            volume = result.measurements.get(holder_ids[0], {}).get("volume")
+            sizes[opening] = SavedSize(record_id, holder_ids, volume if isinstance(volume, int) else None)
+        return sizes
 
     async def refresh_pending(self, kind: BuildKind) -> bool:
         return bool(

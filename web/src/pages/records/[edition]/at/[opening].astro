@@ -1,6 +1,7 @@
 ---
 import { ApiError } from "@/api-client/api-error";
 import OpeningRecordDetail from "@/features/catalogue/records/OpeningRecordDetail.svelte";
+import RecordSizes from "@/features/catalogue/records/RecordSizes.svelte";
 import { recordDestination } from "@/features/catalogue/records/presentation";
 import {
   openingRecordRoute,
@@ -83,5 +84,13 @@ const { first_line, second_line } = record.catalogue_name.formal;
     {record}
     recordScope={{ edition, scope }}
     follow={followScope !== undefined ? recordFollow(Astro, record.viewer) : undefined}
-  />
+  >
+    <RecordSizes
+      slot="sizes"
+      client:visible={{ rootMargin: "400px" }}
+      category={record.category}
+      recordScope={{ edition, scope }}
+      apiBaseUrl={Astro.locals.config.apiBaseUrl}
+    />
+  </OpeningRecordDetail>
 </CatalogueLayout>

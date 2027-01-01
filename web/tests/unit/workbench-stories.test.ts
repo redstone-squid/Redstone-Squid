@@ -47,7 +47,6 @@ const PAGES = new Set([
   "catalogue/filters/SavedFilterForm",
   "catalogue/filters/SavedFilterList",
   "catalogue/records/OpeningRecordDetail",
-  "catalogue/records/OpeningRegions",
   "catalogue/records/RecordChanges",
   "catalogue/records/RecordDetail",
   "catalogue/records/RecordFilters",
@@ -74,6 +73,7 @@ const PAGES = new Set([
   // These load from the API or a third party as soon as they open.
   "catalogue/HumanCheck",
   "catalogue/records/PendingRecords",
+  "catalogue/records/RecordSizes",
   "catalogue/collections/CollectionPicker",
   "catalogue/search/QuickSearchDialog",
   "catalogue/search/QuickSearchPanel",

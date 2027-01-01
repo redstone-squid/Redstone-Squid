@@ -141,7 +141,7 @@ from squid.core.persistence.unit_of_work import ExportSnapshots, UnitOfWorkBuild
 from squid.core.persistence.wake_listener import WORKER_JOBS_CHANNEL, PostgresWakeListener
 from squid.core.posts.application import PostService
 from squid.core.records.application import PublicRecordQueryService
-from squid.core.records.application.doors.any_opening import OpeningComparison, OpeningRecordService
+from squid.core.records.application.doors.any_opening import OpeningComparison, OpeningRecordService, OpeningSizes
 from squid.core.records.application.doors.queries import DoorRecordQueryService
 from squid.core.records.application.preview import CandidateCache
 from squid.core.records.application.queries import RecordListingCache
@@ -277,6 +277,10 @@ class Infrastructure:
 
     @cached_property
     def opening_comparisons(self) -> TtlCache[Hashable, OpeningComparison]:
+        return TtlCache(max_entries=256)
+
+    @cached_property
+    def opening_sizes(self) -> TtlCache[Hashable, OpeningSizes]:
         return TtlCache(max_entries=256)
 
     @cached_property
@@ -607,6 +611,7 @@ class Services:
             uow_factory=self.read_uow_factory,
             lookups=self.infra.door_point_lookups,
             comparisons=self.infra.opening_comparisons,
+            sizes=self.infra.opening_sizes,
         )
 
     @cached_property

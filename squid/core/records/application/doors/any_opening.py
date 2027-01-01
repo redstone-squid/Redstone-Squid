@@ -10,7 +10,7 @@ from typing import Self
 
 import anyio
 
-from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
 from squid.core.builds.domain import DOOR_ORIENTATIONS, DoorOrientation, StoredDoorOrientation
 from squid.core.builds.domain.door_openings import DoorAtOpening
 from squid.core.builds.domain.expansion_evaluation import PointStatus
@@ -28,11 +28,12 @@ from squid.core.records.application.doors.live import (
     evaluate_door_record,
 )
 from squid.core.records.application.doors.multi_size_records import StoredMultiSizeRecord, door_record_name
-from squid.core.records.application.ports import PublicBuildSummaryReader, PublicRecordUnitOfWork
+from squid.core.records.application.ports import PublicRecordUnitOfWork, RecordBuildReader
 from squid.core.records.application.read_models import (
     RecordListFilters,
     RecordViewer,
     SavedRecord,
+    SavedSize,
 )
 from squid.core.records.domain import RecordCriterion, RecordVersionShortcut, RulesTitleFormatter
 from squid.core.records.domain.categories import CategoryIdentity, CategorySearch, DoorShape
@@ -44,6 +45,8 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.domain import Edition
 
 _LARGEST_SIDE = 2**31 - 1
+GRID_SIDE = 8
+"""The width and height up to which `OpeningSizes` works out every opening."""
 
 
 class NoHolderReason(StrEnum):
@@ -81,12 +84,34 @@ class OpeningRecordDetail(OpeningRecord):
     """Who would hold it without the holders."""
     unclear: tuple[PublicBuildSummary, ...] = ()
     """Doors that might reach this opening."""
-    neighbours: tuple[OpeningRecord, ...] = ()
-    """The same record one block narrower, wider, shorter and taller, where somebody holds it."""
     multi_size_records: tuple[MultiSizeRecordRef, ...] = ()
     """The records over many openings that include this one."""
     tag_links: tuple[TagLink, ...] = ()
     viewer: RecordViewer | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class SizeRecord:
+    """Who holds the smallest door at one opening of a category."""
+
+    opening: Opening
+    catalogue_name: CatalogueName
+    record_id: int | None
+    """The published record, or null where Squid only calculates one."""
+    volume: int | None
+    holders: tuple[PublicBuildMention, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class OpeningSizes:
+    """A category's smallest doors at other sizes, by width, height and depth.
+
+    `sizes` has the openings that somebody holds: at the depth asked for, every published record,
+    the grid up to `GRID_SIDE` and the openings one block away; at other depths, the
+    published records over one block deep and the same width and height one block deep.
+    """
+
+    sizes: tuple[SizeRecord, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -199,6 +224,8 @@ class _Standing:
     holder_ids: tuple[int, ...]
     unclear_ids: tuple[int, ...]
     no_holder: NoHolderReason | None
+    volume: int | None
+    """The holders' volume, when it is known."""
 
     @classmethod
     def compare(
@@ -217,7 +244,9 @@ class _Standing:
             reason = NoHolderReason.NO_DOOR
         reaching = {c.build_id for c in result.configurations if c.membership is PointStatus.SUPPORTED}
         unclear = {c.build_id for c in result.configurations if c.membership is PointStatus.UNRESOLVED}
-        return cls(tags, opening, result.ranking.holder_ids, tuple(sorted(unclear - reaching)), reason)
+        winners = (result.configurations[id_] for id_ in result.holder_configuration_ids)
+        volume = min((winner.volume for winner in winners if winner.volume is not None), default=None)
+        return cls(tags, opening, result.ranking.holder_ids, tuple(sorted(unclear - reaching)), reason, volume)
 
     @property
     def identity(self) -> CategoryIdentity:
@@ -241,29 +270,30 @@ class OpeningRecordService:
     """Answer for door records at openings nobody has saved.
 
     The comparison reads every expandable door, so `lookups` bounds how many run at once and
-    `comparisons` keeps the ones for listings until records are next published.
+    `comparisons` and `sizes` keep answers until records are next published.
     """
 
     def __init__(
         self,
-        builds: PublicBuildSummaryReader,
+        builds: RecordBuildReader,
         *,
         uow_factory: UnitOfWorkFactory[PublicRecordUnitOfWork],
         lookups: anyio.CapacityLimiter,
         comparisons: TtlCache[Hashable, OpeningComparison],
+        sizes: TtlCache[Hashable, OpeningSizes],
     ) -> None:
         self._builds = builds
         self._uow_factory = uow_factory
         self._limiter = lookups
         self._comparisons = comparisons
+        self._sizes = sizes
 
     async def get(self, query: OpeningRecordQuery) -> OpeningRecordDetail:
         """Return one record with what surrounds it."""
-        nearby = _neighbours(query.opening)
         async with self._uow_factory() as uow:
             # Reading the doors first pins one snapshot for the rest.
             sources = await uow.record_candidates.list_for_door_openings(
-                (query.opening, *nearby), _orientations((query.door_type,)), edition=query.edition
+                (query.opening,), _orientations((query.door_type,)), edition=query.edition
             )
             trapdoor = await uow.record_candidates.trapdoor()
             tags = query.category(
@@ -271,10 +301,8 @@ class OpeningRecordService:
             )
             scope = await uow.record_queries.scope(RecordListFilters(edition=query.edition, version=query.version))
             entrants = tags.filters.matching_sources(_in_scope(sources, scope), None)
-            saved = await uow.record_queries.saved_records(
-                [tags.at(opening) for opening in (query.opening, *nearby)], query.criterion, scope
-            )
             identity = tags.at(query.opening)
+            saved = await uow.record_queries.saved_records([identity], query.criterion, scope)
             slugs, links = await uow.record_queries.category_tags(
                 (*identity.shape.pattern_ids, *identity.restriction_ids)
             )
@@ -291,11 +319,8 @@ class OpeningRecordService:
                         else record.release and record.release.version_id in scope
                     )
                 )
-        here, runners_up, around = await anyio.to_thread.run_sync(
-            _surroundings, query, tags, nearby, entrants, limiter=self._limiter
-        )
-        held = [standing for standing in around if standing.no_holder is None]
-        named = await self._summaries((here, *held), entrants, extra=(*runners_up, *here.unclear_ids))
+        here, runners_up = await anyio.to_thread.run_sync(_standing, query, tags, entrants, limiter=self._limiter)
+        named = await self._summaries((here,), entrants, extra=(*runners_up, *here.unclear_ids))
         trapdoor_id = trapdoor.id if trapdoor is not None else None
         record = _record(here, query.criterion, slugs, trapdoor_id, saved, named)
         return OpeningRecordDetail(
@@ -308,9 +333,61 @@ class OpeningRecordService:
             no_holder=record.no_holder,
             runners_up=named.at(query.opening, runners_up),
             unclear=named.at(query.opening, here.unclear_ids),
-            neighbours=tuple(_record(standing, query.criterion, slugs, trapdoor_id, saved, named) for standing in held),
             multi_size_records=tuple(record.ref() for record in wider),
             tag_links=links,
+        )
+
+    async def sizes(self, query: OpeningRecordQuery) -> OpeningSizes:
+        """Return who holds the query's record at other openings."""
+        async with self._uow_factory() as uow:
+            marker = await uow.record_queries.publication_marker()
+        return await self._sizes.get((query, marker), lambda: self._load_sizes(query))
+
+    async def _load_sizes(self, query: OpeningRecordQuery) -> OpeningSizes:
+        width, height, depth = query.opening
+        flat = (width, height, 1)
+        computed = {
+            query.opening,
+            flat,
+            *_neighbours(query.opening),
+            *((w, h, depth) for w, h in product(range(1, GRID_SIDE + 1), repeat=2)),
+        }
+        async with self._uow_factory() as uow:
+            trapdoor = await uow.record_candidates.trapdoor()
+            tags = query.category(
+                await uow.record_candidates.tags((*query.pattern_slugs, *query.restriction_slugs)), trapdoor
+            )
+            scope = await uow.record_queries.scope(RecordListFilters(edition=query.edition, version=query.version))
+            saved = await uow.record_queries.saved_sizes(tags.at(query.opening), query.criterion, scope)
+        unsaved = computed - saved.keys()
+        async with self._uow_factory() as uow:
+            sources = await uow.record_candidates.list_for_door_openings(
+                unsaved,
+                _orientations((query.door_type,)),
+                edition=query.edition,
+                pattern_slugs=query.pattern_slugs,
+            )
+        entrants = tags.filters.matching_sources(_in_scope(sources, scope), None)
+
+        def compare() -> list[tuple[Opening, CatalogueName, SavedSize]]:
+            found = {
+                opening: size for opening, size in saved.items() if opening[2] > 1 or depth == 1 or opening == flat
+            }
+            for opening in unsaved:
+                standing = _Standing.compare(tags, opening, query.criterion, entrants)
+                if standing.holder_ids:
+                    found[opening] = SavedSize(None, standing.holder_ids, standing.volume)
+            return [(opening, tags.name(opening, query.criterion), found[opening]) for opening in sorted(found)]
+
+        found = await anyio.to_thread.run_sync(compare, limiter=self._limiter)
+        ids = tuple(dict.fromkeys(id_ for _, _, size in found for id_ in size.holder_ids))
+        builds = {build.build_id: build for build in await self._builds.get_public_mentions(ids)}
+        return OpeningSizes(
+            tuple(
+                SizeRecord(opening, name, size.record_id, size.volume, holders)
+                for opening, name, size in found
+                if (holders := tuple(builds[id_] for id_ in size.holder_ids if id_ in builds))
+            ),
         )
 
     async def listing(self, filters: RecordListFilters) -> OpeningRecords:
@@ -454,23 +531,25 @@ def _in_scope(sources: Sequence[CandidateBuild], scope: frozenset[int] | None) -
 
 
 def _neighbours(opening: Opening) -> tuple[Opening, ...]:
-    """The openings one block away. Doors one block deep are the usual kind, so only deeper ones vary in depth."""
+    """The openings of the same depth one block narrower, wider, shorter and taller."""
     width, height, depth = opening
-    nearby = [(width - 1, height, depth), (width + 1, height, depth), (width, height - 1, depth)]
-    nearby.append((width, height + 1, depth))
-    if depth > 1:
-        nearby += [(width, height, depth - 1), (width, height, depth + 1)]
+    nearby = (
+        (width - 1, height, depth),
+        (width + 1, height, depth),
+        (width, height - 1, depth),
+        (width, height + 1, depth),
+    )
     return tuple(each for each in nearby if min(each) >= 1 and max(each) <= _LARGEST_SIDE)
 
 
-def _surroundings(
-    query: OpeningRecordQuery, tags: DoorTags, nearby: Sequence[Opening], entrants: Sequence[CandidateBuild]
-) -> tuple[_Standing, tuple[int, ...], list[_Standing]]:
-    """Compare the entrants at the query's opening, there without the holders, and nearby."""
+def _standing(
+    query: OpeningRecordQuery, tags: DoorTags, entrants: Sequence[CandidateBuild]
+) -> tuple[_Standing, tuple[int, ...]]:
+    """Compare the entrants at the query's opening, with and without the holders."""
     here = _Standing.compare(tags, query.opening, query.criterion, entrants)
     others = [source for source in entrants if source.candidate.build_id not in here.holder_ids]
     runners_up = _Standing.compare(tags, query.opening, query.criterion, others).holder_ids if here.holder_ids else ()
-    return here, runners_up, [_Standing.compare(tags, each, query.criterion, entrants) for each in nearby]
+    return here, runners_up
 
 
 def _by_category(

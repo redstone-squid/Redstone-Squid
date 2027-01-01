@@ -1,43 +1,25 @@
 <script lang="ts">
-  import type { PublicBuildSummary, MultiSizeRecordRef } from "@/generated/types.gen";
+  import type { Snippet } from "svelte";
+  import type { MultiSizeRecordRef } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
-  import Disclosure from "@/ui/data/Disclosure.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import DoorSizeTable, { type DoorSizeRow } from "./DoorSizeTable.svelte";
   import { multiSizeDestination } from "./presentation";
-  import UnclearDoors from "./UnclearDoors.svelte";
 
   /**
-   * A door record at other sizes: the `rows` nearest its own, `all` of them behind a summary line
-   * when there are more, and links to the records over many sizes that include it. Renders
-   * nothing when there is no other size to show.
+   * A door record at other sizes: `sizes`, a hydrated `RecordSizes`, and links to the records
+   * over many sizes that include it. Renders nothing without either.
    */
-  type Props = {
-    rows: DoorSizeRow[];
-    all?: DoorSizeRow[];
-    spans: MultiSizeRecordRef[];
-    edition: "Java" | "Bedrock";
-    unclear?: PublicBuildSummary[];
-  };
-  let { rows, all = rows, spans, edition, unclear = [] }: Props = $props();
-  // A single size that is this record's own repeats the page.
-  const tabled = $derived(rows.some((row) => row.current !== true || row.href === undefined));
+  type Props = { sizes?: Snippet; spans: MultiSizeRecordRef[]; edition: "Java" | "Bedrock" };
+  let { sizes, spans, edition }: Props = $props();
 </script>
 
-{#if tabled || spans.length > 0 || unclear.length > 0}
+{#if sizes !== undefined || spans.length > 0}
   <Section title={m.recordOtherSizes()}>
     <Layout pattern="stack" gap="md">
-      {#if tabled}
-        <DoorSizeTable {rows} caption={m.recordOtherSizes()} />
-      {/if}
-      {#if all.length > rows.length}
-        <Disclosure summary={m.recordAllSizes()}>
-          <DoorSizeTable rows={all} caption={m.recordAllSizes()} />
-        </Disclosure>
-      {/if}
+      {@render sizes?.()}
       {#if spans.length > 0}
         <Layout pattern="cluster" gap="md">
           <Text as="span" size="sm" tone="muted">{m.recordsSpanSizes()}</Text>
@@ -50,7 +32,6 @@
           {/each}
         </Layout>
       {/if}
-      <UnclearDoors builds={unclear} />
     </Layout>
   </Section>
 {/if}

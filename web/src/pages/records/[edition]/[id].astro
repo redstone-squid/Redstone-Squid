@@ -4,6 +4,7 @@ import BuildMedia from "@/features/catalogue/builds/BuildMedia.svelte";
 import { schematicView } from "@/features/catalogue/builds/media";
 import FavouriteToggle from "@/features/catalogue/builds/FavouriteToggle.svelte";
 import RecordDetail from "@/features/catalogue/records/RecordDetail.svelte";
+import RecordSizes from "@/features/catalogue/records/RecordSizes.svelte";
 import RecordVariants from "@/features/catalogue/records/RecordVariants.svelte";
 import CollectionAction from "@/layouts/CollectionAction.astro";
 import { addToCollectionRoute } from "@/navigation/accounts";
@@ -13,7 +14,7 @@ import { signInHref } from "@/server/session";
 import RecordFrontierChart from "@/features/catalogue/records/RecordFrontierChart.svelte";
 import { buildShareImage } from "@/features/catalogue/builds/presentation";
 import { releaseNumber } from "@/features/catalogue/releases";
-import { recordDestination } from "@/features/catalogue/records/presentation";
+import { comparesSizes, recordDestination } from "@/features/catalogue/records/presentation";
 import { recordsGet, recordsVersions } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { formatList } from "@/locales/format";
@@ -126,6 +127,15 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
       {scope}
       apiBaseUrl={api}
     />
+    {record.contenders && comparesSizes(record) && (
+      <RecordSizes
+        slot="sizes"
+        client:visible={{ rootMargin: "400px" }}
+        category={record.contenders}
+        recordScope={{ edition: record.edition, scope }}
+        apiBaseUrl={api}
+      />
+    )}
     {record.frontier && (
       <RecordFrontierChart
         record={{

@@ -275,6 +275,13 @@ const budgets: EntryBudget[] = [
     ...interactiveBudget,
   },
   {
+    // A smallest door record's other sizes, hydrated when they come into view.
+    entries: [],
+    deferredEntries: ["src/features/catalogue/records/RecordSizes.svelte"],
+    label: "Record sizes",
+    ...interactiveBudget,
+  },
+  {
     // The release field members report results with on build pages, hydrated when visible.
     entries: [],
     deferredEntries: ["src/features/catalogue/builds/VersionReport.svelte"],

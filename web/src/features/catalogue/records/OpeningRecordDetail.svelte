@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { sortBy } from "es-toolkit";
+  import type { Snippet } from "svelte";
   import type { OpeningRecordDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Text from "@/ui/content/Text.svelte";
@@ -11,22 +11,19 @@
   import Section from "@/ui/patterns/Section.svelte";
   import BuildCard from "@/features/catalogue/builds/BuildCard.svelte";
   import BuildRow from "@/features/catalogue/builds/BuildRow.svelte";
-  import { volumeHere } from "@/features/catalogue/builds/door-sizes";
   import { categoryName, categoryRecordsHref } from "@/features/catalogue/filters/category-links";
-  import { doorOpeningName, openingSides } from "@/features/catalogue/filters/door-opening";
   import { tagListParts } from "@/features/catalogue/links";
   import { editionLabel } from "@/features/catalogue/releases";
   import { versionScopeLabel } from "@/locales/vocabulary.gen";
   import FollowRecord, { type RecordFollow } from "./FollowRecord.svelte";
-  import type { DoorSizeRow } from "./DoorSizeTable.svelte";
   import OtherSizes from "./OtherSizes.svelte";
-  import { noHolderText, openingRecordHref } from "./presentation";
+  import { noHolderText } from "./presentation";
   import { recordsRoute, type RecordScope } from "./records-route";
   import UnclearDoors from "./UnclearDoors.svelte";
 
   /**
    * A door record at an opening Squid doesn't publish: who would hold it, who comes next, the
-   * openings beside it, and the records over many sizes that include it. Without a
+   * same door at other sizes, and the records over many sizes that include it. Without a
    * holder it says why. Following it makes Squid keep the record.
    */
   type Props = {
@@ -34,35 +31,13 @@
     recordScope: RecordScope;
     /** Omitted for a numbered release, whose record can't be followed. */
     follow?: RecordFollow;
+    /** A `RecordSizes` for the record's category, shown when volume decides it. */
+    sizes?: Snippet;
   };
-  let { record, recordScope, follow }: Props = $props();
+  let { record, recordScope, follow, sizes }: Props = $props();
   const { edition } = $derived(record.category);
   const shared = $derived(record.holders.length > 1);
   const expandable = $derived(record.holders.some(({ scaling }) => scaling?.kind === "expandable"));
-  /** This size among the ones beside it, or nothing when nobody holds those. */
-  const sizes = $derived.by((): DoorSizeRow[] => {
-    const around = record.neighbours ?? [];
-    if (around.length === 0) return [];
-    const rows = [record, ...around].flatMap((each) => {
-      const sides = openingSides(each.category.opening ?? "");
-      return sides === null ? [] : [{ each, sides }];
-    });
-    return sortBy(rows, [
-      ({ sides }) => sides[0],
-      ({ sides }) => sides[1],
-      ({ sides }) => sides[2],
-    ]).map(({ each, sides }) => {
-      const volume = each.holders[0] === undefined ? null : volumeHere(each.holders[0]);
-      return {
-        id: sides.join("x"),
-        sizes: doorOpeningName(...sides),
-        href: openingRecordHref(each, recordScope),
-        volume: volume === null ? null : { minimum: volume, maximum: volume },
-        holders: each.holders,
-        current: each === record,
-      };
-    });
-  });
   const facts = $derived(
     (record.tag_links ?? []).length > 0
       ? [
@@ -138,6 +113,10 @@
       </List>
     </Section>
   {/if}
-  <OtherSizes rows={sizes} spans={record.multi_size_records ?? []} {edition} />
+  <OtherSizes
+    sizes={record.criterion === "smallest" ? sizes : undefined}
+    spans={record.multi_size_records ?? []}
+    {edition}
+  />
   {#if facts.length > 0}<DescriptionList layout="inline" size="sm" items={facts} />{/if}
 </Layout>

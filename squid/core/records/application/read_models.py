@@ -469,7 +469,7 @@ class HeldRegion:
 
 @dataclass(frozen=True, slots=True)
 class OpeningRegions:
-    """Who holds a door category's smallest record at each opening size.
+    """Who holds a door category's smallest record at each opening of a span.
 
     The regions come from the last exact comparison. `builds` holds their public holders;
     a region whose holders are all hidden names none of them. `unclear` are expandable doors
@@ -517,6 +517,15 @@ class SavedRecord:
 
 
 @dataclass(frozen=True, slots=True)
+class SavedSize:
+    """Who holds a door record at one opening. `record_id` is null when it is only calculated."""
+
+    record_id: int | None
+    holder_ids: tuple[int, ...]
+    volume: int | None
+
+
+@dataclass(frozen=True, slots=True)
 class RecordViewer:
     subscription_id: int | None
 
@@ -530,9 +539,7 @@ class PublicRecordDetail(RecordRef):
     named by `gaps`: builds that could take the record once their missing facts are
     known. `releases` lists the record's runs of releases with the same outcome, and
     `criteria` the other criteria of its category, and `contenders` the builds listing that
-    competes in it, when the listing can say it. `opening_regions`
-    compares a smallest door record across opening sizes. `published_at` is set when
-    the page shows what Squid published at that time. Hidden builds are left out. The
+    competes in it, when the listing can say it. `published_at` is set when the page shows what Squid published at that time. Hidden builds are left out. The
     REST API serializes this type as it is, so a new field changes the published contract.
     """
 
@@ -557,7 +564,6 @@ class PublicRecordDetail(RecordRef):
     published_at: datetime | None = None
     previous_publication_at: datetime | None = None
     viewer: RecordViewer | None = None
-    opening_regions: OpeningRegions | None = None
     multi_size_records: tuple[MultiSizeRecordRef, ...] = ()
     contenders: CategorySearch | None = None
 

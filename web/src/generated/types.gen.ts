@@ -3624,7 +3624,6 @@ export type OpeningRecordDetail = {
     no_holder: NoHolderReason | null;
     runners_up?: Array<PublicBuildSummary>;
     unclear?: Array<PublicBuildSummary>;
-    neighbours?: Array<OpeningRecord>;
     multi_size_records?: Array<MultiSizeRecordRef>;
     tag_links?: Array<TagLink>;
     viewer?: RecordViewer | null;
@@ -3658,6 +3657,13 @@ export type OpeningRegions = {
     regions: Array<HeldRegion>;
     builds: Array<PublicBuildSummary>;
     unclear?: Array<PublicBuildSummary>;
+};
+
+/**
+ * OpeningSizes
+ */
+export type OpeningSizes = {
+    sizes: Array<SizeRecord>;
 };
 
 /**
@@ -5124,7 +5130,6 @@ export type RecordView = {
     published_at?: string | null;
     previous_publication_at?: string | null;
     viewer?: RecordViewer | null;
-    opening_regions?: OpeningRegions | null;
     multi_size_records?: Array<MultiSizeRecordRef>;
     contenders?: CategorySearch | null;
     holder?: BuildDetail | null;
@@ -6342,6 +6347,21 @@ export type SimpleIssue = {
      */
     code: 'invalid_value' | 'required' | 'wrong_type' | 'unknown_field' | 'removed_field' | 'unknown_option' | 'incompatible_fields';
     params: EmptyParams;
+};
+
+/**
+ * SizeRecord
+ */
+export type SizeRecord = {
+    opening: [
+        number,
+        number,
+        number
+    ];
+    catalogue_name: CatalogueName;
+    record_id: number | null;
+    volume: number | null;
+    holders: Array<PublicBuildMention>;
 };
 
 /**
@@ -17402,6 +17422,66 @@ export type RecordsOpeningGetResponses = {
 };
 
 export type RecordsOpeningGetResponse = RecordsOpeningGetResponses[keyof RecordsOpeningGetResponses];
+
+export type RecordsOpeningSizesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * The opening to compare others with, such as 5x3 or 5x3x2.
+         */
+        opening: string;
+        /**
+         * Every pattern of the category.
+         */
+        pattern_slug: Array<string>;
+        /**
+         * Every restriction of the category.
+         */
+        restriction_slug?: Array<string> | null;
+        door_orientation?: 'Door' | 'Skydoor' | 'Trapdoor';
+        edition?: 'Java' | 'Bedrock';
+        /**
+         * Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.
+         */
+        version?: string;
+    };
+    url: '/v1/records/openings/sizes';
+};
+
+export type RecordsOpeningSizesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsOpeningSizesError = RecordsOpeningSizesErrors[keyof RecordsOpeningSizesErrors];
+
+export type RecordsOpeningSizesResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: OpeningSizes;
+};
+
+export type RecordsOpeningSizesResponse = RecordsOpeningSizesResponses[keyof RecordsOpeningSizesResponses];
 
 export type RecordsRecomputeData = {
     body?: never;

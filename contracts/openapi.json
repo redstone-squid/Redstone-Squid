@@ -43465,6 +43465,257 @@
         }
       }
     },
+    "/v1/records/openings/sizes": {
+      "get": {
+        "tags": [
+          "records"
+        ],
+        "summary": "ListOpeningSizes",
+        "description": "Return a category's smallest doors at other sizes, mostly those as deep as `opening`.",
+        "operationId": "records_opening_sizes",
+        "parameters": [
+          {
+            "name": "opening",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "The opening to compare others with, such as 5x3 or 5x3x2."
+            },
+            "description": "The opening to compare others with, such as 5x3 or 5x3x2.",
+            "required": true,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pattern_slug",
+            "in": "query",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "maxItems": 64,
+              "description": "Every pattern of the category."
+            },
+            "description": "Every pattern of the category.",
+            "required": true,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "restriction_slug",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "maxItems": 64,
+              "description": "Every restriction of the category."
+            },
+            "description": "Every restriction of the category.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "door_orientation",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Door",
+                "Skydoor",
+                "Trapdoor"
+              ],
+              "default": "Door"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "edition",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Java",
+                "Bedrock"
+              ],
+              "default": "Java"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.",
+              "default": "all_time"
+            },
+            "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpeningSizes"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {}
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/records/{record_id}/recomputations": {
       "post": {
         "tags": [
@@ -83247,13 +83498,6 @@
             "type": "array",
             "default": []
           },
-          "neighbours": {
-            "items": {
-              "$ref": "#/components/schemas/OpeningRecord"
-            },
-            "type": "array",
-            "default": []
-          },
           "multi_size_records": {
             "items": {
               "$ref": "#/components/schemas/MultiSizeRecordRef"
@@ -83392,6 +83636,21 @@
           "regions"
         ],
         "title": "OpeningRegions"
+      },
+      "OpeningSizes": {
+        "properties": {
+          "sizes": {
+            "items": {
+              "$ref": "#/components/schemas/SizeRecord"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sizes"
+        ],
+        "title": "OpeningSizes"
       },
       "OpeningSpan": {
         "properties": {
@@ -88856,16 +89115,6 @@
               }
             ]
           },
-          "opening_regions": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/OpeningRegions"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "multi_size_records": {
             "items": {
               "$ref": "#/components/schemas/MultiSizeRecordRef"
@@ -93156,6 +93405,62 @@
         ],
         "title": "SimpleIssue",
         "type": "object"
+      },
+      "SizeRecord": {
+        "properties": {
+          "opening": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "record_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "volume": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/PublicBuildMention"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "holders",
+          "opening",
+          "record_id",
+          "volume"
+        ],
+        "title": "SizeRecord"
       },
       "SourceKind": {
         "type": "string",

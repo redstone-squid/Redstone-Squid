@@ -7,18 +7,13 @@
     sizes: string;
     /** What narrows the sizes, one line each. */
     limits?: string[];
-    /** The record at this size, when the row is a single one. */
-    href?: string;
     volume: VolumeRange | null;
     holders: PublicBuildSummary[];
-    /** Marks the size of the page the table is on. */
-    current?: boolean;
   };
 </script>
 
 <script lang="ts">
   import * as m from "@/locales/messages.gen";
-  import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import DataTable from "@/ui/table/DataTable.svelte";
@@ -54,14 +49,7 @@
   {#snippet cell(row, column)}
     {#if column.id === "sizes"}
       <Layout pattern="stack" gap="2xs">
-        {#if row.href !== undefined && row.current !== true}
-          <Link href={row.href}>{row.sizes}</Link>
-        {:else}
-          {row.sizes}
-        {/if}
-        {#if row.current}
-          <Text as="span" size="xs" tone="muted">{m.recordsRegionThisRecord()}</Text>
-        {/if}
+        {row.sizes}
         {#each row.limits ?? [] as limit, index (index)}
           <Text as="span" size="xs" tone="muted">{limit}</Text>
         {/each}

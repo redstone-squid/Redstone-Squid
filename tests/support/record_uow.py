@@ -35,7 +35,12 @@ class FakeCandidates:
         return next((c for c in self.candidates if c.candidate.build_id == build_id), None)
 
     async def list_for_door_openings(
-        self, openings: Collection[Opening], orientations: Collection[str], *, edition: str
+        self,
+        openings: Collection[Opening],
+        orientations: Collection[str],
+        *,
+        edition: str,
+        pattern_slugs: Collection[str] = (),
     ) -> Sequence[CandidateBuild]:
         raise NotImplementedError
 

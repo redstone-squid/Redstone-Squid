@@ -5,6 +5,7 @@
   import Pagination from "@/ui/navigation/Pagination.svelte";
   import CompareTable from "@/ui/table/CompareTable.svelte";
   import DataTable from "@/ui/table/DataTable.svelte";
+  import GridTable from "@/ui/table/GridTable.svelte";
   import type { DataTableColumn } from "@/ui/table/types";
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
@@ -133,6 +134,22 @@
     ]}
     unknown={m.workspaceUnknown()}
   />
+</Story>
+
+<Story name="GridTable" source="table/GridTable">
+  <GridTable
+    caption={m.storyVolume()}
+    side={4}
+    across={m.recordSizesWidth()}
+    down={m.recordSizesHeight()}
+    describe={(column: number, row: number) => ({
+      href: "#gridtable",
+      current: column === 2 && row === 2,
+      empty: column + row > 6,
+    })}
+  >
+    {#snippet cell(column: number, row: number)}{column + row > 6 ? "" : column * row}{/snippet}
+  </GridTable>
 </Story>
 
 <Story name="DataTable" source="table/DataTable" description={m.storyDataTableDescription()}>

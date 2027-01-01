@@ -26,6 +26,8 @@ import type {
   VersionResults,
   MultiSizeRecordRef,
   OpeningRecord,
+  CategorySearch,
+  SizeRecord,
   RecordEditionReleases,
   RecordHolderChange,
   SearchResultPage,
@@ -621,15 +623,42 @@ export function openingRecords(): OpeningRecord[] {
   return [base, { ...base, holders: [] }];
 }
 
-/** Neighbouring sizes of a record, its own one marked. */
+/** A 3×3 and a 3×3×3 door's category, with the doors at sizes around them. */
+export function doorSizes(): { category: CategorySearch; sizes: SizeRecord[] }[] {
+  const builds = buildFixtures().map(holderOf);
+  const size = (width: number, height: number, depth: number, index = 0): SizeRecord => ({
+    opening: [width, height, depth],
+    catalogue_name: fixtureName(m.storySmallestFlushDoor()),
+    record_id: index % 3 === 2 ? null : 920 + index,
+    volume: (width + 2) * (height + 2) * (depth + 1),
+    holders: builds.slice(index % 2, 2),
+  });
+  const category: CategorySearch = {
+    category: "door",
+    edition: "Java",
+    door_orientation: "Door",
+    pattern_slug: ["regular"],
+  };
+  const deep = [size(3, 3, 3), size(6, 6, 7)];
+  const flat = Array.from({ length: 40 }, (_, index) =>
+    size((index % 8) + 1, Math.floor(index / 8) + 1, 1, index),
+  );
+  return [
+    {
+      category: { ...category, opening: "3x3x1" },
+      sizes: [...flat, size(10, 3, 1), size(12, 12, 1), ...deep],
+    },
+    { category: { ...category, opening: "3x3x3" }, sizes: [size(3, 3, 1), ...deep] },
+  ];
+}
+
+/** Ranges of sizes, a door holding each. */
 export const doorSizeRows = (): DoorSizeRow[] =>
   buildFixtures().map((holder, index) => ({
     id: String(index),
-    sizes: `${String(index + 4)}×${String(index + 4)}`,
-    href: "#othersizes",
-    volume: { minimum: 120 + index * 60, maximum: index === 2 ? null : 120 + index * 60 },
+    sizes: m.recordsSpanFrom({ size: `${String(index + 4)}×3` }),
+    volume: { minimum: 120 + index * 60, maximum: null },
     holders: [holder],
-    current: index === 1,
   }));
 
 /** A search hit of each kind, with the words that matched. */

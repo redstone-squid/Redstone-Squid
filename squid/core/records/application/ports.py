@@ -21,7 +21,6 @@ from squid.core.records.application.candidates import CandidateBuild, CandidateT
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.snapshots import PriorPublication
 from squid.core.records.application.doors.multi_size_records import MultiSizeRecordReader, MultiSizeWins
-from squid.core.records.application.doors.region_publications import DoorRegionReader
 from squid.core.records.application.inspection import (
     RecomputeItem,
     RecordDrift,
@@ -42,6 +41,7 @@ from squid.core.records.application.read_models import (
     RecordVariants,
     ReleaseRun,
     SavedRecord,
+    SavedSize,
 )
 from squid.core.records.application.results import RecordInScope
 from squid.core.records.domain import FormattedTitle, MissingFact, RecordCriterion
@@ -107,9 +107,17 @@ class RecordCandidateRepository(DoorCandidateReader, Protocol):
         ...
 
     async def list_for_door_openings(
-        self, openings: Collection[Opening], orientations: Collection[str], *, edition: Edition
+        self,
+        openings: Collection[Opening],
+        orientations: Collection[str],
+        *,
+        edition: Edition,
+        pattern_slugs: Collection[str] = (),
     ) -> Sequence[CandidateBuild]:
-        """`list_for_door_opening` for several openings, in every version of an edition."""
+        """`list_for_door_opening` for several openings, in every version of an edition.
+
+        Doors without all of `pattern_slugs` are left out.
+        """
         ...
 
     async def tags(self, slugs: Collection[str]) -> Mapping[str, CandidateTag]:
@@ -235,6 +243,12 @@ class RecordQueryRepository(Protocol):
         """Find the saved record of each door category. Categories without one are left out."""
         ...
 
+    async def saved_sizes(
+        self, category: CategoryIdentity, criterion: RecordCriterion, scope: frozenset[int] | None
+    ) -> Mapping[Opening, SavedSize]:
+        """Find the published record of a door category at each opening that has one."""
+        ...
+
     async def category_tags(self, tag_ids: Collection[int]) -> tuple[Mapping[int, str], tuple[TagLink, ...]]:
         """Current filter slugs and public links in category order."""
         ...
@@ -319,8 +333,6 @@ class PublicRecordUnitOfWork(ReadUnitOfWork, Protocol):
     def record_queries(self) -> RecordQueryRepository: ...
 
     @property
-    def record_regions(self) -> DoorRegionReader: ...
-
     @property
     def multi_size_records(self) -> MultiSizeRecordReader: ...
 

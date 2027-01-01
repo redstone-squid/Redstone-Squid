@@ -59,6 +59,8 @@ import type {
   OpeningCheck,
   OpeningRecordDetail,
   OpeningRecords,
+  OpeningSizes,
+  SizeRecord,
 } from "@/generated/types.gen";
 
 // Deterministic public catalogue data for browser checks; this is not a full API emulator.
@@ -429,18 +431,6 @@ const expandableRecord: RecordView = {
       opening_time: 198,
     },
   ],
-  opening_regions: {
-    regions: [
-      heldRegion([1, 1], 0, 2, [12, 12]),
-      heldRegion([2, 2], 0, 2, [24, 24]),
-      heldRegion([3, 3], 2, 1, [30, 50]),
-      heldRegion([5, 5], 0, 2, [128, 128]),
-      heldRegion([6, 3], 0, 1, [60, 60]),
-      heldRegion([7, 3], null, 1, [70, null]),
-      heldRegion([7, 7], 0, 2, [432, 432]),
-    ],
-    builds: builds.slice(0, 2),
-  },
   multi_size_records: [
     {
       record_id: 5,
@@ -450,6 +440,27 @@ const expandableRecord: RecordView = {
     },
   ],
 };
+/** Every fixture size `depth` deep from 2 to 9 wide, and a few that are 2 and 3 deep. */
+const openingSizes = (depth: number): SizeRecord[] =>
+  [
+    ...[2, 3, 4, 5, 6, 7, 8, 9].flatMap((width) =>
+      depth === 1 ? [2, 3, 5].map((height) => [width, height, 1]) : [],
+    ),
+    [3, 3, 3],
+    [6, 3, 2],
+  ].map(([width = 1, height = 1, deep = 1]) => ({
+    opening: [width, height, deep],
+    catalogue_name: fixtureName(`Smallest ${width}×${height} door`),
+    record_id: width === 9 ? 33 : null,
+    volume: 10 * width * deep,
+    holders: builds.slice(0, width % 2 === 0 ? 1 : 2).map((build) => ({
+      build_id: build.id,
+      catalogue_name: build.catalogue_name,
+      given_name: build.given_name,
+      creators: build.creators,
+      preview: build.preview,
+    })),
+  }));
 const multiSizeRecord: PublicMultiSizeRecord = {
   record_id: 5,
   catalogue_name: fixtureName("Smallest 3 high door"),
@@ -1695,6 +1706,10 @@ async function routeRequest(request: Request): Promise<Response> {
       }) satisfies OpeningRecords,
     );
   }
+  if (url.pathname === "/v1/records/openings/sizes") {
+    const [, , depth = 1] = (url.searchParams.get("opening") ?? "").split("x").map(Number);
+    return json({ sizes: openingSizes(depth) } satisfies OpeningSizes);
+  }
   if (url.pathname === "/v1/records/openings/record") {
     const user = cookie(request, "__Host-squid_session");
     const follow = user === undefined ? undefined : recordFollow(user, SAVED_OPENING_ID);
@@ -1702,7 +1717,6 @@ async function routeRequest(request: Request): Promise<Response> {
       ...openingRecord(7, 70),
       record_id: follow === undefined ? null : SAVED_OPENING_ID,
       runners_up: [builds[1]],
-      neighbours: [openingRecord(6, 60), openingRecord(8, 80)],
       multi_size_records: [
         {
           record_id: 5,

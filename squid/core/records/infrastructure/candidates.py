@@ -176,13 +176,22 @@ class PostgresRecordCandidateRepository:
         )
 
     async def list_for_door_openings(
-        self, openings: Collection[Opening], orientations: Collection[str], *, edition: Edition
+        self,
+        openings: Collection[Opening],
+        orientations: Collection[str],
+        *,
+        edition: Edition,
+        pattern_slugs: Collection[str] = (),
     ) -> Sequence[CandidateBuild]:
         """Read fixed doors at any of `openings` and all potentially matching families."""
         fixed_domain = tuple_(Door.door_width, Door.door_height, func.coalesce(Door.door_depth, 1)).in_(openings)
+        patterns = (
+            Door.tags.any(TagAssignment.tag_id.in_(select(TagSlug.tag_id).where(TagSlug.slug == slug)))
+            for slug in pattern_slugs
+        )
         return tuple(
             candidate
-            for candidate in await self._families_and(fixed_domain, Door.orientation.in_(orientations))
+            for candidate in await self._families_and(fixed_domain, Door.orientation.in_(orientations), *patterns)
             if edition in candidate.editions and (candidate.door_opening is None or candidate.door_opening in openings)
         )
 

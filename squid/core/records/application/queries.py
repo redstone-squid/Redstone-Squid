@@ -46,7 +46,6 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.categories import CategoryIdentity, CategorySearch
 from squid.core.records.domain.holdings import BuildHoldings, MultiSizeRecordRef
-from squid.core.records.domain.regions.openings import DoorRegionResult
 from squid.core.tags.domain.models import TagLink
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid_i18n import current_localization
@@ -254,8 +253,8 @@ class PublicRecordQueryService:
 
         Expandable doors it compares are measured at its opening. `version` is `all_time`, a
         version ID or an alias name. Read as current, the
-        detail also has the record's release runs and, for a smallest door, its opening
-        regions. A current holder that left the public catalogue is left out while a
+        detail also has the record's release runs and, for a smallest door, the records over
+        many sizes that include it. A current holder that left the public catalogue is left out while a
         recompute is pending, as after a take-down. Raise `DataIntegrityError` when one is
         missing with no recompute pending, or when the record has no name.
         """
@@ -268,7 +267,6 @@ class PublicRecordQueryService:
             criteria = await uow.record_queries.list_criteria(record_id)
             contenders, tag_links = await _category_search(uow, result.category)
             pending = await uow.record_queries.refresh_pending(result.build_kind)
-            regions: DoorRegionResult | None = None
             wider: tuple[StoredMultiSizeRecord, ...] = ()
             identity = result.category
             door = door_category_lookup(identity)
@@ -278,25 +276,19 @@ class PublicRecordQueryService:
                 *ranking.tied_ids,
                 *(gap.build_id for gap in ranking.gaps),
             }
-            # Regions are compared at one release, so only that scope shows them.
             if (
                 current
                 and result.criterion is RecordCriterion.SMALLEST
                 and (query := DoorRecordQuery.comparing(identity, result.version_id)) is not None
                 and door is not None
             ):
-                publication = await uow.record_regions.current(query)
-                published = publication and publication.published
-                if published and published.version_id == result.version_id:
-                    regions = published.result
                 wider = tuple(
                     record
                     for record in await uow.multi_size_records.current((query,))
                     if record.span.contains(door.opening)
                     and (record.release and record.release.version_id) == result.version_id
                 )
-            sized = {*compared, *(regions.build_ids if regions else ())}
-            formulas = await uow.record_candidates.door_formulas(sized) if door is not None else {}
+            formulas = await uow.record_candidates.door_formulas(compared) if door is not None else {}
         named_ids = tuple(
             dict.fromkeys(
                 (
@@ -305,7 +297,6 @@ class PublicRecordQueryService:
                     *(gap.build_id for gap in ranking.gaps),
                     *(build_id for period in result.history for build_id in period.build_ids),
                     *(build_id for run in runs for build_id in run.holder_build_ids),
-                    *(regions.build_ids if regions else ()),
                 )
             )
         )
@@ -330,7 +321,6 @@ class PublicRecordQueryService:
             )
             for run in runs
         )
-        opening_regions = OpeningRegions.from_result(regions, by_id, formulas) if regions else None
         return replace(
             PublicRecordDetail.from_result(result, by_id, runs),
             tag_links=tag_links,
@@ -338,7 +328,6 @@ class PublicRecordQueryService:
             contenders=contenders and replace(contenders, version_id=result.version_id),
             changed_at=result.changed_at,
             refresh_pending=pending,
-            opening_regions=opening_regions if opening_regions and opening_regions.builds else None,
             multi_size_records=tuple(record.ref() for record in wider),
         )
 

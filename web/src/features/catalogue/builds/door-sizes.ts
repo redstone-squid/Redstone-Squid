@@ -109,13 +109,6 @@ export function scalingFacts({
   ];
 }
 
-/** A door's volume in blocks at the opening it is listed at, or at its only one. */
-export const volumeHere = ({ scaling, volume }: PublicBuildSummary): number | null => {
-  if (scaling?.kind === "tileable") return scaling.volume;
-  if (scaling?.kind === "expandable") return scaling.at?.volume ?? null;
-  return volume ?? null;
-};
-
 /** The opening an expandable door is listed at, which its page starts from. */
 export const listedOpening = ({ scaling }: PublicBuildSummary) =>
   scaling != null && "at" in scaling ? scaling.at?.opening : undefined;

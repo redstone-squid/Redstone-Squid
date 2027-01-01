@@ -44,7 +44,7 @@
   import HolderTimeline from "./HolderTimeline.svelte";
   import RecordHistoryChart from "./RecordHistoryChart.svelte";
   import ListPosition from "@/features/catalogue/ListPosition.svelte";
-  import OpeningRegions from "./OpeningRegions.svelte";
+  import OtherSizes from "./OtherSizes.svelte";
   import RecordFrontier from "./RecordFrontier.svelte";
   import {
     buildHref,
@@ -53,7 +53,7 @@
     holderBuild,
   } from "@/features/catalogue/builds/presentation";
   import { editionLabel, releaseNumber, releaseRangeText } from "@/features/catalogue/releases";
-  import { recordHref, recordReportHref } from "./presentation";
+  import { comparesSizes, recordHref, recordReportHref } from "./presentation";
   import { recordMeasurements, valueText } from "@/features/catalogue/measurements";
   import { tableLabels } from "@/features/catalogue/tables";
   import { tagListParts, linkPreview } from "@/features/catalogue/links";
@@ -81,7 +81,8 @@
    * frontier chart, such as with hydrated ones. The record's More menu holds Add to collection,
    * at `collectionHref` until `collections` enhances it, and Report, a form for saying another
    * build should hold it. `favourite`, `holderCollectionHref` and `holderCollections` do the
-   * same for the sole holder's actions. `variants` sits under the title and changes the category.
+   * same for the sole holder's actions. `variants` sits under the title and changes the category, and
+   * `sizes` is a smallest door's `RecordSizes`.
    */
   // With fewer past holders the list below says it all.
   const CHARTED_HOLDERS = 3;
@@ -97,6 +98,7 @@
     media?: Snippet;
     frontierChart?: Snippet;
     variants?: Snippet;
+    sizes?: Snippet;
     collectionHref?: string;
     /** The Add to collection picker, enhancing the More menu's link to `collectionHref`. */
     collections?: Snippet;
@@ -118,6 +120,7 @@
     media,
     frontierChart,
     variants,
+    sizes,
     collectionHref,
     collections,
     favourite,
@@ -455,11 +458,10 @@
       </List>
     </Section>
   {/if}
-  <OpeningRegions
-    {record}
-    recordScope={requestedScope === undefined
-      ? undefined
-      : { edition: record.edition, scope: requestedScope }}
+  <OtherSizes
+    sizes={comparesSizes(record) ? sizes : undefined}
+    spans={record.multi_size_records ?? []}
+    edition={record.edition}
   />
   {#if runsDiffer}
     <Section title={m.recordByRelease()}>

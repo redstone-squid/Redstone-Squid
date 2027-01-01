@@ -63,7 +63,12 @@ from squid.core.exports import ExportFormat
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.pagination import ChronologicalSort
 from squid.core.permissions.domain.catalogue import ACCOUNT_SELF_READ, RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
-from squid.core.records.application.doors.any_opening import OpeningRecordDetail, OpeningRecordQuery, OpeningRecords
+from squid.core.records.application.doors.any_opening import (
+    OpeningRecordDetail,
+    OpeningRecordQuery,
+    OpeningRecords,
+    OpeningSizes,
+)
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.queries import DoorPointQuery, DoorPointResult
 from squid.core.records.application.doors.region_publications import (
@@ -579,6 +584,37 @@ async def get_opening_record(
     return await BrowserViews(application, caller).opening_record(await application.opening_records.get(query), version)
 
 
+@get(
+    "/openings/sizes",
+    responses=responses(400, 404, 422, 503),
+    operation_id="records_opening_sizes",
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def list_opening_sizes(
+    application: Application,
+    caller: CurrentCaller,
+    opening: Annotated[str, QueryParameter(description="The opening to compare others with, such as 5x3 or 5x3x2.")],
+    pattern_slug: Annotated[list[str], QueryParameter(description="Every pattern of the category.", max_items=64)],
+    restriction_slug: Annotated[
+        list[str] | None, QueryParameter(description="Every restriction of the category.", max_items=64)
+    ] = None,
+    door_orientation: FromQuery[DoorOrientation] = "Door",
+    edition: FromQuery[Edition] = "Java",
+    version: RecordVersionParam = RecordVersionShortcut.ALL_TIME,
+) -> OpeningSizes:
+    """Return a category's smallest doors at other sizes, mostly those as deep as `opening`."""
+    query = OpeningRecordInput(
+        opening=opening,
+        pattern_slug=pattern_slug,
+        restriction_slug=restriction_slug or [],
+        door_orientation=door_orientation,
+        edition=edition,
+        version=version,
+    ).to_query()
+    return await application.opening_records.sizes(query)
+
+
 @dataclass
 class SavedOpeningRecord:
     record_id: int
@@ -762,6 +798,7 @@ router = Router(
         lookup_published_record,
         list_opening_records,
         get_opening_record,
+        list_opening_sizes,
         save_opening_record,
         recompute_record,
         inspect_record,

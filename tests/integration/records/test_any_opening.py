@@ -98,7 +98,11 @@ async def test_an_unsaved_opening_is_answered_then_saved(
     worker = computation(actor=WorkerActor(worker_name="test-worker"))
     await worker.rebuild(kinds=(BuildKind.DOOR,))
     openings = OpeningRecordService(
-        public_builds(factory), uow_factory=factory, lookups=anyio.CapacityLimiter(1), comparisons=TtlCache()
+        public_builds(factory),
+        uow_factory=factory,
+        lookups=anyio.CapacityLimiter(1),
+        comparisons=TtlCache(),
+        sizes=TtlCache(),
     )
 
     query = OpeningRecordQuery((7, 3, 1), ("woven",))
@@ -111,10 +115,14 @@ async def test_an_unsaved_opening_is_answered_then_saved(
     assert scaling.at is not None
     assert scaling.at.volume == 70
     assert [build.id for build in detail.runners_up] == [large]
-    assert [(each.category.opening, each.published, each.holders[0].id) for each in detail.neighbours] == [
-        ("6x3x1", True, fixed),
-        ("8x3x1", False, small),
+    # Every width an expandable door reaches is worked out, and the fixed door keeps its own.
+    sizes = {each.opening: each for each in (await openings.sizes(query)).sizes}
+    assert sizes[7, 3, 1].volume == 70
+    assert [(size.record_id is not None, size.holders[0].build_id) for size in (sizes[6, 3, 1], sizes[8, 3, 1])] == [
+        (True, fixed),
+        (False, small),
     ]
+    assert {height for _, height, _ in sizes} == {3}
     assert [span.catalogue_name.inline for span in detail.multi_size_records] == ["Smallest 3 high Woven Door"]
 
     filters = RecordListFilters(edition="Java", door_opening=DoorOpeningFilter.parse("7x3"))

@@ -15,6 +15,7 @@ import type {
   CategorySearch,
   NoHolderReason,
   OpeningRecord,
+  RecordView,
   PublicRecordSummary,
   RecordCriterion,
   RecordRelease,
@@ -97,6 +98,16 @@ export function openingHref(
     { recordScope },
   );
 }
+
+/** Whether a record's page shows its category's other sizes: it is a door's, decided on volume. */
+export const comparesSizes = ({
+  criterion,
+  contenders,
+}: Pick<RecordView, "criterion" | "contenders">): boolean =>
+  criterion === "smallest" &&
+  contenders?.category === "door" &&
+  contenders.opening != null &&
+  (contenders.pattern_slug ?? []).length > 0;
 
 /** Why nobody holds a record at an opening. */
 export const noHolderText = (reason: NoHolderReason): string =>
