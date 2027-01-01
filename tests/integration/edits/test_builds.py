@@ -637,11 +637,14 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     assert vote is not None
     assert vote.result is VoteSessionResult.CANCELLED
     await conversations(staff).post(submission_id, EntryKind.NOTE, "Probably fine once described")
-    await conversations(staff).post(submission_id, EntryKind.MESSAGE, "Say what it does", signed_as_staff=True)
+    await conversations(staff).post(
+        submission_id, EntryKind.MESSAGE, "Say what it does", field="description", signed_as_staff=True
+    )
     with pytest.raises(AuthorizationError):
         await conversations(owner).post(submission_id, EntryKind.NOTE, "Let me in")
     await conversations(owner).post(submission_id, EntryKind.MESSAGE, "On it")
     seen = await conversations(owner).timeline(submission_id)
+    assert [entry.field for entry in seen.entries] == [None, "description", None]
     # The author sees no note, and the signed reply names no one.
     assert [(entry.kind, entry.author is None) for entry in seen.entries] == [
         (EntryKind.EVENT, False),
