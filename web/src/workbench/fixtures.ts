@@ -994,6 +994,8 @@ export function buildDetailScenarios(): Record<"door" | "extender" | "flyingMach
         edit_mode: "propose",
         can_edit: false,
         can_change_category: false,
+        can_merge: false,
+        take_down_reasons: [],
         can_review: false,
         can_download_private_schematics: false,
         can_measure_timing: true,

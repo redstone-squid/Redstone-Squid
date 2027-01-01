@@ -247,12 +247,11 @@ class CatalogueReports:
 
         The build leaves the catalogue, and its conversation tells its maintainers the reasons and
         `message`. Reports of other kinds close too, since there is nothing left to fix. Undoing
-        the take-down from build history returns the build to review.
+        the take-down from build history returns the build to review. Needs `BUILD_SUBMISSION_REJECT`.
 
         Raises:
             BuildNotPublishedError: The build is not published, such as after another take-down.
         """
-        await self.permissions.require(self._actor, REPORT_RESOLVE)
         status = {
             "submission_status": BuildStatus.REJECTED.value,
             "take_down": True,

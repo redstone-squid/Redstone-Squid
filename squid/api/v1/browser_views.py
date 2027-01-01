@@ -33,6 +33,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_CREATE,
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_RECLASSIFY,
+    BUILD_SUBMISSION_REJECT,
 )
 from squid.core.records.application.doors.any_opening import OpeningRecordDetail
 from squid.core.records.application.metrics import PatternExample
@@ -247,6 +248,7 @@ class BrowserViews:
                 BUILD_SUBMISSION_CREATE,
                 BUILD_SUBMISSION_EDIT,
                 BUILD_SUBMISSION_RECLASSIFY,
+                BUILD_SUBMISSION_REJECT,
                 BUILD_SCHEMATIC_DOWNLOAD_PRIVATE,
                 BUILD_SCHEMATIC_MEASURE_TIMING,
             )
@@ -257,6 +259,7 @@ class BrowserViews:
                 is_moderator=BUILD_SUBMISSION_EDIT.name in allowed,
                 status=build.submission_status,
             )
+            may_reject = BUILD_SUBMISSION_REJECT.name in allowed
             # Reviews are decided on the submission, not the build.
             detail = replace(
                 detail,
@@ -264,6 +267,12 @@ class BrowserViews:
                     can_edit=edit_mode in {BuildEditMode.DIRECT, BuildEditMode.FIELD_DEPENDENT},
                     edit_mode=edit_mode,
                     can_change_category=BUILD_SUBMISSION_RECLASSIFY.name in allowed,
+                    can_merge=may_reject and BUILD_SUBMISSION_EDIT.name in allowed,
+                    take_down_reasons=[
+                        reason.code
+                        for reason in REASONS.values()
+                        if may_reject and reason.offered and ReasonUse.TAKE_DOWN in reason.uses
+                    ],
                     can_review=False,
                     can_download_private_schematics=BUILD_SCHEMATIC_DOWNLOAD_PRIVATE.name in allowed,
                     can_measure_timing=BUILD_SCHEMATIC_MEASURE_TIMING.name in allowed,

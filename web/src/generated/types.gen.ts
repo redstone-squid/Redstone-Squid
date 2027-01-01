@@ -666,6 +666,8 @@ export type BuildViewer = {
     edit_mode: BuildEditMode;
     can_edit: boolean;
     can_change_category: boolean;
+    can_merge: boolean;
+    take_down_reasons: Array<string>;
     can_review: boolean;
     can_download_private_schematics: boolean;
     can_measure_timing: boolean;

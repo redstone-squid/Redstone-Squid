@@ -443,6 +443,9 @@ class BuildViewer:
     edit_mode: BuildEditMode
     can_edit: bool
     can_change_category: bool
+    can_merge: bool
+    take_down_reasons: list[str]
+    """The reason codes the viewer may take the build down for; empty when they may not."""
     can_review: bool
     can_download_private_schematics: bool
     can_measure_timing: bool

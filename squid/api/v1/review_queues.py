@@ -278,8 +278,8 @@ async def resolve_reports(
     "/reports/builds/{build_id:int}/take-down",
     operation_id="catalogue_report_take_down",
     security=[WEB_WRITE, DEVICE],
-    guards=[requires(REPORT_RESOLVE)],
-    opt=contract(cli=transport_only(), scopes=(REPORT_RESOLVE.name,)),
+    guards=[requires(BUILD_SUBMISSION_REJECT)],
+    opt=contract(cli=transport_only(), scopes=(BUILD_SUBMISSION_REJECT.name,)),
     before_request=reserve_idempotent_before_request,
     status_code=204,
 )

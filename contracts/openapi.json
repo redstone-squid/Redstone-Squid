@@ -49694,7 +49694,7 @@
           "classification": "transport-only"
         },
         "x-required-api-scopes": [
-          "catalogue.report.resolve"
+          "build.submission.reject"
         ]
       }
     },
@@ -74766,6 +74766,15 @@
           "can_change_category": {
             "type": "boolean"
           },
+          "can_merge": {
+            "type": "boolean"
+          },
+          "take_down_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "can_review": {
             "type": "boolean"
           },
@@ -74799,9 +74808,11 @@
           "can_download_private_schematics",
           "can_edit",
           "can_measure_timing",
+          "can_merge",
           "can_review",
           "edit_mode",
-          "followed_account_subscription_ids"
+          "followed_account_subscription_ids",
+          "take_down_reasons"
         ],
         "title": "BuildViewer"
       },
