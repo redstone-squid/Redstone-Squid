@@ -2,15 +2,29 @@
 
 from collections.abc import Iterable
 
-from sqlalchemy import Text, any_, literal, or_, select
-from sqlalchemy.dialects.postgresql import ARRAY, insert
+from sqlalchemy import bindparam, text
+from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import DataIntegrityError
-from squid.core.records.domain.categories import CategoryIdentity, DoorShape, PatternShape
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.timeline_models import RecordCategory
 from squid.core.tags.models import TagDefinition
+
+_MATCHING_IDS = text("""
+    SELECT w.position, c.id
+    FROM jsonb_to_recordset(:wanted) AS w(
+        position integer, edition text, door_size text, extender_length integer, orientation text,
+        pattern_ids bigint[], pattern_names text[], restriction_ids bigint[], restriction_values jsonb
+    )
+    JOIN record_categories c USING (
+        edition, orientation, pattern_ids, pattern_names, restriction_ids, restriction_values
+    )
+    WHERE c.build_kind = :kind
+        AND coalesce(c.door_size, '') = coalesce(w.door_size, '')
+        AND coalesce(c.extender_length, -1) = coalesce(w.extender_length, -1)
+""").bindparams(bindparam("wanted", type_=JSONB))
 
 
 async def category_ids(
@@ -23,16 +37,17 @@ async def category_ids(
     wanted = set(identities)
     if not wanted:
         return {}
-    # Reading every category of the wanted door sizes beats matching nine columns per identity. Doors have
-    # around 100,000 categories, so read plain columns: loading objects takes several times longer.
-    sizes = list({each.shape.size for each in wanted if isinstance(each.shape, DoorShape | PatternShape)})
+    ordered = list(wanted)
+    # Match in the database, because a kind can have around 100,000 categories and a batch can name
+    # them all. The coalesced columns are nullable, and "is not distinct from" can't use a hash join.
     rows = await session.execute(
-        select(RecordCategory.__table__).where(
-            RecordCategory.build_kind == kind,
-            or_(RecordCategory.door_size.is_(None), RecordCategory.door_size == any_(literal(sizes, ARRAY(Text)))),
-        )
+        _MATCHING_IDS,
+        {
+            "kind": kind.value,
+            "wanted": [RecordCategory.values(each) | {"position": position} for position, each in enumerate(ordered)],
+        },
     )
-    found = {RecordCategory.identity_from(row): row.id for row in rows}
+    found = {ordered[position]: id_ for position, id_ in rows}
     missing = sorted(wanted - found.keys())
     if missing and create:
         trapdoor = await session.scalar(TagDefinition.trapdoor_id())
