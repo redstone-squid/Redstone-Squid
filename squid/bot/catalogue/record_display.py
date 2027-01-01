@@ -112,7 +112,8 @@ def _comparison_rule(criterion: RecordCriterion, kind: BuildKind | None) -> ui.T
     if kind is BuildKind.FLYING_MACHINE:
         if criterion is RecordCriterion.SMALLEST:
             return tr(t"record-rule-smallest-flight = Lowest volume, then highest speed, then earliest completion.")
-        return tr(t"record-rule-fastest-flight = Highest speed, then lowest volume, then earliest completion.")
+        if criterion is RecordCriterion.FASTEST:
+            return tr(t"record-rule-fastest-flight = Highest speed, then lowest volume, then earliest completion.")
     match criterion:
         case RecordCriterion.FRONTIER:
             return tr(

@@ -3902,13 +3902,13 @@ notifications-frontier-displaced = Displaced { $displaced }
 
 notifications-frontier-improved = New frontier point · { $performance }
 
-notifications-frontier-performance = { $volume } blocks · { $ticks } gt
+notifications-frontier-performance = { $volume } blocks · { $speed }
 
 notifications-frontier-restored = Now on the frontier · { $performance }
 
 notifications-frontier-unknown-timing = { $volume } blocks · Timing unknown
 
-notifications-frontier-unknown-volume = Volume unknown · { $ticks } gt
+notifications-frontier-unknown-volume = Volume unknown · { $speed }
 
 notifications-inbox-empty = Your inbox is empty
 

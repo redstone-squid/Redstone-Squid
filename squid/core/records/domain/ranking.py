@@ -97,10 +97,6 @@ def _resolve_volume(candidates: Iterable[Candidate], criterion: RecordCriterion,
 
 
 def _fastest(contest: RecordContest, methods: Sequence[str]) -> RecordContest:
-    if RecordFact.SPEED in methods:
-        contest.active = [c for c in contest.active if c.pace is not None]
-        contest.keep_best(RecordFact.SPEED, lambda c: c.pace)
-        return contest
     timings = {c.entrant_id: values for c in contest.active if (values := ranked_timings(c, methods)) is not None}
     contest.keep_fastest(timings, methods)
     return contest

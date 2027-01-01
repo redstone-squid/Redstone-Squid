@@ -3,6 +3,7 @@ from functools import partial
 from unittest.mock import create_autospec
 
 import anyio
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -15,6 +16,7 @@ from squid.core.pagination import FIRST_PAGE
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.queries import PublicRecordQueryService, RecordBuildReader
 from squid.core.records.application.read_models import RecordListFilters
+from squid.core.records.domain import RecordCriterion
 from squid.core.schematics.domain.flight import Flight, MovementMode
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
@@ -81,12 +83,22 @@ async def test_a_two_way_machine_also_holds_one_way_records(
     found = {
         listed.record.name.inline: (listed.record.holder_build_ids, listed.record.metrics["speed"].display)
         for listed in page.items
+        if listed.record.criterion is not RecordCriterion.FRONTIER
     }
     assert found == {
         "Smallest Horizontal Flying Machine": ((two_way_id,), "2 b/s"),
         "Fastest Horizontal Flying Machine": ((fastest_id,), "5 b/s"),
         "Smallest 2-way Horizontal Flying Machine": ((two_way_id,), "1.25 b/s"),
         "Fastest 2-way Horizontal Flying Machine": ((two_way_id,), "1.25 b/s"),
+    }
+    # The middle machine is bigger than the smallest one and no faster.
+    assert {
+        listed.record.category.shape.orientation: [(p.volume, p.timings, p.holder_ids) for p in frontier.points]
+        for listed in page.items
+        if (frontier := listed.record.result.frontier) is not None
+    } == {
+        Flight.HORIZONTAL: [(8, (10,), (two_way_id,)), (36, (4,), (fastest_id,))],
+        Flight.HORIZONTAL_2_WAY: [(8, (16,), (two_way_id,))],
     }
 
     async with factory() as uow:
@@ -135,6 +147,12 @@ async def test_a_two_way_machine_also_holds_one_way_records(
             assert search.flight is not None
             assert {build.id for build in builds.items} == {
                 id_ for id_, modes in flown.items() if search.flight in Flight.paces(modes)
+            }
+            measured = await uow.build_queries.measured(search.filters)
+            assert {build.id: build.time for build in measured.builds} == {
+                build.id: pytest.approx(float(Flight.paces(flown[build.id])[search.flight]))
+                for build in (two_way, bigger, fastest)
+                if search.flight in Flight.paces(flown[build.id])
             }
         choices = await uow.record_queries.record_category_choices(
             filters=RecordListFilters(build_kinds=(BuildKind.FLYING_MACHINE,))

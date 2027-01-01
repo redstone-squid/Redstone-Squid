@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Literal, Protocol, Self
 from uuid import UUID
 
+from squid.core.builds.application.durations import TICKS_PER_SECOND
 from squid.core.builds.application.queries import BuildQueries, PublicBuildSummary
 from squid.core.builds.domain.models import BuildKind, PublicBuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
@@ -283,12 +284,18 @@ def preview_record(
     if proposed.frontier is not None:
         facts = tuple(RecordFact(method.value) for method in timing_methods(kind))
         numbers = {name: value for name, (value, _) in mine.items() if isinstance(value, int)}
+        speed, _ = mine.get("speed", (None, None))
+        timings = (
+            (TICKS_PER_SECOND / speed,)
+            if isinstance(speed, int | float)
+            else tuple(numbers.get(_FACT_METRICS[fact]) for fact in facts)
+        )
         frontier = FrontierImpact.compare(
             build_id,
             existing.frontier if existing else None,
             proposed.frontier,
             facts,
-            FrontierPoint(numbers.get("volume"), tuple(numbers.get(_FACT_METRICS[fact]) for fact in facts), (), ()),
+            FrontierPoint(numbers.get("volume"), timings, (), ()),
         )
         return PreviewRecord(
             record_id,

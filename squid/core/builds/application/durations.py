@@ -14,7 +14,7 @@ class TimeUnit(StrEnum):
     SECONDS = "seconds"
 
     @classmethod
-    def for_timings(cls, ticks: Iterable[int | None]) -> TimeUnit:
+    def for_timings(cls, ticks: Iterable[float | None]) -> TimeUnit:
         """Choose one unit for timings shown together, such as a build's opening and closing.
 
         Redstone builders compare short timings tick by tick, so game ticks are the default.
@@ -24,7 +24,7 @@ class TimeUnit(StrEnum):
         longest = max((value for value in ticks if value is not None), default=0)
         return cls.SECONDS if longest > 3 * TICKS_PER_SECOND else cls.GAME_TICKS
 
-    def text(self, ticks: int) -> Text:
+    def text(self, ticks: float) -> Text:
         """Format a timing in this unit. Seconds are exact, since a tick is 0.05 s."""
         if self is TimeUnit.SECONDS:
             seconds = Decimal(ticks) / TICKS_PER_SECOND

@@ -6,7 +6,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Self
 
-from squid.core.builds.application.durations import TimeUnit
+from squid.core.builds.application.durations import TICKS_PER_SECOND, TimeUnit
 from squid.core.builds.application.queries import PublicBuildCreator, PublicBuildPreview, PublicBuildSummary
 from squid.core.builds.domain.models import PublicBuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
@@ -50,6 +50,11 @@ class RecordMetric:
         else:
             display = TimeUnit.for_timings([int(value)]).text(int(value))
         return cls(value, unit, display.resolve())
+
+    @classmethod
+    def from_pace(cls, pace: float) -> Self:
+        """The speed of a flying machine that takes `pace` game ticks per block."""
+        return cls.render(TICKS_PER_SECOND / pace, MetricUnit.BLOCKS_PER_SECOND)
 
 
 def snapshot_values(kind: str, snapshot: Mapping[str, object]) -> Iterator[tuple[str, int | float | str, MetricUnit]]:

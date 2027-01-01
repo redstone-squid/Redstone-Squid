@@ -27,6 +27,7 @@ from sqlalchemy.orm import contains_eager, joinedload, load_only
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.accounts.models import Account, CreatorAlias
+from squid.core.builds.application.durations import TICKS_PER_SECOND
 from squid.core.builds.application.queries import (
     COLLABORATORS_SHOWN,
     BuildAccess,
@@ -352,6 +353,8 @@ class PostgresBuildQueries:
             ),
             (Extender.build_id.is_not(None) & ~Extender.retraction_time_approximate, Extender.retraction_time),
         )
+        if filters.flight is not None:
+            time = TICKS_PER_SECOND / best_movement("speed", filters.flight, filters.measurements)
         rows = await self._active_session().execute(
             await self._listing(
                 _catalogue_listing()

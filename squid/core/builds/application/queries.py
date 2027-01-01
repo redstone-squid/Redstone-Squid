@@ -175,13 +175,14 @@ class PublicBuildDimensions:
 class MeasuredBuild:
     """A build's exact volume in blocks and first timing in game ticks, the measures of a frontier.
 
-    `time` is the opening time of a door or entrance and the retraction time of an extender.
+    `time` is the opening time of a door or entrance, the retraction time of an extender, and the
+    game ticks per block of a flying machine.
     """
 
     id: int
     name: str
     volume: int
-    time: int
+    time: float
 
 
 @dataclass(frozen=True, slots=True)

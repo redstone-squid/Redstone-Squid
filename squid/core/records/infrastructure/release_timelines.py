@@ -479,7 +479,7 @@ def _change(
     revived: bool,
     frontier: bool,
     frontier_baselined: bool,
-    entrants: Sequence[tuple[int, int | None, tuple[int | None, ...]]],
+    entrants: Sequence[tuple[int, int | None, tuple[float | None, ...]]],
 ) -> tuple[RecordChangeKind, tuple[int, ...], tuple[int, ...], tuple[FrontierGain, ...]] | None:
     """Classify one scope's change, keeping the per-record publication's rules."""
     previous = old.ranking.holder_ids if old is not None else ()
@@ -506,7 +506,7 @@ def _change(
 
 async def _last_frontier_entrants(
     session: AsyncSession, record_ids: Collection[int]
-) -> dict[int, tuple[tuple[int, int | None, tuple[int | None, ...]], ...]]:
+) -> dict[int, tuple[tuple[int, int | None, tuple[float | None, ...]], ...]]:
     """Return the performances each record last awarded, for frontier records that revive.
 
     A revived frontier record has no previous result, so builds regaining a
@@ -532,7 +532,7 @@ async def _last_frontier_entrants(
         .join(TimelineOutcome, TimelineOutcome.id == TimelinePublishedOutcome.outcome_id)
         .where(Record.id == any_(literal(list(record_ids), type_=ARRAY(BigInteger))))
     )
-    entrants: dict[int, set[tuple[int, int | None, tuple[int | None, ...]]]] = defaultdict(set)
+    entrants: dict[int, set[tuple[int, int | None, tuple[float | None, ...]]]] = defaultdict(set)
     for record_id, payload in rows:
         if (frontier := RecordResult.from_payload(payload).frontier) is not None:
             entrants[record_id].update(

@@ -97,7 +97,9 @@ class RecordCalculator:
                 if scaled or criterion is RecordCriterion.FRONTIER:
                     door = evaluation
             if criterion is RecordCriterion.FRONTIER:
-                if not category.dimensions or (kind is BuildKind.DOOR and door is None):
+                if kind is not BuildKind.FLYING_MACHINE and (
+                    not category.dimensions or (kind is BuildKind.DOOR and door is None)
+                ):
                     continue
                 record = compute_frontier_record(category, version_id, self._formatter, door, methods, history=history)
                 if record.ranking or include_empty:

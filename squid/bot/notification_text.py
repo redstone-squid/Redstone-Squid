@@ -1,10 +1,13 @@
 """Shared notification summaries and details for DMs and the inbox."""
 
 import squid_ui as ui
+from squid.core.builds.application.durations import TimeUnit
+from squid.core.builds.domain.models import BuildKind
 from squid.core.conversations.domain import EventKind
 from squid.core.conversations.reasons import REASONS
 from squid.core.i18n import tr
 from squid.core.notifications.domain import NotificationKind, NotificationMessage, NotifiedBuild
+from squid.core.records.application.metrics import RecordMetric
 from squid.core.records.domain.events import FrontierGainKind
 from squid.core.records.domain.frontier import Performance
 from squid.core.records.domain.models import RecordVersionShortcut
@@ -101,14 +104,19 @@ def notification_summary(message: NotificationMessage, *, opening: bool = True) 
                     return tr(t"notifications-case-reply-submitter = The submitter wrote about {build}.")
 
 
-def _performance_text(point: Performance) -> Text:
+def _performance_text(point: Performance, build_kind: str | None) -> Text:
     volume = point.volume
-    ticks = point.timings[0] if point.timings else None
-    if volume is None:
-        return tr(t"notifications-frontier-unknown-volume = Volume unknown · {ticks} gt")
-    if ticks is None:
+    timing = point.timings[0] if point.timings else None
+    if timing is None:
         return tr(t"notifications-frontier-unknown-timing = {volume} blocks · Timing unknown")
-    return tr(t"notifications-frontier-performance = {volume} blocks · {ticks} gt")
+    speed = (
+        Text(RecordMetric.from_pace(timing).display)
+        if build_kind == BuildKind.FLYING_MACHINE
+        else TimeUnit.GAME_TICKS.text(timing)
+    )
+    if volume is None:
+        return tr(t"notifications-frontier-unknown-volume = Volume unknown · {speed}")
+    return tr(t"notifications-frontier-performance = {volume} blocks · {speed}")
 
 
 def notification_details(message: NotificationMessage) -> Text:
@@ -141,7 +149,7 @@ def notification_lines(message: NotificationMessage) -> list[Text]:
             title = record.title
             lines.append(md_tr(t"notifications-record-detail = • {title}"))
         for gain in record.frontier_gains[:2]:
-            performance = _performance_text(gain.point)
+            performance = _performance_text(gain.point, record.build_kind)
             match gain.kind:
                 case FrontierGainKind.IMPROVED:
                     lines.append(tr(t"notifications-frontier-improved = New frontier point · {performance}"))
@@ -150,7 +158,9 @@ def notification_lines(message: NotificationMessage) -> list[Text]:
                 case FrontierGainKind.ATTRIBUTED:
                     lines.append(tr(t"notifications-frontier-attributed = Holder credit updated · {performance}"))
             if gain.displaced:
-                performances = [strikethrough(_performance_text(former)) for former in gain.displaced[:2]]
+                performances = [
+                    strikethrough(_performance_text(former, record.build_kind)) for former in gain.displaced[:2]
+                ]
                 if len(gain.displaced) > 2:
                     performances.append(Text("…"))
                 displaced = Text.join(", ", performances)

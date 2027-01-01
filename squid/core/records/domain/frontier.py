@@ -17,7 +17,7 @@ def volume_rank(volume: int | None) -> tuple[bool, int]:
     return volume is None, volume or 0
 
 
-def timing_rank(timings: Sequence[int | None]) -> tuple[tuple[bool, int], ...]:
+def timing_rank(timings: Sequence[float | None]) -> tuple[tuple[bool, float], ...]:
     """Sort timings in priority order, with unknowns after all measured values."""
     return tuple((value is None, value or 0) for value in timings)
 
@@ -27,7 +27,8 @@ class Performance:
     """The measured volume and ranked timings of a frontier point."""
 
     volume: int | None
-    timings: tuple[int | None, ...]
+    timings: tuple[float | None, ...]
+    """In game ticks. A flying machine has one, its game ticks per block."""
 
     def dominates(self, other: Performance) -> bool:
         return (
@@ -42,7 +43,8 @@ class FrontierPoint:
     """Configurations achieving one undominated performance at this opening."""
 
     volume: int | None
-    timings: tuple[int | None, ...]
+    timings: tuple[float | None, ...]
+    """In game ticks. A flying machine has one, its game ticks per block."""
     holder_ids: tuple[int, ...]
     tied_ids: tuple[int, ...]
 
@@ -75,7 +77,7 @@ def resolve_frontier(candidates: Iterable[Candidate], methods: Sequence[str]) ->
     """
     measured: dict[int, list[Candidate]] = defaultdict(list)
     bounded: list[Candidate] = []
-    timings: dict[int, tuple[int | None, ...]] = {}
+    timings: dict[int, tuple[float | None, ...]] = {}
     for candidate in candidates:
         values = ranked_timings(candidate, methods)
         if candidate.fixed_volume is not None:
@@ -162,7 +164,7 @@ def reconstruct_frontier_history(candidates: Iterable[Candidate], methods: Seque
             by_date[candidate.completion_at].append(candidate)
     periods: list[HolderPeriod] = []
     # The timing rank of each period's performance, by the same index.
-    ranks: list[tuple[tuple[bool, int], ...]] = []
+    ranks: list[tuple[tuple[bool, float], ...]] = []
     volumes: list[tuple[bool, int]] = []
     active: dict[tuple[bool, int], int] = {}
     for date, batch in sorted(by_date.items()):

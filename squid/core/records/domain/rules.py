@@ -20,5 +20,5 @@ def record_criteria(kind: BuildKind) -> tuple[RecordCriterion, ...]:
     if kind is BuildKind.EXTENDER:
         return shared
     if kind is BuildKind.FLYING_MACHINE:
-        return (RecordCriterion.SMALLEST, RecordCriterion.FASTEST)
+        return (RecordCriterion.SMALLEST, RecordCriterion.FASTEST, RecordCriterion.FRONTIER)
     return (RecordCriterion.FIRST, RecordCriterion.SMALLEST)

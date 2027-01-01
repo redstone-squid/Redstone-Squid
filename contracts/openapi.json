@@ -82120,7 +82120,7 @@
             "items": {
               "oneOf": [
                 {
-                  "type": "integer"
+                  "type": "number"
                 },
                 {
                   "type": "null"
@@ -83551,7 +83551,7 @@
             "type": "integer"
           },
           "time": {
-            "type": "integer"
+            "type": "number"
           }
         },
         "type": "object",
@@ -87195,7 +87195,7 @@
             "items": {
               "oneOf": [
                 {
-                  "type": "integer"
+                  "type": "number"
                 },
                 {
                   "type": "null"

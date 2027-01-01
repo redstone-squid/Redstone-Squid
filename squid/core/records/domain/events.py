@@ -28,7 +28,7 @@ class FrontierGain:
         cls,
         previous: Sequence[FrontierPoint],
         current: Sequence[FrontierPoint],
-        previous_eligible: Iterable[tuple[int, int | None, tuple[int | None, ...]]],
+        previous_eligible: Iterable[tuple[int, int | None, tuple[float | None, ...]]],
     ) -> tuple[FrontierGain, ...]:
         """Classify a gain from the previous publication, including its beaten entrants."""
         old = {point.performance: set(point.holder_ids) for point in previous}

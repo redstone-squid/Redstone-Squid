@@ -196,6 +196,8 @@ class NotifiedRecord:
     edition: Edition = "Java"
     version_id: int | None = None
     """The release a link opens, or None for all-time."""
+    build_kind: str | None = None
+    """Null in notifications stored before records named it."""
 
     @property
     def title(self) -> str:
@@ -218,6 +220,7 @@ class _StoredRecord(BaseModel):
     # record page redirects a link with the wrong edition anyway.
     edition: Edition = "Java"
     version_id: int | None = None
+    build_kind: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -322,6 +325,7 @@ class NotificationMessage:
                 record.frontier_gains,
                 record.edition,
                 record.version_id,
+                record.build_kind,
             )
             for record in stored.records
         )

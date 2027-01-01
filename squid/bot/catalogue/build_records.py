@@ -323,6 +323,8 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
                 fact = RECORD_FACTS[method]
                 if ticks is None:
                     parts.append(tr(t"record-frontier-unknown-timing = {fact} unknown"))
+                elif method is RecordFact.SPEED:
+                    parts.append(Text(RecordMetric.from_pace(ticks).display))
                 else:
                     parts.append(unit.text(ticks) if index == 0 else Text(t"{fact} {unit.text(ticks)}"))
             return Text.join(" · ", parts)
