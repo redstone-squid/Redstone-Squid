@@ -65,6 +65,8 @@ _SHOWN_VARIANTS = 3
 _KIND_SCOPES = {"record": SearchScope.RECORDS, "span": SearchScope.RECORDS, "build": SearchScope.BUILDS}
 _PUBLIC_BUILD_STATUSES = frozenset({"approved"})
 _SEMANTIC_WARNING = "Semantic search is temporarily unavailable; showing lexical results."
+_BUILD_ID_SCORE = 1_000.0
+"""Added for the build whose ID was searched. Above any score its text can earn."""
 logger = logging.getLogger(__name__)
 
 
@@ -134,6 +136,7 @@ class PostgresSearchBackend(SearchBackend):
     """Filter search documents and choose the order in which ResultPager pages them.
 
     Unquoted words also match indexed close spellings, looked up once per search.
+    A query that is only a number also matches the build with that ID and ranks it first.
     An explicit field sort orders all matches by that field. With no sort and no
     positive text to rank, matches use title order. Otherwise, full-text rank
     selects candidates with exact headings first. Record searches add records
@@ -269,7 +272,10 @@ class PostgresSearchBackend(SearchBackend):
             return None
         exact = SearchDocument.heading_terms == sorted(set(terms(text)))
         # Above any sum of word matches, since a query longer than 16 words adds none.
-        return sql_cast(score + case((exact, 100.0), else_=0.0), Double)
+        score = score + case((exact, 100.0), else_=0.0)
+        if query.build_id is not None:
+            score = score + case((_has_build_id(query.build_id), _BUILD_ID_SCORE), else_=0.0)
+        return sql_cast(score, Double)
 
     @override
     async def histogram(self, request: SearchRequest, query: SearchQuery, field: str) -> list[tuple[int, int, int]]:
@@ -329,11 +335,17 @@ class PostgresSearchBackend(SearchBackend):
         Retired records only match a query that mentions `record_state`. Records that cover many
         sizes never match; `_with_spans` adds them.
         """
-        return visible_documents(
-            request.scope,
-            statuses=request.visible_statuses,
-            include_retired=mentions_field(query, "record_state"),
-        ) & compile_query(query, expansion or TermExpansion())
+        matched = compile_query(query, expansion or TermExpansion())
+        if query.build_id is not None:
+            matched = or_(matched, _has_build_id(query.build_id))
+        return (
+            visible_documents(
+                request.scope,
+                statuses=request.visible_statuses,
+                include_retired=mentions_field(query, "record_state"),
+            )
+            & matched
+        )
 
     async def _with_spans(
         self, session: AsyncSession, request: SearchRequest, query: SearchQuery, expansion: TermExpansion
@@ -522,6 +534,11 @@ class PostgresSearchBackend(SearchBackend):
             branches[RankingBranch.FULL_TEXT] = await self._candidate_rows(
                 session, predicate, score.desc(), heading_terms, limit=limit, score=score
             )
+        if query.build_id is not None:
+            # Look the build up by itself, since text matches could fill the other branches.
+            branches[RankingBranch.BUILD_ID] = await self._candidate_rows(
+                session, predicate & _has_build_id(query.build_id), SearchDocument.id.asc(), heading_terms
+            )
         if record_query and heading_terms:
             # A holder can match the same words as a category. Prefer records whose own
             # heading has every word, and among those the most general category.
@@ -582,6 +599,8 @@ class PostgresSearchBackend(SearchBackend):
                 score *= 1.25
             if RankingBranch.RECORD_TITLE in found:
                 score *= 1.12
+            if RankingBranch.BUILD_ID in found:
+                score += _BUILD_ID_SCORE
             ranked[key] = RankedCandidate(key, score, tuple(found))
         return ranked, warnings, bounded
 
@@ -697,6 +716,10 @@ def visible_documents(
     if scope is not SearchScope.BUILDS and not include_retired:
         predicate &= or_(kind != "record", SearchDocument.status == "current")
     return predicate
+
+
+def _has_build_id(build_id: int) -> ColumnElement[bool]:
+    return and_(SearchDocument.resource_kind == "build", SearchDocument.source_key == str(build_id))
 
 
 def _visible_builds(statuses: frozenset[str]) -> ColumnElement[bool]:

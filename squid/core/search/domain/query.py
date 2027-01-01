@@ -6,6 +6,7 @@ clauses into a tree. The parser resolves each field name to its definition and
 converts values before the backend compiles the tree into a filter.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
@@ -183,6 +184,14 @@ class SearchQuery:
 
     expression: QueryExpression | None
     normalized: str
+
+    @property
+    def build_id(self) -> int | None:
+        """The build ID when the whole query is one, such as `1234` or `#1234`."""
+        if not isinstance(self.expression, TextExpression) or self.expression.phrase:
+            return None
+        number = re.fullmatch(r"#?([0-9]{1,18})", self.expression.value)
+        return int(number[1]) if number else None
 
 
 @dataclass(frozen=True, slots=True)

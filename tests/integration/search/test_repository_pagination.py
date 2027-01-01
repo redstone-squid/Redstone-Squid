@@ -27,6 +27,7 @@ from squid.core.search.domain import (
 from squid.core.search.infrastructure import results
 from squid.core.search.infrastructure.documents import SearchProjection
 from squid.core.search.infrastructure.projection import SearchProjectionRepository
+from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import transact
@@ -329,6 +330,31 @@ async def test_ranked_matches_preserve_spelling_and_field_evidence(
     for query, method in (("doubleextender", "split"), ("semi hipster", "joined")):
         (compound,) = (await search(backend, request(query))).hits
         assert any(match.method == method for match in compound.evidence.matches)
+
+
+async def test_a_searched_build_id_leads_its_text_matches(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with migrated_session_factory.begin() as session:
+        await _index(session, "build", "1", "42", status="approved")
+        await _index(session, "build", "42", "Piston door", status="approved")
+        await _index(session, "build", "43", "Pending door", status="pending")
+    backend = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+
+    async def found(query: str) -> list[str]:
+        return [hit.source_id for hit in (await search(backend, request(query))).hits]
+
+    assert await found("#42") == ["42", "1"]
+    assert await found('"42"') == ["1"]
+    assert await found("43") == []
+
+    # Build listings order the same matches with SQL instead of a ranked pool.
+    async with migrated_session_factory() as session:
+        listing = PostgresSearchBackend(lambda: session)
+        score = await listing.match_score(request("42"))
+        assert score is not None
+        keys = (await listing.matching_keys(request("42"))).order_by(score.desc())
+        assert (await session.scalars(keys)).all() == ["42", "1"]
 
 
 async def test_width_histogram_counts_each_matching_document_once_per_bin(

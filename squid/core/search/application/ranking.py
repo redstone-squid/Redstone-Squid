@@ -14,6 +14,7 @@ from squid.core.search.domain import FreeTextWeight, SearchEvidence
 class RankingBranch(StrEnum):
     """Where the candidate came from, retained for grouping and record ordering."""
 
+    BUILD_ID = "build_id"
     RECORD_TITLE = "record_title"
     EXACT = "exact"
     FULL_TEXT = "full_text"
