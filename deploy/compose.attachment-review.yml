@@ -1,6 +1,9 @@
 # One-time import only. Serving containers read private originals from the artifact store.
 services:
   migrate:
+    environment:
+      # The migration service has no telemetry endpoint, and the importer validates worker settings.
+      SQUID_OBSERVABILITY_ENABLED: "false"
     volumes:
       - ${ATTACHMENT_REVIEW_ARCHIVE:?Set the archive directory}/retained-files.jsonl:/archive/retained-files.jsonl:ro
       - ${ATTACHMENT_REVIEW_ARCHIVE:?Set the archive directory}/retained-files:/archive/retained-files:ro
