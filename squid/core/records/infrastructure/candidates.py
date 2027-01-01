@@ -496,8 +496,11 @@ def extender_candidate(
     )
 
 
-_FLIGHT_RESTRICTIONS = frozenset({"no_slime_or_honey", "no_sticky_piston_blocks", "no_entities"})
-"""The restrictions that flying machine records are kept for. All are measured from the schematic."""
+_FLIGHT_RESTRICTIONS = frozenset({"no_slime_or_honey", "no_sticky_piston_blocks"})
+"""The restrictions that flying machine records are kept for, both measured from the schematic.
+
+No Entities is left out because nearly every machine meets it.
+"""
 
 
 def flying_machine_candidate(

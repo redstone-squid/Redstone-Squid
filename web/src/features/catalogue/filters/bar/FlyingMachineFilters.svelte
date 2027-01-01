@@ -46,9 +46,5 @@
     </FilterPill>
   {/each}
 </FilterRow>
-<RestrictionRow
-  {bar}
-  types={["component", "miscellaneous"]}
-  popular={["slimeless", "push-only", "no-entities"]}
-/>
+<RestrictionRow {bar} types={["component", "miscellaneous"]} popular={["slimeless", "push-only"]} />
 <FilterRow><MoreFilters {bar} /></FilterRow>
