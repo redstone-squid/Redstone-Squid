@@ -61,15 +61,19 @@ def restriction_combinations(
         for selected_groups in combinations(groups, size):
             if per_tile and not any(group[0].per_tile for group in selected_groups):
                 continue
-            keys = {group[0].stable_key for group in selected_groups}
-            if len(keys - {OFFICIAL_TAGS.trapdoor.key}) > max_size:
-                continue
-            if len(keys & OFFICIAL_TAGS.expansion_keys) > 1:
-                continue
-            # A stronger tier already says everything the weaker one would add.
-            if keys & OFFICIAL_TAGS.broader_keys(keys):
-                continue
-            yield from product(*selected_groups)
+            if can_combine([group[0] for group in selected_groups], max_size=max_size):
+                yield from product(*selected_groups)
+
+
+def can_combine(tags: Iterable[CandidateTag], *, max_size: int) -> bool:
+    """Whether a generated category may ask for all of `tags`: at most `max_size` besides trapdoor, none redundant."""
+    keys = {tag.stable_key for tag in tags}
+    return (
+        len(keys - {OFFICIAL_TAGS.trapdoor.key}) <= max_size
+        and len(keys & OFFICIAL_TAGS.expansion_keys) <= 1
+        # A stronger tier already says everything the weaker one would add.
+        and not keys & OFFICIAL_TAGS.broader_keys(keys)
+    )
 
 
 def decisive_combinations(
@@ -106,12 +110,7 @@ def decisive_combinations(
                 group = groups[index]
                 if per_tile and not selected and not group[0].per_tile:
                     break
-                keys = {tag.stable_key for tag in (*selected, group[0])}
-                if (
-                    len(keys - {OFFICIAL_TAGS.trapdoor.key}) > max_size
-                    or len(keys & OFFICIAL_TAGS.expansion_keys) > 1
-                    or keys & OFFICIAL_TAGS.broader_keys(keys)
-                ):
+                if not can_combine((*selected, group[0]), max_size=max_size):
                     continue
                 for choice, meets in zip(group, meeting[index], strict=True):
                     combination, masks = (*selected, choice), (*met, meets)

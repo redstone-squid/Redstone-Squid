@@ -73,6 +73,9 @@ class PatternShape:
         return f"{width}x{height}" + (f"x{depth}" if depth != 1 else "")
 
 
+type CategoryShape = DoorShape | ExtenderShape | PatternShape
+
+
 @dataclass(frozen=True, slots=True)
 class CategorySearch:
     """The listing filters of one record category, for links to its builds and records.
@@ -117,7 +120,7 @@ class CategoryIdentity:
     Identities sort in an arbitrary but stable order, for deterministic batches.
     """
 
-    shape: DoorShape | ExtenderShape | PatternShape
+    shape: CategoryShape
     restriction_ids: tuple[int, ...] = ()
     restriction_values: tuple[tuple[int, str, str], ...] = ()
     edition: Edition = "Java"

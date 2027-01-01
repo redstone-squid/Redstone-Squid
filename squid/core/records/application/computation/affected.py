@@ -19,76 +19,90 @@ used has nothing to retire, so leaving it out of "before" at worst recomputes
 categories that come out unchanged.
 """
 
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from collections.abc import Collection, Iterator
 
-from squid.core.records.application.computation.results import CategoryTable
-from squid.core.records.application.computation.snapshots import PriorPublication
+from squid.core.records.application.candidates import CandidateBuild, serialize_category_value
+from squid.core.records.application.computation.brackets import CategoryMembers, ScopePool
 from squid.core.records.domain.categories import CategoryIdentity
 
 type Limit = tuple[int, str]
 """A restriction tag ID and a serialized value some build in the scope has."""
 
 
-@dataclass(frozen=True, slots=True)
-class ScopeCategories:
-    """Every category in one version scope, and where its limits and sizes came from.
+class ScopeChanges:
+    """What a batch of changed builds can affect in one pool of builds.
 
-    `limits` maps each build that contributes limits to the values it
-    contributes. Families contribute only when they project onto some size.
-    `fixed_categories` maps each fixed build to its unrestricted category.
+    `live` holds the scope's published categories, and is empty for releases outside every
+    catalogue scope.
     """
 
-    version_id: int | None
-    categories: CategoryTable
-    limits: Mapping[int, frozenset[Limit]]
-    fixed_categories: Mapping[int, CategoryIdentity]
-    requested_bases: frozenset[CategoryIdentity]
+    def __init__(self, pool: ScopePool, live: Collection[CategoryIdentity], *, max_size: int) -> None:
+        self._pool = pool
+        self._live = live
+        self._max_size = max_size
+        self._limits = [(b.candidate.build_id, values) for b in pool.sized_builds() if (values := _limits_of(b))]
+        self._live_limits = {(tag_id, value) for key in live for tag_id, _, value in key.restriction_values}
+        self._live_shapes = {key.shape for key in live}
 
-    def affected(self, changed: frozenset[int], prior: PriorPublication) -> frozenset[CategoryIdentity]:
-        """Return the categories in this scope that changes to `changed` can affect.
+    def affected(self, changed: frozenset[int]) -> set[CategoryIdentity]:
+        """Return the affected categories, apart from those the changed builds used to be in.
 
         The result can include categories that no longer exist; their records retire.
         """
         if not changed:
-            return frozenset()
-        live = {category for version, category in prior.live if version == self.version_id}
-        affected = {
-            key
-            for build_id in changed
-            for version, key in prior.memberships.get(build_id, ())
-            if version == self.version_id
-        }
-        affected.update(
-            key for key in self.categories if any(build_id in changed for build_id in self.categories.build_ids(key))
-        )
+            return set()
+        pool = self._pool
+        found: set[CategoryIdentity] = set()
+        for build in pool.builds:
+            if build.candidate.build_id in changed:
+                for bracket in pool.brackets_of(build):
+                    found.update(
+                        m.identity for m in bracket.categories(pool.limits, max_size=self._max_size, entrants=(build,))
+                    )
+                    found.update(m.identity for m in pool.requested_at(bracket.base) if _has(m, build))
 
-        limits_now = _union(self.limits.values())
-        limits_before = _union(values for build_id, values in self.limits.items() if build_id not in changed)
-        limits_before |= {_limit(value) for identity in live for value in identity.restriction_values}
-        touched_limits = limits_now ^ limits_before
+        limits_now = {value for _, values in self._limits for value in values}
+        limits_before = {value for id_, values in self._limits if id_ not in changed for value in values}
+        touched_limits = limits_now ^ (limits_before | self._live_limits)
+        shapes_now = {base.shape for base in pool.sizes}
+        touched_shapes = shapes_now ^ (pool.shapes_without(changed) | self._live_shapes)
+        if touched_shapes:
+            found.update(key for key in self._live if key.shape in touched_shapes)
+            for base in pool.sizes:
+                if base.shape in touched_shapes:
+                    found.update(pool.categories_at(base, max_size=self._max_size))
+        if touched_limits:
+            found.update(key for key in self._live if _asks_for(key, touched_limits))
+            found.update(
+                key
+                for key in self._categories_limiting({tag_id for tag_id, _ in touched_limits})
+                if _asks_for(key, touched_limits)
+            )
+        return found
 
-        bases_now = set(self.fixed_categories.values()) | self.requested_bases
-        bases_before = {key for build_id, key in self.fixed_categories.items() if build_id not in changed}
-        bases_before |= self.requested_bases | {identity.without_restrictions() for identity in live}
-        touched_bases = bases_now ^ bases_before
-
-        if touched_limits or touched_bases:
-            for identity in self.categories.keys() | live:
-                if identity.without_restrictions() in touched_bases or any(
-                    _limit(value) in touched_limits for value in identity.restriction_values
-                ):
-                    affected.add(identity)
-        return frozenset(affected)
+    def _categories_limiting(self, tag_ids: set[int]) -> Iterator[CategoryIdentity]:
+        """Yield the categories at every size that builds with one of these restrictions enter."""
+        pool = self._pool
+        for base in pool.sizes:
+            bracket = pool.bracket(base)
+            entrants = [b for b in bracket.builds if any(tag.id in tag_ids for tag in b.restrictions)]
+            for members in bracket.categories(pool.limits, max_size=self._max_size, entrants=entrants):
+                yield members.identity
+            for members in pool.requested_at(base):
+                yield members.identity
 
 
-def _limit(value: tuple[int, str, str]) -> Limit:
-    tag_id, _operator, serialized = value
-    return tag_id, serialized
+def _limits_of(build: CandidateBuild) -> frozenset[Limit]:
+    return frozenset(
+        (tag.id, serialize_category_value(tag.assigned_value))
+        for tag in build.restrictions
+        if tag.assigned_value is not None and tag.record_operator is not None
+    )
 
 
-def _union[T](sets: Iterable[frozenset[T]]) -> set[T]:
-    result: set[T] = set()
-    for values in sets:
-        result |= values
-    return result
+def _asks_for(category: CategoryIdentity, limits: set[Limit]) -> bool:
+    return any((tag_id, value) in limits for tag_id, _, value in category.restriction_values)
+
+
+def _has(members: CategoryMembers, build: CandidateBuild) -> bool:
+    return any(member.candidate.build_id == build.candidate.build_id for member in members.builds)

@@ -2,26 +2,30 @@
 
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from decimal import Decimal
+from functools import cached_property
 
 from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import DataIntegrityError
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
-from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import family_at_category
 from squid.core.records.application.restrictions import (
+    can_combine,
     matching_restrictions,
+    observed_limits,
     qualifies,
     restriction_choice_groups,
     restriction_combinations,
     restriction_values,
 )
-from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape, PatternShape
+from squid.core.records.domain.categories import CategoryIdentity, CategoryShape, DoorShape, ExtenderShape, PatternShape
 from squid.core.versions.domain import Edition
 from squid_i18n import md_tr
 
 type Limits = dict[int, tuple[Decimal | str | bool, ...]]
+type _DoorKind = tuple[str, tuple[int, ...]]
+"""A door's orientation and pattern IDs."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,8 +56,13 @@ class Bracket:
         # Bit i of a mask stands for builds[i].
         self._whole = sum(1 << i for i, build in enumerate(self.builds) if not build.per_tile)
         self._everyone = (1 << len(self.builds)) - 1
+        self._valued = sorted({tag.id for own in self._tags for tag in own.values() if tag.assigned_value is not None})
         self._meeting: dict[tuple[int, object], int] = {}
         self._selected: dict[int, tuple[CandidateBuild, ...]] = {}
+
+    def limits_within(self, limits: Limits) -> tuple[tuple[int, tuple[Decimal | str | bool, ...]], ...]:
+        """The part of `limits` that decides this bracket's categories."""
+        return tuple((tag_id, limits[tag_id]) for tag_id in self._valued if tag_id in limits)
 
     def categories(
         self, limits: Limits, *, max_size: int, entrants: Iterable[CandidateBuild] | None = None
@@ -92,7 +101,46 @@ class Bracket:
         return None
 
 
-@dataclass(frozen=True, slots=True)
+class EditionBuilds:
+    """One edition's builds, from which version scopes are drawn.
+
+    Most releases have the same builds at most sizes. Scopes share what they work out here,
+    so comparing one more release costs only what differs in it.
+    """
+
+    def __init__(
+        self, builds: Iterable[CandidateBuild], edition: Edition, requested: tuple[CategoryIdentity, ...] = ()
+    ) -> None:
+        """`builds` must already be narrowed to `edition`."""
+        self.edition: Edition = edition
+        self.builds = tuple(builds)
+        self.requested: dict[CategoryIdentity, list[CategoryIdentity]] = defaultdict(list)
+        """The requested categories at each unrestricted category."""
+        for identity in requested:
+            self.requested[identity.without_restrictions()].append(identity)
+        self.bases = {b.candidate.build_id: category_identity(b, edition) for b in self.builds if b.formulas is None}
+        """Each fixed build's unrestricted category."""
+        self._reached: dict[tuple[int, CategoryIdentity], CandidateBuild | None] = {}
+        self._brackets: dict[tuple[CategoryIdentity, tuple[int, ...]], Bracket] = {}
+
+    def scope(self, version_id: int | None) -> ScopePool:
+        """The builds eligible at one version, or all of them for all-time."""
+        return ScopePool(self, tuple(b for b in self.builds if version_id is None or version_id in b.version_ids))
+
+    def at_size(self, family: CandidateBuild, base: CategoryIdentity) -> CandidateBuild | None:
+        """Give an expandable door the size of `base`, or return None if it doesn't compete there."""
+        key = family.candidate.build_id, base
+        if key not in self._reached:
+            self._reached[key] = family_at_category(family, base)
+        return self._reached[key]
+
+    def bracket(self, base: CategoryIdentity, builds: tuple[CandidateBuild, ...]) -> Bracket:
+        key = base, tuple(build.candidate.build_id for build in builds)
+        if (found := self._brackets.get(key)) is None:
+            found = self._brackets[key] = Bracket(base, builds)
+        return found
+
+
 class ScopePool:
     """The builds eligible in one version scope of one edition, and the sizes they compete at.
 
@@ -100,53 +148,37 @@ class ScopePool:
     or someone requested, unless its formulas rule the size out.
     """
 
-    edition: Edition
-    builds: tuple[CandidateBuild, ...]
-    bases: dict[int, CategoryIdentity]
-    """Each fixed build's unrestricted category."""
-    fixed: dict[CategoryIdentity, tuple[CandidateBuild, ...]]
-    families: dict[tuple[str, tuple[int, ...]], tuple[CandidateBuild, ...]]
-    """Expandable doors by orientation and pattern IDs."""
-    requested: tuple[CategoryIdentity, ...]
-    _brackets: dict[CategoryIdentity, Bracket] = field(default_factory=dict, init=False, repr=False, compare=False)
-
-    @classmethod
-    def from_builds(
-        cls, builds: Iterable[CandidateBuild], edition: Edition, requested: tuple[CategoryIdentity, ...] = ()
-    ) -> ScopePool:
-        """Group builds already narrowed to `edition`."""
-        builds = tuple(builds)
-        bases: dict[int, CategoryIdentity] = {}
-        fixed: dict[CategoryIdentity, list[CandidateBuild]] = defaultdict(list)
-        families: dict[tuple[str, tuple[int, ...]], list[CandidateBuild]] = defaultdict(list)
+    def __init__(self, edition_builds: EditionBuilds, builds: tuple[CandidateBuild, ...]) -> None:
+        self._shared = edition_builds
+        self.edition = edition_builds.edition
+        self.builds = builds
+        self._fixed: dict[CategoryIdentity, list[CandidateBuild]] = defaultdict(list)
+        self._families: dict[_DoorKind, list[CandidateBuild]] = defaultdict(list)
         for build in builds:
             if build.formulas is None:
-                base = bases[build.candidate.build_id] = category_identity(build, edition)
-                fixed[base].append(build)
+                self._fixed[edition_builds.bases[build.candidate.build_id]].append(build)
             elif build.door is not None:
-                families[build.door.orientation, tuple(sorted(tag.id for tag in build.types))].append(build)
-        return cls(
-            edition,
-            builds,
-            bases,
-            {base: tuple(members) for base, members in fixed.items()},
-            {key: tuple(members) for key, members in families.items()},
-            requested,
-        )
-
-    @classmethod
-    def from_snapshot(cls, snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopePool:
-        builds = (s for s in snapshot.sources if version_id is None or version_id in s.version_ids)
-        return cls.from_builds(builds, edition, snapshot.requested)
-
-    @property
-    def requested_bases(self) -> frozenset[CategoryIdentity]:
-        return frozenset(identity.without_restrictions() for identity in self.requested)
-
-    @property
-    def sizes(self) -> list[CategoryIdentity]:
+                self._families[build.door.orientation, tuple(sorted(tag.id for tag in build.types))].append(build)
+        self.sizes = self._fixed.keys() | edition_builds.requested.keys()
         """The unrestricted category at each size something competes at."""
-        return sorted(self.fixed.keys() | self.requested_bases)
+        self._sizes_of: dict[_DoorKind, list[CategoryIdentity]] = defaultdict(list)
+        for base in self.sizes:
+            if isinstance(base.shape, DoorShape):
+                self._sizes_of[base.shape.orientation, base.shape.pattern_ids].append(base)
+        self._brackets: dict[CategoryIdentity, Bracket] = {}
+
+    @cached_property
+    def limits(self) -> Limits:
+        """The values that builds competing at some size have for each restriction with a limit."""
+        return observed_limits(tuple(self.sized_builds()))
+
+    def shapes_without(self, build_ids: frozenset[int]) -> set[CategoryShape]:
+        """The sizes that stay when these builds leave: requested ones and those of the other fixed builds."""
+        return {base.shape for base in self._shared.requested} | {
+            base.shape
+            for base, builds in self._fixed.items()
+            if any(build.candidate.build_id not in build_ids for build in builds)
+        }
 
     def bracket(self, base: CategoryIdentity) -> Bracket:
         """The fixed builds at the unrestricted category `base`, then the expandable doors competing there.
@@ -154,27 +186,33 @@ class ScopePool:
         `base` need not be one of `sizes`.
         """
         if (found := self._brackets.get(base)) is None:
-            projected = (self._at(family, base) for family in self._families_near(base))
-            found = self._brackets[base] = Bracket(
-                base, (*self.fixed.get(base, ()), *(family for family in projected if family is not None))
+            shape = base.shape
+            families = (
+                self._families.get((shape.orientation, shape.pattern_ids), ()) if isinstance(shape, DoorShape) else ()
             )
+            projected = (self._at(family, base) for family in families)
+            builds = (*self._fixed.get(base, ()), *(family for family in projected if family is not None))
+            found = self._brackets[base] = self._shared.bracket(base, builds)
         return found
 
     def brackets_of(self, build: CandidateBuild) -> Iterator[Bracket]:
         """The bracket at each of `sizes` where `build` competes."""
         if build.formulas is None:
-            yield self.bracket(self.bases[build.candidate.build_id])
-        else:
-            yield from (self.bracket(base) for base in self.sizes if self._at(build, base) is not None)
+            yield self.bracket(self._shared.bases[build.candidate.build_id])
+        elif build.door is not None:
+            kind = build.door.orientation, tuple(sorted(tag.id for tag in build.types))
+            for base in self._sizes_of.get(kind, ()):
+                if self._at(build, base) is not None:
+                    yield self.bracket(base)
 
     def brackets_across_sizes(self) -> Iterator[Bracket]:
         """Expandable doors with every fixed door of their orientation and patterns, whatever its size."""
-        doors: dict[tuple[str, tuple[int, ...]], list[CandidateBuild]] = defaultdict(list)
-        for base, builds in self.fixed.items():
+        doors: dict[_DoorKind, list[CandidateBuild]] = defaultdict(list)
+        for base, builds in self._fixed.items():
             if isinstance(base.shape, DoorShape):
                 doors[base.shape.orientation, base.shape.pattern_ids].extend(builds)
-        for key, families in self.families.items():
-            yield Bracket(category_identity(families[0], self.edition), (*doors[key], *families))
+        for kind, families in self._families.items():
+            yield Bracket(category_identity(families[0], self.edition), (*doors[kind], *families))
 
     def sized_builds(self, tag_ids: frozenset[int] | None = None) -> Iterator[CandidateBuild]:
         """Builds that compete at some size, whose values set the limits of categories.
@@ -182,23 +220,43 @@ class ScopePool:
         With `tag_ids`, leave out expandable doors without any of those restrictions.
         """
         yield from (build for build in self.builds if build.formulas is None)
-        sizes = self.sizes
-        for families in self.families.values():
+        for kind, families in self._families.items():
             for family in families:
                 if tag_ids is not None and not any(tag.id in tag_ids for tag in family.restrictions):
                     continue
-                if any(self._at(family, base) is not None for base in sizes):
+                if any(self._at(family, base) is not None for base in self._sizes_of.get(kind, ())):
                     yield family
 
-    def _families_near(self, base: CategoryIdentity) -> tuple[CandidateBuild, ...]:
-        shape = base.shape
-        return self.families.get((shape.orientation, shape.pattern_ids), ()) if isinstance(shape, DoorShape) else ()
+    def requested_at(self, base: CategoryIdentity) -> Iterator[CategoryMembers]:
+        """The requested categories at one size that a build qualifies for."""
+        for identity in self._shared.requested.get(base, ()):
+            if (members := self.bracket(base).category(identity)) is not None:
+                yield members
+
+    def categories_at(self, base: CategoryIdentity, *, max_size: int) -> dict[CategoryIdentity, CategoryMembers]:
+        """Every category at one of `sizes`: those its builds enter with up to `max_size` restrictions, and requested ones."""
+        found = {m.identity: m for m in self.bracket(base).categories(self.limits, max_size=max_size)}
+        return found | {m.identity: m for m in self.requested_at(base)}
+
+    def find(self, identity: CategoryIdentity, *, max_size: int) -> CategoryMembers | None:
+        """Return `categories_at(...)[identity]` without working out the others, or None if it isn't there."""
+        base = identity.without_restrictions()
+        if base not in self.sizes or (members := self.bracket(base).category(identity)) is None:
+            return None
+        if identity in self._shared.requested.get(base, ()):
+            return members
+        observed = all(
+            tag.category_value in self.limits.get(tag.id, ())
+            for tag in members.choices
+            if tag.category_value is not None
+        )
+        return members if observed and can_combine(members.choices, max_size=max_size) else None
 
     def _at(self, family: CandidateBuild, base: CategoryIdentity) -> CandidateBuild | None:
         # A tile's opening isn't a door size, so no family has to answer for it.
-        if (fixed := self.fixed.get(base)) and all(b.per_tile for b in fixed) and base not in self.requested_bases:
+        if (fixed := self._fixed.get(base)) and all(b.per_tile for b in fixed) and base not in self._shared.requested:
             return None
-        return family_at_category(family, base)
+        return self._shared.at_size(family, base)
 
 
 def category_identity(

@@ -50,25 +50,25 @@ def smallest_results(snapshot: RecordSnapshot, calculator: RecordCalculator) -> 
     editions: tuple[Edition, ...] = ("Java", "Bedrock")
     for edition in editions:
         plan = calculator.planner.plan(snapshot, edition)
-        for release_group in plan.release_groups:
-            for category, results in calculator.rank_release_group(
-                plan, release_group, only=RecordCriterion.SMALLEST, history=False
-            ):
-                if not isinstance(category.shape, DoorShape) or category.shape.opening is None:
-                    continue
-                for result in results:
-                    measurements = []
-                    candidates = {c.build_id: c for c in result.category.candidates}
-                    for build_id in sorted(result.ranking.holder_ids):
-                        volume = metric_snapshot(result, candidates[build_id]).get("volume")
-                        measurements.append(SmallestHolder(build_id, volume if isinstance(volume, int) else None))
-                    outcome = SmallestOutcome(
-                        tuple(measurements),
-                        tuple(sorted(result.ranking.tied_ids)),
-                        tuple(sorted(result.ranking.gaps, key=lambda gap: (gap.build_id, gap.field))),
-                    )
-                    versions = (None,) if release_group.releases is None else sorted(release_group.releases)
-                    rows.extend(SmallestResult(category, version, outcome) for version in versions)
+        for release_groups, category, results in calculator.rank(plan, only=RecordCriterion.SMALLEST, history=False):
+            if not isinstance(category.shape, DoorShape) or category.shape.opening is None:
+                continue
+            for result in results:
+                measurements = []
+                candidates = {c.build_id: c for c in result.category.candidates}
+                for build_id in sorted(result.ranking.holder_ids):
+                    volume = metric_snapshot(result, candidates[build_id]).get("volume")
+                    measurements.append(SmallestHolder(build_id, volume if isinstance(volume, int) else None))
+                outcome = SmallestOutcome(
+                    tuple(measurements),
+                    tuple(sorted(result.ranking.tied_ids)),
+                    tuple(sorted(result.ranking.gaps, key=lambda gap: (gap.build_id, gap.field))),
+                )
+                rows.extend(
+                    SmallestResult(category, version, outcome)
+                    for release_group in release_groups
+                    for version in ((None,) if release_group.releases is None else sorted(release_group.releases))
+                )
     return tuple(rows)
 
 

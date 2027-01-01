@@ -1,6 +1,7 @@
 """Rank a category with the same rules in workers and offline comparisons."""
 
 from collections.abc import Iterator
+from dataclasses import replace
 
 from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.computation.frontier import compute_frontier_record
@@ -30,24 +31,35 @@ class RecordCalculator:
         self._formatter = formatter or RulesTitleFormatter()
         self.planner = RecordPlanner(self._formatter, category_limit)
 
-    def rank_release_group(
-        self,
-        plan: EditionRecordPlan,
-        release_group: ReleaseGroup,
-        *,
-        only: RecordCriterion | None = None,
-        history: bool = True,
-    ) -> Iterator[tuple[CategoryIdentity, list[ComputedRecordResult]]]:
-        scope = self.planner.scope_categories(plan.snapshot, release_group.version_id, plan.edition)
-        keys = scope.categories.keys() if plan.keys is None else plan.keys & scope.categories.keys()
-        for key in sorted(keys):
-            yield (
-                key,
-                self.resolve_category(
-                    plan.snapshot, release_group.version_id, scope.categories[key], only=only, history=history
-                ),
-            )
+    def rank(
+        self, plan: EditionRecordPlan, *, only: RecordCriterion | None = None, history: bool = True
+    ) -> Iterator[tuple[tuple[ReleaseGroup, ...], CategoryIdentity, list[ComputedRecordResult]]]:
+        """Resolve the plan's categories. Each result holds for all of the release groups it comes with."""
+        base: CategoryIdentity | None = None
+        # Restrictions often leave the same builds, which then rank the same.
+        ranked: dict[tuple[object, ...], list[ComputedRecordResult]] = {}
+        for contest in plan.contests(max_size=self.planner.category_limit):
             record_rebuild_checkpoint("ranking categories")
+            identity = contest.members.identity
+            if base is None or identity.without_restrictions() != base:
+                base = identity.without_restrictions()
+                ranked.clear()
+            category = self.planner.make_category(
+                contest.members, requested=identity in plan.builds.requested.get(base, ())
+            )
+            key = category.criteria, *(build.candidate.build_id for build in category.builds)
+            if key in ranked:
+                results = [
+                    replace(
+                        result,
+                        category=category,
+                        title=self._formatter.format_record(result.criterion, category.category_text),
+                    )
+                    for result in ranked[key]
+                ]
+            else:
+                results = ranked[key] = self.resolve_category(plan.snapshot, None, category, only=only, history=history)
+            yield tuple(contest.release_groups), identity, results
 
     def resolve_category(
         self,
@@ -65,12 +77,7 @@ class RecordCalculator:
         """
         kind = snapshot.kind
         methods = timing_methods(kind)
-        ids = {candidate.build_id for candidate in category.candidates}
-        sources = tuple(
-            source
-            for source in snapshot.sources
-            if source.candidate.build_id in ids and (version_id is None or version_id in source.version_ids)
-        )
+        sources = category.builds
         scaled = any(source.formulas is not None for source in sources)
         evaluation: DoorComparison | None = None
         records: list[ComputedRecordResult] = []

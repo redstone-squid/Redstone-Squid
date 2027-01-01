@@ -6,6 +6,7 @@ from whenever import Instant
 from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.models import Door, Entrance, Extender, Utility
+from squid.core.records.application.computation.brackets import EditionBuilds
 from squid.core.records.application.computation.calculator import RecordCalculator
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.domain import RecordCriterion, TimingVariant
@@ -92,7 +93,12 @@ def test_pattern_records_separate_utility_types_and_entrance_openings() -> None:
             captured_at=datetime.now(UTC),
             full=True,
         )
-        categories = calculator.planner.scope_categories(snapshot, None, "Java").categories
+        pool = EditionBuilds(snapshot.sources, "Java").scope(None)
+        categories = {
+            k: calculator.planner.make_category(m, requested=False)
+            for base in pool.sizes
+            for k, m in pool.categories_at(base, max_size=8).items()
+        }
         assert len(categories) == 2
         shared = next(row for row in categories.values() if len(row.candidates) == 2)
         assert shared.identity.kind == kind

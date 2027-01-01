@@ -11,7 +11,7 @@ from squid.core.actors import ActingContext, Actor
 from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.batch import ComputationBatch, QueueProcessSummary, RebuildSummary
-from squid.core.records.application.computation.brackets import ScopePool
+from squid.core.records.application.computation.brackets import EditionBuilds
 from squid.core.records.application.computation.calculator import RecordCalculator
 from squid.core.records.application.computation.progress import monitor_record_rebuild, record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import ReleaseHistory
@@ -50,7 +50,7 @@ class RecordComputationService(RecordCalculator):
 
     Work arrives through the recompute queue, one batch of one kind at a time.
     A batch captures the kind's candidates, works out which categories its
-    changes can affect (see `ScopeCategories.affected`), recomputes those, and
+    changes can affect (see `ScopeChanges.affected`), recomputes those, and
     publishes them in one transaction. A full batch recomputes every category;
     it runs after rules, version pin and tag changes, and as an audit that
     reports drift: differences the affected sets should have caught.
@@ -158,10 +158,11 @@ class RecordComputationService(RecordCalculator):
             after = replace(snapshot, sources=(*competitors, proposed.for_edition(edition)))
             opposite = other.for_edition(edition) if other is not None and edition in other.editions else None
             rows: list[tuple[RecordKey, PreviewRecord]] = []
+            pools = [EditionBuilds(s.sources, edition, s.requested) for s in (snapshot, after)]
             for version in snapshot.version_ids:
-                before = ScopePool.from_snapshot(snapshot, version, edition)
+                before, pool = (builds.scope(version) for builds in pools)
                 for key, category in self.planner.build_categories(
-                    ScopePool.from_snapshot(after, version, edition), build_id, decisive=True, other=opposite
+                    pool, build_id, decisive=True, other=opposite
                 ).items():
                     previous = self.planner.category(before, key)
                     existing = (
@@ -214,8 +215,9 @@ class RecordComputationService(RecordCalculator):
             build_id = candidate.candidate.build_id
             for edition in sorted(candidate.editions):
                 scoped = snapshot.for_edition(edition)
+                builds = EditionBuilds(scoped.sources, edition, scoped.requested)
                 for version in scoped.version_ids:
-                    pool = ScopePool.from_snapshot(scoped, version, edition)
+                    pool = builds.scope(version)
                     for key, category in self.planner.build_categories(pool, build_id).items():
                         for record in self.resolve_category(
                             scoped, version, category, include_empty=True, history=False
@@ -235,8 +237,8 @@ class RecordComputationService(RecordCalculator):
     def compute_snapshot(self, snapshot: RecordSnapshot) -> ComputationBatch:
         """Calculate a batch using only detached in-memory inputs.
 
-        Each release group is ranked once. Its results are published under every version
-        scope it serves and merged into the release history.
+        Each distinct set of competitors is ranked once. Its results are published under every
+        version scope they compete in and merged into the release history.
         """
         editions: tuple[Edition, ...] = ("Java", "Bedrock")
         plans = tuple(self.planner.plan(snapshot, edition) for edition in editions)
@@ -247,14 +249,16 @@ class RecordComputationService(RecordCalculator):
         expected: set[ScopedCategory] = set()
         for plan in plans:
             ranked: set[CategoryIdentity] = set()
-            for release_group in plan.release_groups:
-                record_rebuild_checkpoint("planning categories")
-                for key, outcomes in self.rank_release_group(plan, release_group):
-                    ranked.add(key)
-                    for record in outcomes:
-                        history.add(release_group.releases, record)
-                        titles.setdefault((key, record.criterion), record)
-                        records.extend(record.at_version(version) for version in release_group.scopes)
+            for release_groups, key, outcomes in self.rank(plan):
+                ranked.add(key)
+                releases = frozenset[int]().union(*(group.releases or () for group in release_groups))
+                for record in outcomes:
+                    if any(group.releases is None for group in release_groups):
+                        history.add(None, record)
+                    if releases:
+                        history.add(releases, record)
+                    titles.setdefault((key, record.criterion), record)
+                    records.extend(record.at_version(v) for group in release_groups for v in group.scopes)
             keys = plan.keys if plan.keys is not None else ranked | {key for _, key in plan.snapshot.prior.live}
             affected.update((version, key) for version in plan.scopes for key in keys)
             expected.update((version, key) for version in plan.scopes for key in plan.expected_keys or ())
@@ -272,7 +276,7 @@ class RecordComputationService(RecordCalculator):
                 for plan in plans
                 for version_id in plan.multi_size_scopes
                 for record in compute_multi_size_records(
-                    ScopePool.from_snapshot(plan.snapshot, version_id, plan.edition),
+                    plan.builds.scope(version_id),
                     version_id,
                     category_limit=self.planner.category_limit,
                     formatter=self._formatter,
@@ -340,13 +344,14 @@ class RecordComputationService(RecordCalculator):
 
         def compute() -> tuple[ComputedRecordResult | None, set[int]]:
             scoped = snapshot.for_edition(edition)
-            scope = self.planner.scope_categories(scoped, stored.version_id, edition)
-            members = scope.categories.get(stored.category)
+            pool = EditionBuilds(scoped.sources, edition, scoped.requested).scope(stored.version_id)
+            members = pool.find(stored.category, max_size=self.planner.category_limit)
             if members is None:
                 return None, set()
-            records = self.resolve_category(scoped, stored.version_id, members)
+            category = self.planner.make_category(members, requested=False)
+            records = self.resolve_category(scoped, stored.version_id, category)
             computed = next((record for record in records if record.criterion is stored.criterion), None)
-            return computed, {candidate.build_id for candidate in members.candidates}
+            return computed, {build.candidate.build_id for build in members.builds}
 
         computed, member_ids = await anyio.to_thread.run_sync(compute, limiter=self._compute_limiter)
         return RecordInspection(

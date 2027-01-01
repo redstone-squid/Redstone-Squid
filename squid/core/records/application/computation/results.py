@@ -1,11 +1,9 @@
 """Computed titles of one category, before they are published."""
 
-from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
-from typing import Self, override
+from typing import Self
 
-from squid.core.records.application.candidates import CandidateTag
-from squid.core.records.application.computation.brackets import CategoryMembers
+from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.domain import Candidate, FormattedTitle, Ranking, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_comparison import DoorComparison
@@ -20,11 +18,15 @@ class CategoryCandidates:
     identity: CategoryIdentity
     tags: tuple[CandidateTag, ...]
     category_text: FormattedTitle
-    candidates: tuple[Candidate, ...]
+    builds: tuple[CandidateBuild, ...]
     dimensions: tuple[int, ...]
     """Door opening axes or an extender's length, empty for a variable size."""
     requested: bool = False
     """Whether someone looked the category up, rather than it being generated from the builds' restrictions."""
+
+    @property
+    def candidates(self) -> tuple[Candidate, ...]:
+        return tuple(build.candidate for build in self.builds)
 
     @property
     def per_tile(self) -> bool:
@@ -34,52 +36,6 @@ class CategoryCandidates:
     @property
     def criteria(self) -> tuple[RecordCriterion, ...]:
         return (RecordCriterion.SMALLEST,) if self.per_tile else record_criteria(self.identity.kind)
-
-
-class CategoryTable(Mapping[CategoryIdentity, CategoryCandidates]):
-    """A scope's categories, each built from its members when first read.
-
-    A scope can have tens of thousands of categories while a batch ranks a few,
-    and naming a category costs far more than finding its members.
-    """
-
-    def __init__(
-        self,
-        members: Mapping[CategoryIdentity, CategoryMembers],
-        make: Callable[[CategoryMembers], CategoryCandidates],
-    ) -> None:
-        self._members = members
-        self._make = make
-        self._built: dict[CategoryIdentity, CategoryCandidates] = {}
-
-    def add(self, category: CategoryCandidates) -> None:
-        """Add or replace a category built elsewhere, such as a requested one."""
-        self._built[category.identity] = category
-
-    def build_ids(self, identity: CategoryIdentity) -> Iterator[int]:
-        """The builds in `identity`, without building it."""
-        if (built := self._built.get(identity)) is not None:
-            return (candidate.build_id for candidate in built.candidates)
-        return (build.candidate.build_id for build in self._members[identity].builds)
-
-    @override
-    def __getitem__(self, identity: CategoryIdentity) -> CategoryCandidates:
-        if (built := self._built.get(identity)) is None:
-            built = self._built[identity] = self._make(self._members[identity])
-        return built
-
-    @override
-    def __contains__(self, identity: object) -> bool:
-        return identity in self._members or identity in self._built
-
-    @override
-    def __iter__(self) -> Iterator[CategoryIdentity]:
-        yield from self._members
-        yield from (identity for identity in self._built if identity not in self._members)
-
-    @override
-    def __len__(self) -> int:
-        return len(self._members.keys() | self._built.keys())
 
 
 @dataclass(frozen=True, slots=True)

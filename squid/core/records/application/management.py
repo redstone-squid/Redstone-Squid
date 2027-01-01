@@ -11,7 +11,7 @@ from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application.computation import RecordComputationService
 from squid.core.records.application.computation.batch import RebuildSummary
-from squid.core.records.application.computation.brackets import ScopePool
+from squid.core.records.application.computation.brackets import EditionBuilds
 from squid.core.records.application.doors.any_opening import OpeningRecordQuery
 from squid.core.records.application.inspection import (
     RecomputeItem,
@@ -159,7 +159,7 @@ class RecordService:
     async def _save(self, uow: RecordUnitOfWork, identity: CategoryIdentity) -> Mapping[RecordCriterion, int]:
         edition = identity.edition
         builds = await uow.record_candidates.list_confirmed(identity.kind)
-        pool = ScopePool.from_builds((b.for_edition(edition) for b in builds if edition in b.editions), edition)
+        pool = EditionBuilds((b.for_edition(edition) for b in builds if edition in b.editions), edition).scope(None)
         category = self._computation.planner.category(pool, identity)
         if category is None:
             raise NoMatchingRecordCategoryError(kind=identity.kind.value, category=repr(identity))

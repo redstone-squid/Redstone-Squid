@@ -1,14 +1,20 @@
 """Plan catalogue records and regional door computation for one edition."""
 
 from collections import defaultdict
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, replace
 
 from squid.core.builds.domain.models import BuildKind
-from squid.core.records.application.candidates import CandidateBuild, serialize_category_value
-from squid.core.records.application.computation.affected import ScopeCategories
-from squid.core.records.application.computation.brackets import CategoryMembers, ScopePool, category_identity
+from squid.core.records.application.candidates import CandidateBuild
+from squid.core.records.application.computation.affected import ScopeChanges
+from squid.core.records.application.computation.brackets import (
+    CategoryMembers,
+    EditionBuilds,
+    ScopePool,
+    category_identity,
+)
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
-from squid.core.records.application.computation.results import CategoryCandidates, CategoryTable
+from squid.core.records.application.computation.results import CategoryCandidates
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import family_at_category
 from squid.core.records.application.restrictions import (
@@ -31,13 +37,7 @@ class ReleaseGroup:
 
     releases: frozenset[int] | None
     scopes: tuple[int | None, ...]
-
-    @property
-    def version_id(self) -> int | None:
-        """The version the release group is ranked at, preferring one of its scopes."""
-        if self.scopes:
-            return self.scopes[0]
-        return None if self.releases is None else min(self.releases)
+    pool: ScopePool
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +50,7 @@ class EditionRecordPlan:
 
     edition: Edition
     snapshot: RecordSnapshot
+    builds: EditionBuilds
     release_groups: tuple[ReleaseGroup, ...]
     keys: frozenset[CategoryIdentity] | None
     expected_keys: frozenset[CategoryIdentity] | None
@@ -59,6 +60,43 @@ class EditionRecordPlan:
     @property
     def scopes(self) -> tuple[int | None, ...]:
         return tuple(scope for release_group in self.release_groups for scope in release_group.scopes)
+
+    def contests(self, *, max_size: int) -> Iterator[Contest]:
+        """Yield each category to rank, once for each distinct set of builds that release groups have in it."""
+        keys_at: dict[CategoryIdentity, list[CategoryIdentity]] | None = None
+        if self.keys is not None:
+            keys_at = defaultdict(list)
+            for key in self.keys:
+                keys_at[key.without_restrictions()].append(key)
+        for base in sorted(
+            {base for group in self.release_groups for base in group.pool.sizes} if keys_at is None else keys_at
+        ):
+            # Most release groups have the same builds at this size.
+            alike: dict[tuple[int, object], list[ReleaseGroup]] = defaultdict(list)
+            for group in self.release_groups:
+                if base in group.pool.sizes:
+                    bracket = group.pool.bracket(base)
+                    alike[id(bracket), bracket.limits_within(group.pool.limits)].append(group)
+            contests: dict[tuple[CategoryIdentity, tuple[int, ...]], Contest] = {}
+            for groups in alike.values():
+                pool = groups[0].pool
+                if keys_at is None:
+                    entered: Iterable[CategoryMembers] = pool.categories_at(base, max_size=max_size).values()
+                else:
+                    entered = filter(None, (pool.find(key, max_size=max_size) for key in keys_at[base]))
+                for members in entered:
+                    ids = tuple(build.candidate.build_id for build in members.builds)
+                    contest = contests.setdefault((members.identity, ids), Contest(members, []))
+                    contest.release_groups.extend(groups)
+            yield from contests.values()
+
+
+@dataclass(frozen=True, slots=True)
+class Contest:
+    """One category's builds, and the release groups where exactly these compete."""
+
+    members: CategoryMembers
+    release_groups: list[ReleaseGroup]
 
 
 class RecordPlanner:
@@ -73,27 +111,38 @@ class RecordPlanner:
         ranks their union everywhere, so each title is complete across releases.
         """
         snapshot = inputs.for_edition(edition)
-        release_groups = self._release_groups(snapshot, edition)
+        builds = EditionBuilds(snapshot.sources, edition, snapshot.requested)
+        release_groups = self._release_groups(snapshot, builds)
         keys: set[CategoryIdentity] | None = None
         expected: set[CategoryIdentity] | None = None
         if not snapshot.full:
-            targets = {key for _, key in snapshot.targets}
-            keys = set(targets)
-            expected = set(targets) if snapshot.expected_builds is not None else None
+            keys = {key for _, key in snapshot.targets}
+            expected = set(keys) if snapshot.expected_builds is not None else None
+            for changed, affected in ((snapshot.changed_builds, keys), (snapshot.expected_builds, expected)):
+                if changed is not None and affected is not None:
+                    affected.update(
+                        key
+                        for build_id in changed
+                        for version_id, key in snapshot.prior.memberships.get(build_id, ())
+                        if version_id in snapshot.version_ids
+                    )
+            live: dict[int | None, list[CategoryIdentity]] = defaultdict(list)
+            for version_id, key in snapshot.prior.live:
+                live[version_id].append(key)
             for release_group in release_groups:
                 record_rebuild_checkpoint("planning categories")
-                scope = self.scope_categories(snapshot, release_group.version_id, edition)
-                # Prior memberships are stored per version scope.
-                for version_id in release_group.scopes or (release_group.version_id,):
-                    scoped = replace(scope, version_id=version_id)
-                    keys |= scoped.affected(snapshot.changed_builds, snapshot.prior)
+                # Published categories are stored per version scope. Other releases have none.
+                for published in [live[version_id] for version_id in release_group.scopes] or [[]]:
+                    changes = ScopeChanges(release_group.pool, published, max_size=self.category_limit)
+                    keys |= changes.affected(snapshot.changed_builds)
                     if expected is not None and snapshot.expected_builds is not None:
-                        expected |= scoped.affected(snapshot.expected_builds, snapshot.prior)
+                        expected |= changes.affected(snapshot.expected_builds)
         pin = snapshot.bedrock_pin if edition == "Bedrock" else snapshot.java_pin
         compares_sizes = snapshot.kind is BuildKind.DOOR and (snapshot.full or bool(snapshot.changed_builds))
         return EditionRecordPlan(
             edition=edition,
             snapshot=snapshot,
+            builds=builds,
             release_groups=release_groups,
             keys=None if keys is None else frozenset(keys),
             expected_keys=None if expected is None else frozenset(expected),
@@ -101,64 +150,34 @@ class RecordPlanner:
         )
 
     @staticmethod
-    def _release_groups(snapshot: RecordSnapshot, edition: Edition) -> tuple[ReleaseGroup, ...]:
+    def _release_groups(snapshot: RecordSnapshot, builds: EditionBuilds) -> tuple[ReleaseGroup, ...]:
         members: dict[int, list[int]] = defaultdict(list)
         for source in snapshot.sources:
             for version in source.version_ids:
-                if (version in snapshot.bedrock_version_ids) == (edition == "Bedrock"):
+                if (version in snapshot.bedrock_version_ids) == (builds.edition == "Bedrock"):
                     members[version].append(source.candidate.build_id)
         groups: dict[tuple[int, ...], set[int]] = defaultdict(set)
         for version, ids in members.items():
             groups[tuple(ids)].add(version)
         scopes = [version for version in snapshot.version_ids if version is not None]
-        release_groups = [ReleaseGroup(None, (None,) if None in snapshot.version_ids else ())]
-        release_groups.extend(
-            ReleaseGroup(frozenset(releases), tuple(v for v in scopes if v in releases)) for releases in groups.values()
-        )
         # A scope without eligible builds still needs its records retired.
-        release_groups.extend(ReleaseGroup(frozenset({v}), (v,)) for v in scopes if v not in members)
-        return tuple(release_groups)
-
-    def scope_categories(self, snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopeCategories:
-        """Find every category and its members in one version scope, without resolving records."""
-        pool = ScopePool.from_snapshot(snapshot, version_id, edition)
-        builds = tuple(pool.sized_builds())
-        limits = observed_limits(builds)
-        categories = CategoryTable(
-            {
-                members.identity: members
-                for base in pool.sizes
-                for members in pool.bracket(base).categories(limits, max_size=self.category_limit)
-            },
-            lambda members: self._make_category(members, requested=False),
-        )
-        for identity in snapshot.requested:
-            if (category := self.category(pool, identity)) is not None:
-                categories.add(category)
-        observed = {
-            build.candidate.build_id: frozenset(
-                (tag.id, serialize_category_value(tag.assigned_value))
-                for tag in build.restrictions
-                if tag.assigned_value is not None and tag.record_operator is not None
-            )
-            for build in builds
-        }
-        return ScopeCategories(
-            version_id=version_id,
-            categories=categories,
-            limits={build_id: values for build_id, values in observed.items() if values},
-            fixed_categories=pool.bases,
-            requested_bases=pool.requested_bases,
+        releases = [frozenset(alike) for alike in groups.values()] + [
+            frozenset({v}) for v in scopes if v not in members
+        ]
+        return (
+            ReleaseGroup(None, (None,) if None in snapshot.version_ids else (), builds.scope(None)),
+            *(
+                ReleaseGroup(alike, tuple(v for v in scopes if v in alike), builds.scope(min(alike)))
+                for alike in releases
+            ),
         )
 
     def build_categories(
         self, pool: ScopePool, build_id: int, *, decisive: bool = False, other: CandidateBuild | None = None
     ) -> dict[CategoryIdentity, CategoryCandidates]:
-        """Find the categories `scope_categories` would give one build, without planning the rest of the scope.
+        """Find the categories one build is in, without working out the rest of the scope.
 
-        Each category comes out with the same members as there. A category's
-        limits can come from builds outside it, so those are still gathered
-        from the whole scope.
+        Each category comes out as in the whole scope, whose builds still supply the limits.
 
         `decisive` leaves out categories with the same competitors as a broader one,
         whose results are the same. `other` is the build before or after an edit. It counts as
@@ -183,13 +202,12 @@ class RecordPlanner:
                 )
             else:
                 found = bracket.categories(limits, max_size=self.category_limit, entrants=(target,))
-            categories.update((members.identity, self._make_category(members, requested=False)) for members in found)
-            for identity in pool.requested:
-                if identity.without_restrictions() != bracket.base:
-                    continue
-                category = self.category(pool, identity)
-                if category and any(candidate.build_id == build_id for candidate in category.candidates):
-                    categories[identity] = category
+            categories.update((members.identity, self.make_category(members, requested=False)) for members in found)
+            categories.update(
+                (members.identity, self.make_category(members, requested=True))
+                for members in pool.requested_at(bracket.base)
+                if any(build.candidate.build_id == build_id for build in members.builds)
+            )
         return dict(sorted(categories.items()))
 
     @staticmethod
@@ -201,9 +219,9 @@ class RecordPlanner:
     def category(self, pool: ScopePool, identity: CategoryIdentity) -> CategoryCandidates | None:
         """Build one exact category as a requested one, or None if no build qualifies."""
         members = pool.bracket(identity.without_restrictions()).category(identity)
-        return None if members is None else self._make_category(members, requested=True)
+        return None if members is None else self.make_category(members, requested=True)
 
-    def _make_category(self, members: CategoryMembers, *, requested: bool) -> CategoryCandidates:
+    def make_category(self, members: CategoryMembers, *, requested: bool) -> CategoryCandidates:
         first, restrictions = members.builds[0], members.restrictions
         identity, edition = members.identity, members.identity.edition
         tags = tuple(sorted((*first.types, *restrictions), key=lambda tag: (tag.kind, tag.id)))
@@ -255,7 +273,7 @@ class RecordPlanner:
             identity=identity,
             tags=tags,
             category_text=category_text,
-            candidates=tuple(build.candidate for build in members.builds),
+            builds=members.builds,
             dimensions=dimensions,
             requested=requested,
         )

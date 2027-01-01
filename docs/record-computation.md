@@ -92,7 +92,7 @@ causes an individual catalogue record to exist.
    Correcting a Java door from 3×3 to 4×4 affects both openings.
    Categories come from [brackets](../squid/core/records/application/computation/brackets.py): the builds that
    compete at one size, or across all sizes for multi-size records, before restrictions narrow them.
-3. The computation ranks each release group once and
+3. The computation ranks each distinct set of competitors once, whichever releases share it, and
    [merges identical outcomes across releases](../squid/core/records/application/computation/release_history.py)
    into each record's timeline.
    For door edits or a full rebuild, it also [compares doors across opening sizes](../squid/core/records/application/doors/spans.py).
@@ -100,7 +100,7 @@ causes an individual catalogue record to exist.
 
 ## Affected sets
 
-`ScopeCategories.affected` works out, for each version scope, which category
+`ScopeChanges.affected` works out, for each version scope, which category
 keys a batch of changed builds can affect:
 
 - **Old memberships.** Live categories the build was in, read from
@@ -117,8 +117,8 @@ keys a batch of changed builds can affect:
   that only *b* had can live on in a category at another size that *b* was
   never in.
 
-A batch still loads every candidate of the kind and generates every category,
-but resolves and publishes only the affected ones. Memberships are kept for
+A batch still loads every candidate of the kind, but works out, resolves and
+publishes only the affected categories. Memberships are kept for
 all-time and for **catalogue scopes**: every release an alias targets or once
 targeted. Other releases share their release group's affected keys.
 

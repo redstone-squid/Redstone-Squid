@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.builds.domain.models import BuildKind
 from squid.core.events.models import DomainEvent
+from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.batch import ComputationBatch
 from squid.core.records.application.computation.results import (
     CategoryCandidates,
@@ -41,7 +42,7 @@ def _batch(rules_revision_id: int, build_ids: list[int]) -> ComputationBatch:
         identity=CategoryIdentity(DoorShape("2x3", "Door", (20,)), ()),
         tags=(),
         category_text=formatted_title("2x3 Door"),
-        candidates=candidates,
+        builds=tuple(CandidateBuild(BuildKind.DOOR, candidate, frozenset(), (), ()) for candidate in candidates),
         dimensions=(2, 3),
     )
     computed = ComputedRecordResult(

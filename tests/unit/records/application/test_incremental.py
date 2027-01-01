@@ -22,7 +22,7 @@ from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.application.computation.batch import ComputationBatch
-from squid.core.records.application.computation.brackets import ScopePool
+from squid.core.records.application.computation.brackets import CategoryMembers, EditionBuilds, ScopePool
 from squid.core.records.application.computation.snapshots import PriorPublication, RecordSnapshot
 from squid.core.records.domain import Candidate, DoorCategory, RecordCriterion, TimingVariant
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
@@ -188,12 +188,21 @@ def test_one_builds_categories_match_the_full_scope(data: st.DataObject) -> None
     count = data.draw(st.integers(1, 6), label="release_group")
     sources = {build_id: data.draw(_builds(build_id), label=f"build {build_id}") for build_id in range(1, count + 1)}
     snapshot = _snapshot(sources)
-    eager = planner.scope_categories(snapshot, None, "Java").categories
+
+    def categories(pool: ScopePool) -> dict[CategoryIdentity, CategoryMembers]:
+        return {k: m for base in pool.sizes for k, m in pool.categories_at(base, max_size=8).items()}
+
+    eager = categories(EditionBuilds(snapshot.sources, "Java").scope(None))
     if eager and data.draw(st.booleans(), label="request"):
         snapshot = replace(snapshot, requested=(data.draw(st.sampled_from(sorted(eager)), label="requested"),))
     for version_id in snapshot.version_ids:
-        full = planner.scope_categories(snapshot, version_id, "Java").categories
-        pool = ScopePool.from_snapshot(snapshot, version_id, "Java")
+        pool = EditionBuilds(snapshot.sources, "Java", snapshot.requested).scope(version_id)
+        full = categories(pool)
+        assert all(pool.find(key, max_size=8) == full.get(key) for key in eager)
         for build_id in sources:
-            expected = {k: c for k, c in full.items() if any(m.build_id == build_id for m in c.candidates)}
+            expected = {
+                k: planner.make_category(m, requested=k in snapshot.requested)
+                for k, m in full.items()
+                if any(build.candidate.build_id == build_id for build in m.builds)
+            }
             assert planner.build_categories(pool, build_id) == expected
