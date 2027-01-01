@@ -357,9 +357,19 @@ class SchematicService:
         )
 
     async def public_view(self, build_id: int, schematic_id: int) -> bytes:
-        """Return the bytes of a public attachment for the 3D viewer, even if it is not downloadable."""
-        _, content = await self._public_file(build_id, schematic_id)
-        return content
+        """Return a public attachment for the 3D viewer, even if it is not downloadable.
+
+        Pre-1.13 files are converted first, because the browser's engine reads most of their blocks as stone.
+        https://github.com/Schem-at/Nucleation/issues/83
+        """
+        stored, content = await self._public_file(build_id, schematic_id)
+        if stored.analysis.metrics.source_format is not SchematicFormat.LEGACY_SCHEMATIC:
+            return content
+        self._require_available()
+        self._refuse_poisoned(stored.file_sha256)
+        with self._quarantining(stored.file_sha256, operation="convert", stored=stored):
+            converted, _ = await self._analyzer.convert(content, target=SchematicFormat.SPONGE_SCHEM)
+        return converted
 
     async def _public_file(self, build_id: int, schematic_id: int) -> tuple[StoredSchematic, bytes]:
         stored = await self._store.get_for_build(build_id, schematic_id)
