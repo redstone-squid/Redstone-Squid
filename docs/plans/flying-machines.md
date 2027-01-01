@@ -36,8 +36,8 @@ needed. Both stay unmeasured.
    repeat in another place.
 3. Rank movement modes, not machines. Add speed, block count, push limit and pinhole size. The records page
    calls No Slime Blocks "Slimeless", so give the two different names where both kinds are listed.
-4. Import the catalogue with `scripts/import_fmdb.py`, which is ready and rehearsed. It leaves out FMDB's
-   start steps until step 1 gives them a place.
+4. Done on 2027-01-01: FMDB's 256 machines are imported. `scripts/import_fmdb.py` adds new ones when run
+   again. FMDB's start steps for 67 of them wait for step 1 to give them a place.
 5. Offer the fork's change to FMDB, then build from upstream.
 
 When engines disagree, a reviewer decides. Four of the five come from one author, so a majority
