@@ -39041,6 +39041,185 @@
         }
       }
     },
+    "/v1/records/overview": {
+      "get": {
+        "tags": [
+          "records"
+        ],
+        "summary": "RecordOverview",
+        "description": "List the first five records for each popular door category and the available editions.",
+        "operationId": "records_overview",
+        "parameters": [
+          {
+            "name": "edition",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Java",
+                "Bedrock"
+              ]
+            },
+            "required": true,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.",
+              "default": "all_time"
+            },
+            "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "criterion",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordCriterion"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordOverview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {}
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/records/choices": {
       "get": {
         "tags": [
@@ -88097,6 +88276,59 @@
         ],
         "title": "RecordOperator",
         "description": "How a tag assignment satisfies a record-category predicate."
+      },
+      "RecordOverview": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RecordOverviewRow"
+            },
+            "type": "array"
+          },
+          "editions": {
+            "items": {
+              "$ref": "#/components/schemas/RecordEditionReleases"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "editions",
+          "rows"
+        ],
+        "title": "RecordOverview"
+      },
+      "RecordOverviewRow": {
+        "properties": {
+          "orientation": {
+            "type": "string",
+            "enum": [
+              "Door",
+              "Skydoor",
+              "Trapdoor"
+            ]
+          },
+          "restrictions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/PublicRecordSummary"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "orientation",
+          "records",
+          "restrictions"
+        ],
+        "title": "RecordOverviewRow"
       },
       "RecordPreview": {
         "properties": {

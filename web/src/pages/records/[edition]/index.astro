@@ -1,5 +1,5 @@
 ---
-import { OVERVIEW_ROWS, overviewQuery } from "@/features/catalogue/records/overview";
+import type { OverviewSection } from "@/features/catalogue/records/overview";
 import RecordCriterionPicker from "@/features/catalogue/records/RecordCriterionPicker.svelte";
 import RecordFilters from "@/features/catalogue/records/RecordFilters.svelte";
 import RecordScopePicker from "@/features/catalogue/records/RecordScopePicker.svelte";
@@ -16,6 +16,7 @@ import {
   recordsChoices,
   recordsList,
   recordsOpeningsList,
+  recordsOverview,
   recordsVersions,
 } from "@/generated/sdk.gen";
 import type { RecordListPage } from "@/generated/types.gen";
@@ -35,14 +36,28 @@ const clean = route.withoutEmptyFields(Astro.url);
 if (clean !== undefined) return Astro.redirect(clean, 301);
 let state = readRecordsState(edition, Astro.url.searchParams);
 const q = state.q;
-const editionsRequest = load(recordsVersions({ client: Astro.locals.api }));
+const client = Astro.locals.api;
+const overviewRequest =
+  state.kind === "door" &&
+  state.view !== "table" &&
+  !q &&
+  !hasRecordFilters(state) &&
+  !Astro.url.searchParams.has("page")
+    ? load(
+        recordsOverview({
+          client,
+          query: { edition, version: state.scope, criterion: state.criteria },
+        }),
+      )
+    : null;
+const editionsRequest =
+  overviewRequest?.then((result) => result.editions) ?? load(recordsVersions({ client }));
 const indexedScope = (editions: Awaited<typeof editionsRequest>) =>
   editions.find((entry) => entry.edition === edition)?.searchable_scopes.includes(state.scope) ===
   true;
 if (q && !indexedScope(await editionsRequest))
   return Astro.redirect(route.at(Astro.url).update({ q: null, page: null }));
 const address = readPageAddress(Astro.url.searchParams, 24);
-const client = Astro.locals.api;
 async function loadPage() {
   const implicit = state.view === "series" && !Astro.url.searchParams.has("criterion");
   const filters = recordsFilterQuery(state);
@@ -71,17 +86,13 @@ async function loadPage() {
 }
 // Unfiltered doors open as a few hand-picked rows. Without a record in any of them, as in a new
 // edition, the plain listing shows what there is.
-async function loadOverview() {
-  if (state.kind !== "door" || state.view === "table" || q || hasRecordFilters(state)) return null;
-  if (Astro.url.searchParams.has("page")) return null;
-  const rows = await Promise.all(
-    OVERVIEW_ROWS.map(async (row) => ({
-      row,
-      records: (await load(recordsList({ client, query: overviewQuery(row, state) }))).items,
-    })),
-  );
-  const filled = rows.filter(({ records }) => records.length > 0);
-  return filled.length > 0 ? filled : null;
+async function loadOverview(): Promise<OverviewSection[] | null> {
+  const overview = await overviewRequest;
+  if (!overview?.rows.length) return null;
+  return overview.rows.map(({ orientation, restrictions, records }) => ({
+    row: { doorType: orientation, restrictions, restrictionMatch: "exact" },
+    records,
+  }));
 }
 // An opening the API cannot parse is the visitor's to fix, so it goes on the field and the
 // listing ignores it. The page is still a whole listing, so it answers 200: the filters swap

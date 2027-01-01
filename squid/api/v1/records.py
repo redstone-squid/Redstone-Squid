@@ -81,6 +81,7 @@ from squid.core.records.application.read_models import (
     RecordHolderChange,
     RecordListFilters,
     RecordListSort,
+    RecordOverview,
     RecordReleaseAlias,
     RecordVariants,
 )
@@ -436,6 +437,25 @@ async def list_holder_changes(
 
 
 @get(
+    "/overview",
+    responses=responses(400, 422, 503),
+    operation_id="records_overview",
+    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def record_overview(
+    records: PublicRecords,
+    caller: CurrentCaller,
+    edition: FromQuery[Edition],
+    version: RecordVersionParam = RecordVersionShortcut.ALL_TIME,
+    criterion: FromQuery[list[RecordCriterion] | None] = None,
+) -> RecordOverview:
+    """List the first five records for each popular door category and the available editions."""
+    return await records.overview(edition, version, tuple(dict.fromkeys(criterion or ())))
+
+
+@get(
     "/versions",
     responses=responses(422, 503),
     operation_id="records_versions",
@@ -764,6 +784,7 @@ router = Router(
         list_record_competitors,
         get_record_variants,
         list_records,
+        record_overview,
         get_record_choices,
         list_holder_changes,
         list_record_versions,

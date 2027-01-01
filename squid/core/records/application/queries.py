@@ -9,11 +9,14 @@ from pydantic import TypeAdapter
 
 from squid.core.answer_cache import AnswerCache, AnswerSharing
 from squid.core.builds.application.queries import MeasuredBuilds, PublicBuildMention
+from squid.core.builds.domain import DoorOpeningFilter, DoorOrientation
 from squid.core.builds.domain.door_openings import DoorAtOpening
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.openings import Opening
 from squid.core.cache import TtlCache
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.errors import DataIntegrityError
+from squid.core.filters import SetMatchMode
 from squid.core.pagination import FIRST_PAGE, PageSelector
 from squid.core.records.application.computation.brackets import category_identity
 from squid.core.records.application.doors.categories import door_category_lookup
@@ -37,6 +40,8 @@ from squid.core.records.application.read_models import (
     RecordHolderChange,
     RecordListFilters,
     RecordListSort,
+    RecordOverview,
+    RecordOverviewRow,
     RecordPage,
     RecordVariants,
 )
@@ -48,10 +53,24 @@ from squid.core.records.domain.categories import CategoryIdentity, CategorySearc
 from squid.core.records.domain.holdings import BuildHoldings, MultiSizeRecordRef
 from squid.core.tags.domain.models import TagLink
 from squid.core.unit_of_work import UnitOfWorkFactory
+from squid.core.versions.domain import Edition
 from squid_i18n import current_localization
 
 # Tag and credit edits change listings without a publication, so a cached answer still expires.
 _LISTING_TTL_SECONDS = 300.0
+
+
+_DEFAULT_RESTRICTIONS = ("not-locational", "not-directional")
+_OVERVIEW: tuple[tuple[DoorOrientation, tuple[str, ...]], ...] = (
+    ("Door", ()),
+    ("Trapdoor", ()),
+    ("Door", ("full-seamless",)),
+    ("Trapdoor", ("full-seamless",)),
+    ("Door", ("full-seamless", "no-slime-blocks")),
+    ("Door", ("full-seamless", "no-observers")),
+    ("Door", ("full-seamless", "no-slime-blocks", "no-observers")),
+    ("Door", ("full-floor-hipster",)),
+)
 
 
 class RecordListingCache:
@@ -60,6 +79,9 @@ class RecordListingCache:
     def __init__(self, sharing: AnswerSharing) -> None:
         self.pages: TtlCache[Hashable, RecordPage[ListedRecord]] = TtlCache(
             ttl_seconds=_LISTING_TTL_SECONDS, max_entries=256
+        )
+        self.overviews: TtlCache[Hashable, tuple[tuple[ListedRecord, ...], ...]] = TtlCache(
+            ttl_seconds=_LISTING_TTL_SECONDS, max_entries=32
         )
         self.choices = AnswerCache(
             "record-choices", TypeAdapter(RecordCategoryChoices), sharing, ttl_seconds=_LISTING_TTL_SECONDS
@@ -118,6 +140,55 @@ class PublicRecordQueryService:
         """Find the record's zero-based position in a filtered catalogue."""
         async with self._uow_factory() as uow:
             return await uow.record_queries.catalogue_offset(record_id, filters=filters)
+
+    async def overview(self, edition: Edition, version: str, criteria: tuple[RecordCriterion, ...]) -> RecordOverview:
+        """Show popular square doors, including combinations buried in catalogue order."""
+        key = (
+            edition,
+            version,
+            criteria,
+            current_localization().locale,
+            display_baseline.get(),
+            await self._publication_marker(),
+        )
+
+        async def load() -> tuple[tuple[ListedRecord, ...], ...]:
+            common = RecordListFilters(
+                edition=edition,
+                version=version,
+                criteria=criteria,
+                build_kinds=(BuildKind.DOOR,),
+                door_opening=DoorOpeningFilter.parse("nxnx1, n>=2"),
+                pattern_slugs=("regular",),
+                pattern_match=SetMatchMode.EXACT,
+                restriction_match=SetMatchMode.EXACT,
+            )
+            filters = [
+                replace(
+                    common,
+                    door_orientations=(orientation,),
+                    restriction_slugs=(*_DEFAULT_RESTRICTIONS, *extra),
+                )
+                for orientation, extra in _OVERVIEW
+            ]
+            async with self._uow_factory() as uow:
+                return await uow.record_queries.overview_rows(filters)
+
+        rows = await self._listings.overviews.get(key, load)
+        ids = tuple(dict.fromkeys(id_ for row in rows for item in row for id_ in item.record.holder_build_ids))
+        builds = {build.id: build for build in await self._builds.get_public_summaries(ids, include_holding=False)}
+        return RecordOverview(
+            tuple(
+                RecordOverviewRow(
+                    orientation,
+                    (*_DEFAULT_RESTRICTIONS, *extra),
+                    tuple(PublicRecordSummary.from_listed(item, builds) for item in row),
+                )
+                for (orientation, extra), row in zip(_OVERVIEW, rows, strict=True)
+                if row
+            ),
+            await self.releases(),
+        )
 
     async def list_page(
         self,

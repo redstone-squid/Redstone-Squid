@@ -399,10 +399,16 @@ async def test_exact_tag_sets_and_orientation_select_one_category_per_size(
     assert {holders for _, holders in await categories(patternless)} == set()
     observers = RecordListFilters(restriction_slugs=(no_observers.slug,), restriction_match=SetMatchMode.ANY)
     assert {holders for _, holders in await categories(observers)} == {(ids["superset"],)}
-    regular_doors = replace(exact_regular, door_orientations=("Door",))
-    assert {holders for _, holders in await categories(regular_doors)} == {(ids["exact"],), (ids["superset"],)}
-    trapdoors = await categories(RecordListFilters(door_orientations=("Trapdoor",)))
-    assert {holders for _, holders in trapdoors} == {(ids["trapdoor"],)}
+    smallest = replace(exact_regular, criteria=(RecordCriterion.SMALLEST,))
+    async with factory() as uow:
+        doors, trapdoors = await uow.record_queries.overview_rows(
+            [
+                replace(smallest, door_orientations=("Door",)),
+                replace(smallest, door_orientations=("Trapdoor",)),
+            ]
+        )
+    assert [item.record.holder_build_ids for item in doors] == [(ids["exact"],), (ids["superset"],)]
+    assert [item.record.holder_build_ids for item in trapdoors] == [(ids["trapdoor"],)]
 
 
 async def test_restriction_match_modes_follow_tiers(

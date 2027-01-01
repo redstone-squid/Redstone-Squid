@@ -363,6 +363,54 @@ class PostgresRecordQueries:
         positions = listing.with_only_columns(TimelineCurrent.record_id, (rank - 1).label("offset")).subquery()
         return await self._active_session().scalar(select(positions.c.offset).where(positions.c.record_id == record_id))
 
+    @staticmethod
+    def _series() -> LateralFromClause:
+        member = aliased(RecordCategory)
+        return (
+            select(member.id.label("series_id"))
+            .where(*(getattr(member, key) == getattr(RecordCategory, key) for key in RecordCategory.SERIES_COLUMNS))
+            .order_by(member.id)
+            .limit(1)
+            .correlate(RecordCategory)
+            .lateral()
+        )
+
+    async def overview_rows(self, filters: Sequence[RecordListFilters]) -> tuple[tuple[ListedRecord, ...], ...]:
+        """Resolve the shared scope and tags once, then hydrate only the first five results per row."""
+        slugs = tuple(slug for row in filters for slug in row.restriction_slugs)
+        selection = await self._selection(replace(filters[0], restriction_slugs=slugs))
+        sections = []
+        for index, row in enumerate(filters):
+            listing, order = self._ordered_listing(selection.current(row), RecordListSort.CATALOGUE)
+            sections.append(
+                listing.with_only_columns(
+                    literal(index).label("section"),
+                    TimelineCurrent.record_id,
+                    TimelineCurrent.outcome_id,
+                    Version.id.label("version_id"),
+                    RecordCategory.id.label("category_id"),
+                    order.key.label("key"),
+                )
+                .order_by(order.key.asc().nulls_last(), order.id.asc())
+                .limit(5)
+            )
+        selected = union_all(*sections).subquery()
+        series = self._series()
+        statement = (
+            select(selected.c.section, selected.c.record_id, selected.c.outcome_id, Version, series.c.series_id)
+            .select_from(selected)
+            .join(RecordCategory, RecordCategory.id == selected.c.category_id)
+            .join(series, true())
+            .outerjoin(Version, Version.id == selected.c.version_id)
+            .order_by(selected.c.section, selected.c.key.asc().nulls_last(), selected.c.record_id)
+        )
+        rows = (await self._active_session().execute(statement)).all()
+        listed = await self._listed([(rid, outcome, version, sid) for _, rid, outcome, version, sid in rows])
+        grouped: list[list[ListedRecord]] = [[] for _ in filters]
+        for result, item in zip(rows, listed, strict=True):
+            grouped[result.section].append(item)
+        return tuple(tuple(items) for items in grouped)
+
     async def list_published_records(
         self,
         *,
@@ -384,15 +432,7 @@ class PostgresRecordQueries:
             )
             current = current.where(TimelineCurrent.record_id.in_(records))
         listing, order = self._ordered_listing(current, sort)
-        member = aliased(RecordCategory)
-        series = (
-            select(member.id.label("series_id"))
-            .where(*(getattr(member, key) == getattr(RecordCategory, key) for key in RecordCategory.SERIES_COLUMNS))
-            .order_by(member.id)
-            .limit(1)
-            .correlate(RecordCategory)
-            .lateral()
-        )
+        series = self._series()
         if group_by is not None:
             return await self._grouped_page(listing, order, group_by, series, selector.offset or 0, page_size)
         listing = listing.join(series, true())

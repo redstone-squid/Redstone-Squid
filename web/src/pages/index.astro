@@ -2,7 +2,7 @@
 import { homeRoute } from "@/navigation/site";
 import BuildCard from "@/features/catalogue/builds/BuildCard.svelte";
 import { buildsRoute } from "@/features/catalogue/builds/builds-route";
-import { PLAIN_DOORS, overviewQuery } from "@/features/catalogue/records/overview";
+import { plainDoorsQuery } from "@/features/catalogue/records/overview";
 import RecordCards from "@/features/catalogue/records/RecordCards.svelte";
 import RecordChangeCards from "@/features/catalogue/records/RecordChangeCards.svelte";
 import {
@@ -33,7 +33,7 @@ const [changes, builds, doors] = await Promise.all([
     }),
   ).catch((): RecordHolderChange[] => []),
   load(buildsList({ client, query: { sort: "newest", page_size: 5 } })),
-  load(recordsList({ client, query: overviewQuery(PLAIN_DOORS, records) })),
+  load(recordsList({ client, query: plainDoorsQuery(records) })),
 ]);
 ---
 

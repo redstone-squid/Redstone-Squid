@@ -4912,6 +4912,23 @@ export type RecordMetric = {
 export type RecordOperator = 'present' | 'exact' | 'at_most' | 'at_least';
 
 /**
+ * RecordOverview
+ */
+export type RecordOverview = {
+    rows: Array<RecordOverviewRow>;
+    editions: Array<RecordEditionReleases>;
+};
+
+/**
+ * RecordOverviewRow
+ */
+export type RecordOverviewRow = {
+    orientation: 'Door' | 'Skydoor' | 'Trapdoor';
+    restrictions: Array<string>;
+    records: Array<PublicRecordSummary>;
+};
+
+/**
  * RecordPreview
  */
 export type RecordPreview = {
@@ -16462,6 +16479,50 @@ export type RecordsListResponses = {
 };
 
 export type RecordsListResponse = RecordsListResponses[keyof RecordsListResponses];
+
+export type RecordsOverviewData = {
+    body?: never;
+    path?: never;
+    query: {
+        edition: 'Java' | 'Bedrock';
+        /**
+         * Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.
+         */
+        version?: string;
+        criterion?: Array<RecordCriterion> | null;
+    };
+    url: '/v1/records/overview';
+};
+
+export type RecordsOverviewErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsOverviewError = RecordsOverviewErrors[keyof RecordsOverviewErrors];
+
+export type RecordsOverviewResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: RecordOverview;
+};
+
+export type RecordsOverviewResponse = RecordsOverviewResponses[keyof RecordsOverviewResponses];
 
 export type RecordsChoicesData = {
     body?: never;

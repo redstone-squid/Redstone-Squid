@@ -618,3 +618,16 @@ class PublicRecordDetail(RecordRef):
             published_at=result.published_at,
             previous_publication_at=result.previous_publication_at,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class RecordOverviewRow:
+    orientation: DoorOrientation
+    restrictions: tuple[str, ...]
+    records: tuple[PublicRecordSummary, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class RecordOverview:
+    rows: tuple[RecordOverviewRow, ...]
+    editions: tuple[RecordEditionReleases, ...]

@@ -1730,9 +1730,9 @@ async function routeRequest(request: Request): Promise<Response> {
     } satisfies OpeningRecordDetail);
   }
   if (url.pathname === "/v1/records/choices") return json(recordChoices(url));
-  if (url.pathname === "/v1/records/versions") {
+  if (url.pathname === "/v1/records/versions" || url.pathname === "/v1/records/overview") {
     const java1216 = { version_id: 6, major: 1, minor: 21, patch: 6 };
-    return json([
+    const editions = [
       {
         edition: "Java",
         searchable_scopes: ["all_time", "up_to_date", "1.21.7", "example-server", "1.21.6"],
@@ -1743,7 +1743,21 @@ async function routeRequest(request: Request): Promise<Response> {
         releases: [java1216, { version_id: 5, major: 1, minor: 21, patch: 5 }],
       },
       { edition: "Bedrock", aliases: [], releases: [], searchable_scopes: ["all_time"] },
-    ] satisfies RecordEditionReleases[]);
+    ] satisfies RecordEditionReleases[];
+    if (url.pathname === "/v1/records/versions") return json(editions);
+    const rows = [
+      [],
+      ["full-seamless", "no-slime-blocks"],
+      ["full-seamless", "no-slime-blocks", "no-observers"],
+    ].map((extra) => {
+      const restrictions = ["not-locational", "not-directional", ...extra];
+      const listing = new URL(url);
+      listing.searchParams.set("door_orientation", "Door");
+      listing.searchParams.set("pattern_slug", "regular");
+      for (const slug of restrictions) listing.searchParams.append("restriction_slug", slug);
+      return { orientation: "Door", restrictions, records: showcaseRecords(listing) };
+    });
+    return json({ editions, rows });
   }
   if (url.pathname === "/v1/records/changes") return json(holderChanges(url));
   if (url.pathname === `/v1/records/${recordDetail.record_id}`)
