@@ -30,7 +30,7 @@ Before applying pending migrations, both paths run the candidate against a
 fresh dump of the serving database. `just rehearse` runs this check on demand,
 even without pending migrations. The dump streams into disposable PostgreSQL.
 Allow 1.5 times the database size plus 4 GiB free on Docker's volume filesystem.
-The rehearsal has 30 minutes and 1 GiB per container. It runs migrations, tag
+The rehearsal has 30 minutes and 1 GiB per container, with 3 GiB for PostgreSQL during snapshot restore. It runs migrations, tag
 sync, API and catalogue checks on loopback without production credentials,
 mounted storage or delivery workers. It doesn't test live locks or rollback.
 

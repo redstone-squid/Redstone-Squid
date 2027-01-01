@@ -16,6 +16,9 @@ readonly -a common=(
 )
 
 cleanup() {
+    if (( $? != 0 )); then
+        docker exec "$db" cat /sys/fs/cgroup/memory.events >&2 || true
+    fi
     docker rm -fv "$site" "$api" "$prefix-worker" "$prefix-migrate" "$prefix-redis" "$db" >/dev/null 2>&1 || true
 }
 
@@ -56,10 +59,17 @@ if [[ -n "$source_db" ]]; then
         echo "Rehearsal needs $required KiB free on the Docker volume filesystem, found $free KiB" >&2
         exit 1
     fi
+    # COPY and index construction need more memory than the candidate migrations.
+    docker update --memory 3g --memory-swap 3g "$db" >/dev/null
     echo "Restoring a fresh snapshot ($size bytes on disk) into isolated PostgreSQL."
     docker exec "$source_db" sh -ec 'exec pg_dump --lock-wait-timeout=5s -Fc -Z0 -U "$POSTGRES_USER" "$POSTGRES_DB"' |
         docker exec -i "$db" pg_restore --exit-on-error --no-owner --no-acl -U postgres -d postgres
     docker exec "$db" vacuumdb --analyze-only -U postgres -d postgres >/dev/null
+    # Restart to release restore buffers and measure the migration peak separately.
+    docker stop --time 60 "$db" >/dev/null
+    docker update --memory 1g --memory-swap 1g "$db" >/dev/null
+    docker start "$db" >/dev/null
+    wait_for_command PostgreSQL docker exec "$db" pg_isready -h 127.0.0.1 -U postgres
 fi
 
 docker run -d --name "$prefix-redis" "${isolated[@]}" "$redis" \
@@ -78,7 +88,7 @@ if [[ -n "$source_db" && -n "${REHEARSE_ATTACHMENT_ARCHIVE:-}" ]]; then
         --volume "$REHEARSE_ATTACHMENT_ARCHIVE/retained-files.jsonl:/archive/retained-files.jsonl:ro" \
         --volume "$REHEARSE_ATTACHMENT_ARCHIVE/retained-files:/archive/retained-files:ro" \
         "$app" sh -ec 'for action in import import verify; do
-            python -m squid.core.attachments.import_archive "$action" /archive
+            python -m squid.import_attachments "$action" /archive
         done'
 fi
 

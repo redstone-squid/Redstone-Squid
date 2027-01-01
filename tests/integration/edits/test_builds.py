@@ -1175,11 +1175,11 @@ async def test_split_moves_unsorted_files_and_the_post_to_a_draft_that_never_exp
     identity = uuid4()
     source = tmp_path / "source"
     source.write_bytes(b"png")
-    attachments = AttachmentService(migrated_session_factory, LocalArtifactStore(tmp_path))
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    attachments = AttachmentService(factory, LocalArtifactStore(tmp_path))
     original = Original(identity, "b.png", "image/png", 3, hashlib.sha256(b"png").hexdigest())
     assert await attachments.retain(original, source)
     assert not await attachments.retain(original, source)
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     builds, _, owner, build = await setup(migrated_session_factory)
     actor = UserActor(account_id=owner.account_id, is_bot_owner=True)
     async with build_edit_session(migrated_session_factory) as session:

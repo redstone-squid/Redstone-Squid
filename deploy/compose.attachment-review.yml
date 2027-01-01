@@ -1,10 +1,6 @@
-x-review: &review
-  environment:
-    ATTACHMENT_REVIEW_ARCHIVE: /var/lib/app/attachment-review
-  volumes:
-    - ${ATTACHMENT_REVIEW_ARCHIVE:?Set the archive directory}/retained-files.jsonl:/var/lib/app/attachment-review/retained-files.jsonl:ro
-    - ${ATTACHMENT_REVIEW_ARCHIVE:?Set the archive directory}/retained-files:/var/lib/app/attachment-review/retained-files:ro
-
+# One-time import only. Serving containers read private originals from the artifact store.
 services:
-  bot: *review
-  api: *review
+  migrate:
+    volumes:
+      - ${ATTACHMENT_REVIEW_ARCHIVE:?Set the archive directory}/retained-files.jsonl:/archive/retained-files.jsonl:ro
+      - ${ATTACHMENT_REVIEW_ARCHIVE:?Set the archive directory}/retained-files:/archive/retained-files:ro

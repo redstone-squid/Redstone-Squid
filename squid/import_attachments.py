@@ -4,13 +4,16 @@ import argparse
 import asyncio
 import json
 import mimetypes
+from functools import partial
 from pathlib import Path
 from uuid import UUID
 
 from sqlalchemy import update
 
 import squid.core.persistence.model_registry  # noqa: F401
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import load_worker_process_config
+from squid.core.actors import ActingContext
 from squid.core.artifacts.infrastructure import create_artifact_store
 from squid.core.attachments.models import Attachment
 from squid.core.attachments.service import AttachmentService, Original
@@ -22,7 +25,8 @@ async def run(root: Path, command: str) -> None:
     config = load_worker_process_config()
     database = DatabaseEngine(config.database)
     store = create_artifact_store(config.storage)
-    attachments = AttachmentService(database.async_session, store)
+    factory = partial(SqlAlchemyUnitOfWork, database.async_session, ActingContext.worker("attachment-import"))
+    attachments = AttachmentService(factory, store)
     seen: set[UUID] = set()
     created = total = 0
     try:

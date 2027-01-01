@@ -6,14 +6,13 @@ import mimetypes
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Protocol
 from uuid import UUID
-
-from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.artifacts import ArtifactMetadata, ArtifactStore
 from squid.core.attachments.models import Attachment
 from squid.core.media.domain.models import IMAGE_CONTENT_TYPES, VIDEO_CONTENT_TYPES
+from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 
 def preview_type(filename: str) -> str | None:
@@ -45,9 +44,19 @@ class Original:
                 raise ValueError(msg)
 
 
+class AttachmentRepository(Protocol):
+    async def reserve(self, original: Original) -> bool: ...
+    async def get(self, identity: UUID) -> Attachment | None: ...
+
+
+class AttachmentUnitOfWork(UnitOfWork, Protocol):
+    @property
+    def attachments(self) -> AttachmentRepository: ...
+
+
 class AttachmentService:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], store: ArtifactStore):
-        self._sessions = sessions
+    def __init__(self, factory: UnitOfWorkFactory[AttachmentUnitOfWork], store: ArtifactStore):
+        self._factory = factory
         self._store = store
 
     async def retain(self, original: Original, path: Path) -> bool:
@@ -55,23 +64,19 @@ class AttachmentService:
         await asyncio.to_thread(original.check_source, path)
         # Reserve the UUID until the object is verified. A failed transaction leaves
         # a deterministic key that a retry can safely replace.
-        async with self._sessions.begin() as session:
-            created = await session.scalar(
-                insert(Attachment)
-                .values(**asdict(original), object_key=original.object_key)
-                .on_conflict_do_nothing(index_elements=[Attachment.id])
-                .returning(Attachment.id)
-            )
-            if created is not None:
+        async with self._factory() as uow:
+            created = await uow.attachments.reserve(original)
+            if created:
                 await self._store.put_path(
                     original.object_key, path, content_type=original.content_type, max_bytes=original.byte_size
                 )
-            await self._verify(await session.get(Attachment, original.id), original)
-            return created is not None
+            await self._verify(await uow.attachments.get(original.id), original)
+            await uow.commit()
+            return created
 
     async def verify(self, original: Original) -> None:
-        async with self._sessions() as session:
-            row = await session.get(Attachment, original.id)
+        async with self._factory() as uow:
+            row = await uow.attachments.get(original.id)
         await self._verify(row, original)
 
     async def _verify(self, row: Attachment | None, original: Original) -> None:
@@ -89,8 +94,8 @@ class AttachmentService:
             raise ValueError(msg)
 
     async def read(self, identity: str, filename: str, *, limit: int = 100_000_000) -> bytes:
-        async with self._sessions() as session:
-            row = await session.get(Attachment, UUID(identity))
+        async with self._factory() as uow:
+            row = await uow.attachments.get(UUID(identity))
         if row is None or row.filename != filename or row.byte_size > min(limit, 100_000_000):
             msg = "Original unavailable or exceeds preview limit"
             raise ValueError(msg)

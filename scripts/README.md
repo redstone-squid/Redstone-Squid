@@ -110,8 +110,9 @@ requires a reason. Reopening the last decision restores its warning and removes 
 link added by that decision.
 
 Historical originals live in the private artifact store. Back it up alongside the database.
-For a one-time import, mount only `retained-files.jsonl` and `retained-files/` read-only under
-`/archive` in the migration container. Run `python -m squid.core.attachments.import_archive ACTION /archive`
+For a one-time import, set `ATTACHMENT_REVIEW_ARCHIVE` and add `deploy/compose.attachment-review.yml` to
+`COMPOSE_FILE`. It mounts only `retained-files.jsonl` and `retained-files/` read-only under
+`/archive` in the migration container. Run `python -m squid.import_attachments ACTION /archive`
 with `check` to validate the sources, `import` to retain them and `verify` to read back every stored
 object against the manifest. Repeating an import verifies existing originals. Use
 `REHEARSE_ATTACHMENT_ARCHIVE=/absolute/path just rehearse` to exercise the import and retry

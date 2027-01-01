@@ -618,7 +618,7 @@ class Services:
 
     @cached_property
     def attachments(self) -> AttachmentService:
-        return AttachmentService(self.infra.db.async_session, self.infra.artifacts)
+        return AttachmentService(self.uow_factory, self.infra.artifacts)
 
     @cached_property
     def media_jobs(self) -> MediaProcessingJobService:

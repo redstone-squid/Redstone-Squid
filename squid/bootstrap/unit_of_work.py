@@ -13,6 +13,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from squid.core.accounts.infrastructure.repository import PostgresAccountRepository
 from squid.core.actors import ActingContext
+from squid.core.attachments.infrastructure import PostgresAttachmentRepository
 from squid.core.auth.infrastructure.repository import PostgresApiKeyRepository
 from squid.core.auth.infrastructure.sessions import PostgresImpersonationRepository, PostgresWebSessionRepository
 from squid.core.auth.infrastructure.viewer import PostgresViewerRepository
@@ -353,6 +354,10 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
     @cached_property
     def image_mirrors(self) -> PostgresImageMirrorRepository:
         return PostgresImageMirrorRepository(self._active_session)
+
+    @cached_property
+    def attachments(self) -> PostgresAttachmentRepository:
+        return PostgresAttachmentRepository(self._active_session)
 
     @cached_property
     def media_jobs(self) -> PostgresMediaJobRepository:
