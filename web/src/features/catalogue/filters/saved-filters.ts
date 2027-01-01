@@ -12,7 +12,6 @@ import {
 } from "@/features/catalogue/builds/builds-route";
 import {
   kindTab,
-  recordKindTab,
   ATTACHMENTS,
   MEASUREMENTS,
   type Bound,
@@ -20,6 +19,7 @@ import {
 } from "./catalogue-filters";
 import {
   CRITERION_COLUMNS,
+  isTableOnly,
   readEdition,
   readRecordsState,
   recordsRoute,
@@ -129,8 +129,8 @@ export function listingHref(filter: ListingFilter): string {
         sort: buildSort(filter),
       },
     });
-  const kind = recordKindTab(filter.kind) ?? "all";
-  const series = kind !== "all" && filter.view === "series";
+  const kind = kindTab(filter.kind) ?? "all";
+  const series = !isTableOnly(kind) && filter.view === "series";
   const criteria = CRITERION_COLUMNS.filter((criterion) =>
     filter.record_criteria.includes(criterion),
   );
@@ -141,9 +141,9 @@ export function listingHref(filter: ListingFilter): string {
       ...shared,
       ...restrictionQuery(
         { restrictions, restrictionMatch: filter.restriction_match },
-        { q: filter.q, creators: shared.creator, tags: filter.tags },
+        { kind, q: filter.q, creators: shared.creator, tags: filter.tags },
       ),
-      view: series || kind === "all" ? null : "table",
+      view: series || isTableOnly(kind) ? null : "table",
       criterion: series ? (criteria[0] === "smallest" ? null : criteria.slice(0, 1)) : criteria,
     },
   });

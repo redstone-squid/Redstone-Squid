@@ -43,6 +43,7 @@ const METRIC_FACTS = {
   extension_time: "extension",
   retraction_reset_time: "retraction_reset",
   extension_reset_time: "extension_reset",
+  speed: "speed",
   volume: "fixed_volume",
   completion_at: "completion_at",
 } as const satisfies Record<string, RecordFact>;
@@ -65,6 +66,7 @@ export function metricLabel(key: string): string {
 export function metricValue(value: number | string, unit: string, time?: TimeUnit): string {
   if (typeof value === "string") return value;
   if (unit === "game_ticks") return durationText(value, time);
+  if (unit === "blocks_per_second") return m.buildSpeedValue({ speed: value });
   if (unit === "blocks") return m.buildBlocks({ count: value });
   if (unit === "blocks_per_tile") return m.recordBlocksPerTile({ count: value });
   return String(value);
@@ -85,7 +87,7 @@ export function decidingMetrics({
   criterion,
   metrics = {},
 }: Decided): { key: MetricKey; metric: RecordMetric }[] {
-  const speed = TIMINGS.find((key) => metrics[key] !== undefined);
+  const speed = [...TIMINGS, "speed" as const].find((key) => metrics[key] !== undefined);
   const keys: Record<RecordCriterion, (MetricKey | undefined)[]> = {
     frontier: [],
     first: ["completion_at"],

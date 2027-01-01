@@ -787,7 +787,9 @@
       directionFields,
     )}
   {/if}
-  {@render patternFilter()}
+  {#if kind !== "flying_machine"}
+    {@render patternFilter()}
+  {/if}
   {@render restrictionFilter()}
   {@render foldedFilters()}
 {/if}

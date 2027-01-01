@@ -267,6 +267,7 @@ records-noun-skydoors = Skydoors
 records-noun-entrances = Entrances
 records-noun-extenders = Piston Extenders
 records-noun-utility = Utility Builds
+records-noun-flying-machines = Flying Machines
 records-popular = Popular
 records-slimeless = Slimeless
 records-observerless = Observerless

@@ -6,7 +6,7 @@
   import Menu from "@/ui/overlays/Menu.svelte";
   import FilterRow from "@/ui/patterns/FilterRow.svelte";
   import { criterionName } from "./presentation";
-  import { CRITERION_COLUMNS, recordsRoute, type RecordsState } from "./records-route";
+  import { CRITERION_COLUMNS, isTableOnly, recordsRoute, type RecordsState } from "./records-route";
 
   /**
    * Which record of each category the listing shows, or all of them side by side. The page
@@ -85,7 +85,7 @@
 {/snippet}
 
 <div data-swap="records-criterion">
-  {#if state.kind !== "all" && offered.length > 1}
+  {#if !isTableOnly(state.kind) && offered.length > 1}
     <!-- Only doors lay their filters out in named rows. -->
     {#if state.kind === "door"}
       <FilterRow label={m.recordsCriterion()} children={picker} />

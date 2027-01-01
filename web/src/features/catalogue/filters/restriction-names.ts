@@ -1,7 +1,7 @@
 import type { CatalogueName, FormalHeading } from "@/generated/types.gen";
 import { formatAlternatives } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
-import type { CatalogueFilters } from "./catalogue-filters";
+import type { BUILD_KINDS, CatalogueFilters } from "./catalogue-filters";
 
 /** What the records page lists until the visitor picks restrictions: exactly these. */
 export const DEFAULT_RESTRICTIONS: readonly string[] = ["not-locational", "not-directional"];
@@ -60,7 +60,7 @@ export const isDefaultRestrictions = ({ restrictions, restrictionMatch }: Restri
  * the slugs of less common restrictions; the defaults go unsaid.
  */
 export function listingName(
-  kind: "all" | "door" | "entrance" | "extender" | "utility",
+  kind: "all" | (typeof BUILD_KINDS)[number],
   filters: Pick<CatalogueFilters, "doorType"> & Restricted & { opening?: string },
   names: ReadonlyMap<string, string> = new Map(),
 ): string {
@@ -81,6 +81,7 @@ export function listingName(
           : m.recordsNounDoors,
     entrance: m.recordsNounEntrances,
     extender: m.recordsNounExtenders,
+    flying_machine: m.recordsNounFlyingMachines,
     utility: m.recordsNounUtility,
   };
   return [

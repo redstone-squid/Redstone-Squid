@@ -251,6 +251,7 @@ records-noun-skydoors = 天窗门
 records-noun-entrances = 入口
 records-noun-extenders = 活塞伸缩器
 records-noun-utility = 实用装置
+records-noun-flying-machines = 飞行器
 records-popular = 热门
 records-slimeless = 无黏液块
 records-observerless = 无侦测器

@@ -1,5 +1,5 @@
 import {
-  RANKED_KINDS,
+  BUILD_KINDS,
   catalogueFilterQuery,
   filterFields,
   readCatalogueFilters,
@@ -43,8 +43,12 @@ const openingRecord = defineDynamicRoute(
 );
 const multiSizeRecord = defineDynamicRoute("/records/:edition/spans/:id");
 const recordReport = defineDynamicRoute("/records/:edition/:id/report");
-export const RECORD_KINDS = ["all", ...RANKED_KINDS] as const;
+export const RECORD_KINDS = ["all", ...BUILD_KINDS] as const;
 type RecordsKind = (typeof RECORD_KINDS)[number];
+
+/** Whether `kind` is only listed as a table, having no sizes to show as a series. */
+export const isTableOnly = (kind: RecordsKind): boolean =>
+  kind === "all" || kind === "flying_machine";
 const changes = defineDynamicRoute("/records/:edition/changes", {
   kind: oneOf(RECORD_KINDS),
   version: scalar(readRecordScope),
@@ -110,7 +114,7 @@ export type RecordsState = CatalogueFilters & {
   edition: Edition;
   kind: RecordsKind;
   scope: string;
-  /** Always `table` for every kind together, since series compare one kind's sizes. */
+  /** Always `table` where `isTableOnly`, since series compare one kind's sizes. */
   view: (typeof RECORD_VIEWS)[number];
   /**
    * Criteria to list, in column order; empty lists every criterion. The series view always
@@ -147,9 +151,14 @@ export const changesRoute = (edition: Edition) => changes({ edition: edition.toL
 /** The records listing of one edition. */
 export const recordsRoute = (edition: Edition) => listing({ edition: edition.toLowerCase() });
 
-/** Searches look for particular builds, so they reach every restriction unless some are picked. */
-const searches = ({ q, creators, tags }: Pick<RecordsState, "q" | "creators" | "tags">) =>
-  q !== "" || creators.length > 0 || tags.length > 0;
+type Within = Pick<RecordsState, "kind" | "q" | "creators" | "tags">;
+
+/**
+ * Whether the listing reaches every restriction unless some are picked. Searches do, since they
+ * look for particular builds, and so do the few categories of flying machines.
+ */
+const listsEverything = ({ kind, q, creators, tags }: Within) =>
+  kind === "flying_machine" || q !== "" || creators.length > 0 || tags.length > 0;
 
 /**
  * Restrictions as the listing's query fields. The defaults need no fields, so matching
@@ -157,10 +166,10 @@ const searches = ({ q, creators, tags }: Pick<RecordsState, "q" | "creators" | "
  */
 export function restrictionQuery(
   filters: Pick<RecordsState, "restrictions" | "restrictionMatch">,
-  within: Pick<RecordsState, "q" | "creators" | "tags"> = { q: "", creators: [], tags: [] },
+  within: Within = { kind: "door", q: "", creators: [], tags: [] },
 ) {
   const { restrictions, restrictionMatch } = filters;
-  const implied = searches(within)
+  const implied = listsEverything(within)
     ? restrictions.length === 0 && restrictionMatch === "all"
     : isDefaultRestrictions(filters);
   if (implied) return { restriction: null, restriction_match: null };
@@ -179,7 +188,7 @@ export const hasRecordFilters = (state: RecordsState): boolean =>
 export function readRecordsState(edition: Edition, params: URLSearchParams): RecordsState {
   const query = recordsRoute(edition).read(params);
   const kind = query.kind ?? "door";
-  const view = kind === "all" ? "table" : (query.view ?? "series");
+  const view = isTableOnly(kind) ? "table" : (query.view ?? "series");
   const filters = readCatalogueFilters(query, kind);
   const picked = query.restriction.length > 0 || query.restriction_match !== undefined;
   const restrictions = picked
@@ -187,7 +196,7 @@ export function readRecordsState(edition: Edition, params: URLSearchParams): Rec
         restrictions: filters.restrictions,
         restrictionMatch: filters.restrictionMatch,
       }
-    : searches({ ...filters, q: query.q })
+    : listsEverything({ ...filters, kind, q: query.q })
       ? { restrictions: [], restrictionMatch: "all" as const }
       : { restrictions: [...DEFAULT_RESTRICTIONS], restrictionMatch: "exact" as const };
   return {
