@@ -4,7 +4,6 @@ from collections.abc import Collection, Sequence
 from contextlib import nullcontext
 from dataclasses import replace
 from functools import cache
-from typing import Protocol
 from uuid import UUID
 
 from squid.core.actors import Actor, WorkerActor
@@ -23,7 +22,6 @@ from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundErro
 from squid.core.builds.form import SubmissionOrigin, build_edit_manifest
 from squid.core.builds.history import BuildEditContext, HistoryOperation
 from squid.core.builds.models import Build
-from squid.core.conversations.application import ConversationRepository
 from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subject
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.errors import (
@@ -57,13 +55,6 @@ def category_issues(build: Build) -> tuple[ValidationIssue, ...]:
     return manifest.answer_issues(category, answers, origin=SubmissionOrigin.DISCORD)
 
 
-class BuildServiceUnitOfWork(BuildUnitOfWork, Protocol):
-    @property
-    def conversations(self) -> ConversationRepository:
-        """Where a vote's decision is recorded."""
-        ...
-
-
 class BuildService:
     """Save new builds and apply edits to existing builds.
 
@@ -77,7 +68,7 @@ class BuildService:
         restrictions: RestrictionReader,
         tags: BuildTagResolver,
         *,
-        uow_factory: UnitOfWorkFactory[BuildServiceUnitOfWork],
+        uow_factory: UnitOfWorkFactory[BuildUnitOfWork],
         permissions: PermissionService | None = None,
         actor: Actor,
     ) -> None:
@@ -227,6 +218,7 @@ class BuildService:
             await uow.builds.save(build)
             if reviewed_files is not None:
                 await uow.builds.apply_files(build, reviewed_files, actor.linked_account_id)
+            await uow.conversations.record_edit(build, actor.linked_account_id)
             await uow.commit()
         return build
 

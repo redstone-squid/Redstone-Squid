@@ -7,13 +7,15 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.actors import Actor, UserActor
+from squid.core.builds.domain.models import BuildKind
+from squid.core.builds.form import build_edit_manifest
+from squid.core.builds.models import Build
 from squid.core.conversations.domain import (
     MESSAGE_LIMIT,
     UNANSWERED_LIMIT,
     Case,
     ConversationTimeline,
     EntryKind,
-    EventKind,
     ForumItem,
     ForumMessage,
     NewEntry,
@@ -32,15 +34,19 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 class ConversationRepository(Protocol):
     async def append(self, subject: Subject, entry: NewEntry, *, forum_message: ForumMessage | None = None) -> int: ...
 
-    async def timeline(self, subject: Subject, *, staff: bool, as_staff: bool) -> ConversationTimeline: ...
+    async def record_edit(self, build: Build, account_id: int) -> None: ...
+
+    async def timeline(
+        self, subject: Subject, *, staff: bool, as_staff: bool, viewer: int | None = None
+    ) -> ConversationTimeline: ...
 
     async def changes_requested(self, subject: Subject) -> bool: ...
-
-    async def awaits_resubmission(self, subject: Subject, revision: int) -> bool: ...
 
     async def requested_changes(self, subject: Subject, *, staff: bool) -> TimelineEntry | None: ...
 
     async def unanswered_changes(self, *, before: Instant, limit: int) -> tuple[Subject, ...]: ...
+
+    async def category(self, subject: Subject) -> BuildKind: ...
 
     async def unanswered(self, subject: Subject) -> int: ...
 
@@ -118,7 +124,23 @@ class Conversations:
     async def timeline(self, submission_id: UUID) -> ConversationTimeline:
         async with self._uow_factory() as uow:
             subject, participant, staff = await self._access(uow, await uow.conversations.case(submission_id))
-            return await uow.conversations.timeline(subject, staff=staff, as_staff=staff and not participant)
+            return await uow.conversations.timeline(
+                subject, staff=staff, as_staff=staff and not participant, viewer=self._actor.linked_account_id
+            )
+
+    async def voter_timeline(self, submission_id: UUID) -> ConversationTimeline:
+        """The edits and decisions someone voting on the submission reads.
+
+        The caller must already have checked that the vote is open to them.
+        """
+        async with self._uow_factory() as uow:
+            case = await uow.conversations.case(submission_id)
+            if case is None:
+                raise NotFoundError
+            timeline = await uow.conversations.timeline(
+                case.subject, staff=False, as_staff=False, viewer=self._actor.linked_account_id
+            )
+            return timeline.for_voter()
 
     async def requested_changes(self, build_id: int) -> TimelineEntry | None:
         """The decision asking for changes while it stands, so the build's edit form can show
@@ -141,17 +163,19 @@ class Conversations:
         kind: EntryKind,
         text: str,
         *,
+        field: str | None = None,
         signed_as_staff: bool = False,
         forum_message: ForumMessage | None = None,
     ) -> ConversationTimeline:
         """Write a message, or a note for staff only, and return the timeline after it.
 
+        `field` names the edit-form field it is about.
         `forum_message` is the case forum message the entry was typed as, so it is not posted again.
 
         Raises:
             AuthorizationError: The caller may not write this kind of entry here.
             AwaitingStaffError: A participant already sent `UNANSWERED_LIMIT` messages in a row.
-            ValidationError: The text is blank or too long.
+            ValidationError: The text is blank or too long, or the build has no such field.
         """
         if kind is EntryKind.EVENT:
             raise ValidationError
@@ -161,6 +185,10 @@ class Conversations:
         async with self._uow_factory() as uow:
             subject, participant, staff = await self._access(uow, await uow.conversations.case(submission_id))
             from_staff = staff and not participant
+            if field is not None:
+                category = await uow.conversations.category(subject)
+                if field not in {known.id for known in build_edit_manifest().fields_for(category.value)}:
+                    raise ValidationError
             if (kind is EntryKind.NOTE and not staff) or (signed_as_staff and not from_staff):
                 raise AuthorizationError
             if (
@@ -177,29 +205,15 @@ class Conversations:
                     from_staff=from_staff,
                     signed_as_staff=signed_as_staff,
                     body=body,
+                    field=field,
                 ),
                 forum_message=forum_message,
             )
-            timeline = await uow.conversations.timeline(subject, staff=staff, as_staff=from_staff)
-            await uow.commit()
-        return timeline
-
-    async def note_resubmission(self, build_id: int, revision: int) -> None:
-        """Hand a build back to staff when its author edits it after staff asked for changes.
-
-        Any edit to a pending build requests review again, so the conversation only moves when
-        staff's latest event asked for changes to an earlier revision. By then the submission is
-        already back in review. A repeated delivery finds the resubmission recorded and does nothing.
-        """
-        self._actor.require_worker()
-        subject = Subject(build_id)
-        async with self._uow_factory() as uow:
-            if not await uow.conversations.awaits_resubmission(subject, revision):
-                return
-            await uow.conversations.append(
-                subject, NewEntry(kind=EntryKind.EVENT, event=EventKind.RESUBMITTED, revision=revision)
+            timeline = await uow.conversations.timeline(
+                subject, staff=staff, as_staff=from_staff, viewer=self._actor.linked_account_id
             )
             await uow.commit()
+        return timeline
 
     async def _access(self, uow: ConversationUnitOfWork, case: Case | None) -> tuple[Subject, bool, bool]:
         """The case's subject, whether the caller takes part, and whether they are staff.

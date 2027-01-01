@@ -12,6 +12,7 @@ from squid.core.builds.domain.compatibility import PendingVersionResults
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.history import BuildEditActor, HistoryOperation
 from squid.core.builds.models import Build
+from squid.core.conversations.application import ConversationRepository
 from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.schematics.domain.models import SchematicLicense
@@ -123,6 +124,11 @@ class BuildSchematicSummaryProvider(Protocol):
 class BuildUnitOfWork(PermissionUnitOfWork, Protocol):
     @property
     def builds(self) -> BuildRepository: ...
+
+    @property
+    def conversations(self) -> ConversationRepository:
+        """Where edits under review and decisions are recorded."""
+        ...
 
 
 class VersionReportRepository(Protocol):

@@ -21,7 +21,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.edit_policy import BuildEditDecision
 from squid.core.builds.errors import BuildNotFoundError, BuildNotPublishedError
 from squid.core.builds.models import Build
-from squid.core.conversations.application import ConversationRepository, message_body
+from squid.core.conversations.application import message_body
 from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subject
 from squid.core.conversations.reasons import ReasonChoice, ReasonUse, check_reasons
 from squid.core.edits.application import EditUnitOfWork
@@ -75,9 +75,6 @@ class BuildEditVoteWriter(Protocol):
 class BuildFieldsUnitOfWork(BuildEditUnitOfWork, SettingsUnitOfWork, Protocol):
     @property
     def votes(self) -> BuildEditVoteWriter: ...
-
-    @property
-    def conversations(self) -> ConversationRepository: ...
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -178,7 +175,12 @@ class BuildFieldsEdit:
             if revised is not None:
                 await uow.conversations.append(
                     Subject(build_id, revised),
-                    NewEntry(kind=EntryKind.EVENT, event=EventKind.RESUBMITTED, revision=expected.value),
+                    NewEntry(
+                        kind=EntryKind.EVENT,
+                        event=EventKind.RESUBMITTED,
+                        author_account_id=submitter,
+                        revision=expected.value,
+                    ),
                 )
             return PreparedBuildEdit(
                 before.values(),
@@ -219,6 +221,7 @@ class BuildFieldsEdit:
             await self._builds.write_edit(uow, prepared.build)
             if prepared.files is not None:
                 await uow.builds.apply_files(prepared.build, prepared.files, actor.linked_account_id)
+        await uow.conversations.record_edit(prepared.build, actor.linked_account_id)
         return (Revision(command.expected[0].target, prepared.build.revision),)
 
 
@@ -235,9 +238,6 @@ class BuildReportCloser(Protocol):
 class BuildReviewUnitOfWork(BuildEditUnitOfWork, Protocol):
     @property
     def catalogue_reports(self) -> BuildReportCloser: ...
-
-    @property
-    def conversations(self) -> ConversationRepository: ...
 
     @property
     def votes(self) -> BuildReviewVotes: ...

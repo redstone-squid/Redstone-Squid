@@ -99,7 +99,8 @@ Designer, layout and contributor credits give attribution only. The
 - Maintainers can correct pending submissions and directly change
   `display_name`, `description`, `showcase_tags` and `details_verified`.
   Other changes to published facts, including credits, go to a vote.
-- Editing a pending build, as staff or as its maintainer, restarts its review vote.
+- Editing a pending build, as staff or as its maintainer, restarts its review vote. While staff
+  wait for requested changes, only the maintainer's or submitter's edit does.
 - The suggestion workflow lets other submitters propose changes to approved builds.
 
 A credit can nominate an account. Approving a pending build links the account.

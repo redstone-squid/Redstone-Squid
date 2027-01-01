@@ -280,9 +280,8 @@ class RecalculationProposalService:
                 raise AuthorizationError
             await self._builds.authorize_edit(current, uow=uow)
             build.edited_time = Instant.now()
-            await uow.builds.save(
-                build,
-            )
+            await uow.builds.save(build)
+            await uow.conversations.record_edit(build, actor.linked_account_id)
             result = await uow.recalculation_proposals.mark_approved(
                 proposal.id, account_id=actor.linked_account_id, revision=build.revision
             )

@@ -17,7 +17,6 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_needs import MissingDoorFact
 from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.builds.models import Build
-from squid.core.conversations.application import ConversationRepository
 from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subject
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.errors import NotFoundError, ValidationError
@@ -108,9 +107,6 @@ class ModerationRepository(Protocol):
 class ModerationUnitOfWork(BuildUnitOfWork, Protocol):
     @property
     def moderation(self) -> ModerationRepository: ...
-
-    @property
-    def conversations(self) -> ConversationRepository: ...
 
 
 @dataclass(frozen=True, slots=True)

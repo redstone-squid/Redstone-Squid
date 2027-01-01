@@ -10,9 +10,11 @@ CREATE TABLE public.conversation_entries (
     reasons jsonb DEFAULT '[]'::jsonb NOT NULL,
     revision bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    field text,
     CONSTRAINT conversation_entries_body_check CHECK ((char_length(body) <= 2000)),
     CONSTRAINT conversation_entries_event_check CHECK ((((kind = 'event'::text) = (event IS NOT NULL)) AND ((kind = 'event'::text) OR (body IS NOT NULL)))),
-    CONSTRAINT conversation_entries_event_kind_check CHECK ((event = ANY (ARRAY['approved'::text, 'rejected'::text, 'changes_requested'::text, 'resubmitted'::text, 'reopened'::text]))),
+    CONSTRAINT conversation_entries_event_kind_check CHECK ((event = ANY (ARRAY['approved'::text, 'rejected'::text, 'changes_requested'::text, 'resubmitted'::text, 'reopened'::text, 'edited'::text]))),
+    CONSTRAINT conversation_entries_field_check CHECK (((field IS NULL) OR (kind <> 'event'::text))),
     CONSTRAINT conversation_entries_kind_check CHECK ((kind = ANY (ARRAY['message'::text, 'note'::text, 'event'::text]))),
     CONSTRAINT conversation_entries_signature_check CHECK (((NOT signed_as_staff) OR from_staff))
 );
@@ -27,6 +29,8 @@ COMMENT ON COLUMN public.conversation_entries.author_account_id IS 'None when Sq
 COMMENT ON COLUMN public.conversation_entries.signed_as_staff IS 'Shown to participants as "Staff" rather than by name.';
 
 COMMENT ON COLUMN public.conversation_entries.revision IS 'The build revision an event concerns.';
+
+COMMENT ON COLUMN public.conversation_entries.field IS 'The edit-form field a message or note is about.';
 
 ALTER TABLE ONLY public.conversation_entries
     ADD CONSTRAINT conversation_entries_pkey PRIMARY KEY (id);

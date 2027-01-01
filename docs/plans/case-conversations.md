@@ -18,8 +18,8 @@ join later.
   staff queue. Whether changes are requested is the submission's status, not the
   conversation's.
 - `conversation_entries`: a `message` is read by everyone in the conversation, a `note` by
-  staff only, and an `event` records a decision, a resubmission or a reopening, with its
-  reasons. Messages and events never change. A note typed in the forum is edited or deleted
+  staff only, and an `event` records a decision, an edit, a resubmission or a reopening, with
+  its reasons. A message or note can name the edit-form field it is about. Messages and events never change. A note typed in the forum is edited or deleted
   with its Discord message, since staff who delete what they typed expect it gone.
 - `conversation_threads` and `conversation_deliveries`: a conversation's forum post, and each
   entry's message in it. A delivery is claimed before the bot sends with the entry's ID as
@@ -100,8 +100,9 @@ A third decision, beside approving and rejecting. Staff give at least one reason
 For a new build, the build stays pending, its
 vote closes as cancelled, its submission reads `changes_requested`, and it leaves the pending
 moderation queue. The author fixes the build through the normal edit flow. That edit already
-requests review, which opens a vote on the new revision, and a worker subscription to
-`build.review_requested` records a `resubmitted` event and hands the case back to staff.
+requests review, which opens a vote on the new revision, and the same transaction records a
+`resubmitted` event that hands the case back to staff. An edit by staff or a maintenance
+script leaves the request open. Staff can still approve, reject or ask again meanwhile.
 
 A proposed edit is revised in place, so its conversation carries on. Its vote closes as
 cancelled, its submission reads `changes_requested`, and the proposer's submitted draft
@@ -113,6 +114,20 @@ After `changes_response_days` (30 by default) waiting on the author since staff'
 message or event, an hourly worker job rejects the build or edit with the reason
 `no_response`. The timer runs only while the author owes the reply: their message or a
 resubmission stops it, and staff's next message starts it again.
+
+## Versions
+
+Saving a build under review as an account adds an `edited` or `resubmitted` event; scripts add
+none. Each makes a new version, except that one person's consecutive edits share one. A
+resubmitted edit proposal is a new version too. Autosaves in a draft are never shown.
+
+Nothing is stored for a version. [`PostgresConversations.timeline`](../../squid/core/conversations/infrastructure.py)
+numbers them while reading, and compares the snapshots in `build_history_states`, or each
+round's changes for a proposal.
+
+Voters read the edits, decisions and reasons, but no messages. They are not told who submitted
+the build, and for text, names and files they see only that something changed, since earlier
+wording may have been removed on purpose. Someone who voted on an earlier version is told so.
 
 ## Reasons
 

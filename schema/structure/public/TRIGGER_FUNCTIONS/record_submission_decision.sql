@@ -37,7 +37,16 @@ BEGIN
         IF NEW.operation = 'delete' THEN
             UPDATE public.build_submissions SET decision = 'cancelled'
             WHERE build_id = NEW.build_id AND edit_vote_id IS NULL AND decision IN ('pending', 'changes_requested');
-        ELSIF decided_status = 0 AND NEW.before_state_id IS NOT NULL THEN
+        ELSIF decided_status = 0 AND NEW.before_state_id IS NOT NULL AND NOT EXISTS (
+            -- Requested changes wait for the author: an edit by staff or Squid does not answer them.
+            SELECT 1 FROM public.build_submissions s JOIN public.builds b ON b.id = s.build_id
+            WHERE s.build_id = NEW.build_id AND s.edit_vote_id IS NULL AND s.decision = 'changes_requested'
+                AND (NEW.actor_account_id IS NULL OR (
+                    NEW.actor_account_id IS DISTINCT FROM s.submitter_account_id
+                    AND NEW.actor_account_id IS DISTINCT FROM b.submitter_account_id
+                    AND NOT EXISTS (SELECT 1 FROM public.build_credit_accounts(NEW.build_id) c
+                        WHERE c.account_id = NEW.actor_account_id AND c.role = 'creator')))
+        ) THEN
             UPDATE public.build_submissions SET decision = 'pending', decided_revision = NULL
             WHERE build_id = NEW.build_id AND edit_vote_id IS NULL;
             PERFORM public.publish_domain_event('build.review_requested', 1::smallint, 'build', NEW.build_id, jsonb_build_object('revision', target_revision));

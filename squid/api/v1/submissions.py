@@ -1150,7 +1150,7 @@ async def get_submission(
     """Open one submission with the build under review.
 
     Its submitter and reviewers can always read it. Any other signed-in account can while its
-    vote is open, without the conversation or the original submission.
+    vote is open, with the edits and decisions but no messages.
     """
     detail = await application.viewer_queries.submission(submission_id, review_session_id=review_session_id)
     return await BrowserViews(application, caller).submission(detail, request)
@@ -1196,6 +1196,8 @@ class ConversationPost(BaseModel):
     kind: Literal[EntryKind.MESSAGE, EntryKind.NOTE]
     """A message everyone in the conversation reads, or a note for staff only."""
     body: str = Field(min_length=1, max_length=MESSAGE_LIMIT)
+    field: str | None = Field(default=None, max_length=100)
+    """The edit-form field it is about."""
     signed_as_staff: bool = False
     """Show a staff message to its readers as from "Staff" instead of by name."""
 
@@ -1219,7 +1221,7 @@ async def converse(
 ) -> ConversationTimeline:
     """Write to a submission's conversation as one of its participants or as staff."""
     return await application.conversations.post(
-        submission_id, data.kind, data.body, signed_as_staff=data.signed_as_staff
+        submission_id, data.kind, data.body, field=data.field, signed_as_staff=data.signed_as_staff
     )
 
 

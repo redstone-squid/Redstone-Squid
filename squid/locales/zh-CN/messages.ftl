@@ -3163,6 +3163,7 @@ case-forum-rejected = **{ $author }** 拒绝了这份投稿
 case-forum-reopened = **{ $author }** 重新开启了审核
 case-forum-reply = **{ $author }** 回复了投稿人
 case-forum-reply-signed = **{ $author }** 以“工作人员”的名义回复了投稿人
+case-forum-edited = **{ $author }** 修改了投稿
 case-forum-resubmitted = 作品已修改，重新进入审核流程
 case-forum-someone = 某人
 case-forum-squid = Squid

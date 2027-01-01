@@ -44,13 +44,13 @@ class PostgresSubmissionReviews:
         return previous
 
     async def request_changes(self, build_id: int) -> bool:
-        """Mark a new build's pending submission as waiting on its author; False when it is not pending."""
+        """Mark a new build's submission as waiting on its author; False when it is no longer under review."""
         result = await self._active_session().execute(
             update(BuildSubmission)
             .where(
                 BuildSubmission.build_id == build_id,
                 BuildSubmission.edit_vote_id.is_(None),
-                BuildSubmission.decision == SubmissionStatus.PENDING,
+                BuildSubmission.decision.in_((SubmissionStatus.PENDING, SubmissionStatus.CHANGES_REQUESTED)),
             )
             .values(decision=SubmissionStatus.CHANGES_REQUESTED)
             .returning(BuildSubmission.id)

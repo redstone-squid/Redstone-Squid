@@ -1796,6 +1796,8 @@ case-forum-approved = **{ $author }** approved the submission
 
 case-forum-changes = **{ $author }** asked for changes
 
+case-forum-edited = **{ $author }** edited the submission
+
 case-forum-intro = Messages typed here are notes for staff. Use Reply to write to the submitter.
 
 case-forum-note = **{ $author }** left a note

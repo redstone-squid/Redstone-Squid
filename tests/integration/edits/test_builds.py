@@ -46,6 +46,7 @@ from squid.core.conversations.domain import (
     EntryKind,
     EventKind,
     ForumMessage,
+    OutdatedVote,
 )
 from squid.core.conversations.errors import AwaitingStaffError
 from squid.core.conversations.reasons import ReasonChoice
@@ -103,6 +104,7 @@ from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanti
 from squid.core.tags.models import TagApplicability, TagDefinition
 from squid.core.voting.application.services import VoteService
 from squid.core.voting.domain import BuildEditVoteTarget, Thresholds, VoteChoice, VoteKind, Voter, VoteSessionResult
+from squid.core.voting.models import Vote, VoteSessionOption
 from squid.worker.events import ApplyBuildVoteOutcomeHandler
 from tests.integration.media.test_jobs_repository import completed_artifacts, enqueue_upload, upload
 from tests.support.build_edits import build_edit_session
@@ -587,6 +589,14 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
             changes=[],
         )
         await uow.commit()
+    async with sessions.begin() as session:
+        option = await session.scalar(
+            select(VoteSessionOption.identifier).where(
+                VoteSessionOption.vote_session_id == vote_id, VoteSessionOption.choice == VoteChoice.APPROVE
+            )
+        )
+        assert option is not None
+        session.add(Vote(vote_session_id=vote_id, account_id=stranger_id, option_identifier=option, weight=1))
     staff = UserActor(account_id=moderator.id, is_bot_owner=True)
     reviews = SubmissionReviews(
         ViewerQueries(factory, permissions, actor=staff),
@@ -644,6 +654,21 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     assert requested is not None
     assert requested.reasons == tuple(asked)
 
+    # Staff fixing something themselves leaves the request with the author, and can still decide.
+    await edit_executor(factory, {BUILD_EDIT: BuildFieldsEdit(service(actor=staff))})(actor=staff).execute(
+        EditCommand(
+            BUILD_EDIT,
+            (LatestRevision(EditTarget.build(build.id)),),
+            EditValues.of({"display_name": "Tidied"}),
+            uuid4(),
+        )
+    )
+    detail = await ViewerQueries(factory, permissions, actor=staff).submission(submission_id)
+    assert (detail.submission.status, detail.can_approve) == ("changes_requested", True)
+    timeline = await conversations(staff).timeline(submission_id)
+    assert (timeline.entries[-1].event, timeline.awaiting) == (EventKind.EDITED, Awaiting.STAFF)
+    assert timeline.entries[-1].changes == (SubmissionChange("display_name", build.display_name, "Tidied"),)
+
     stranger = UserActor(account_id=stranger_id)
     with pytest.raises(BuildNotFoundError):
         await draft_editor(stranger).open(build.id, caps, "en")
@@ -668,12 +693,32 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     edited = await draft_editor(owner).finish(draft.snapshot.id, "en")
     assert (edited.review_vote_id, edited.submission_id) == (None, submission_id)
     revision = edited.revision
-    await conversations(WorkerActor(worker_name="conversations")).note_resubmission(build.id, revision)
 
     detail = await ViewerQueries(factory, permissions, actor=staff).submission(submission_id)
     assert detail.submission.status == "pending"
     timeline = await conversations(staff).timeline(submission_id)
-    assert len(timeline.entries) == 5
+    assert len(timeline.entries) == 6
+    assert [version.number for version in timeline.versions] == [1, 2, 3]
+    assert {change.field for change in timeline.versions[0].since} == {"display_name", "description"}
+    assert timeline.versions[1].since == (SubmissionChange("description", "original", "A door"),)
+    # Voters learn what changed and why, but not who submitted it, what anyone wrote or what text was replaced.
+    async with factory() as uow:
+        await uow.votes.get_or_create_build_submission_session(
+            author_account_id=owner.require_account_id(),
+            thresholds=Thresholds(3, -3),
+            staff_review_at=Instant.now(),
+            build_id=build.id,
+            changes=[],
+        )
+        await uow.commit()
+    voter = await conversations(stranger).voter_timeline(submission_id)
+    assert voter.outdated_vote == OutdatedVote(1, VoteChoice.APPROVE)
+    assert [(entry.event, entry.author is None, entry.body) for entry in voter.entries] == [
+        (EventKind.CHANGES_REQUESTED, False, None),
+        (EventKind.EDITED, False, None),
+        (EventKind.RESUBMITTED, True, None),
+    ]
+    assert voter.versions[1].since == (SubmissionChange("description", None, None),)
     assert (timeline.notes, timeline.as_staff) == (True, True)
     assert (timeline.entries[-1].event, timeline.awaiting) == (EventKind.RESUBMITTED, Awaiting.STAFF)
     assert await conversations(owner).requested_changes(build.id) is None
@@ -681,8 +726,6 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     # Changes nobody answers in time reject the build, which settles its submission. The clock
     # runs only while the author owes the answer.
     await reviews.decide(submission_id, revision, "request_changes", uuid4(), reasons=asked)
-    # An edit staff had already seen when they asked again does not answer them, however late its event arrives.
-    await conversations(WorkerActor(worker_name="conversations")).note_resubmission(build.id, revision)
     assert (await conversations(owner).timeline(submission_id)).awaiting is Awaiting.AUTHOR
     timeout = SubmissionReviews(
         ViewerQueries(factory, permissions, actor=staff),

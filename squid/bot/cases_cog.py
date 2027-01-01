@@ -82,6 +82,8 @@ def render_entry(entry: TimelineEntry) -> str:
             heading = md_tr(t"case-forum-changes = **{author}** asked for changes")
         case EventKind.RESUBMITTED:
             heading = tr(t"case-forum-resubmitted = The build was edited and is back in review")
+        case EventKind.EDITED:
+            heading = md_tr(t"case-forum-edited = **{author}** edited the submission")
         case EventKind.REOPENED:
             heading = md_tr(t"case-forum-reopened = **{author}** reopened the review")
         case None if entry.kind is EntryKind.NOTE:

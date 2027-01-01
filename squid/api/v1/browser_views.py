@@ -80,11 +80,12 @@ class SubmissionView(SubmissionDetail):
     build: BuildDetail | None = None
     """The reviewed revision as a build page. Null once the build has moved past it, as after a decision."""
     conversation: ConversationTimeline | None = None
-    """Messages and decisions, with staff notes for staff. Null for a reviewer who may not discuss it."""
+    """Messages, edits and decisions, with staff notes for staff. Voters read only edits and decisions. Null for a
+    reviewer who may not discuss it."""
     reasons: list[ReasonOption] = dataclass_field(default_factory=list)
     """The reasons the viewer may give when rejecting or asking for changes; empty when they may do neither."""
     fields: list[FieldOption] = dataclass_field(default_factory=list)
-    """The build's edit-form fields, which reasons may point at; empty when the viewer neither decides nor takes part."""
+    """The build's edit-form fields, which reasons and messages may point at; empty when there is no conversation to read."""
 
 
 @dataclass(frozen=True)
@@ -279,8 +280,8 @@ class BrowserViews:
     async def submission(self, detail: SubmissionDetail, request: Request) -> SubmissionView:
         """Add the conversation, and the reviewed build page while the reviewed revision is still the build's current one.
 
-        A viewer who only votes sees what the vote card shows: the build or the edit's changes, and not
-        who submitted them or what a new build's submission first said.
+        A viewer who only votes sees the build or the edit's changes, how each version differs and why
+        staff sent any back, but not who submitted it or what anyone wrote.
         """
         build = await self.application.build_queries.get(detail.submission.build_id)
         reviewed = (
@@ -289,7 +290,9 @@ class BrowserViews:
         try:
             conversation = await self.application.conversations.timeline(detail.submission.id)
         except NotFoundError:
-            conversation = None
+            conversation = (
+                await self.application.conversations.voter_timeline(detail.submission.id) if detail.as_voter else None
+            )
         reasons = (
             [
                 ReasonOption(code=reason.code, uses=sorted(reason.uses), fields=reason.fields)

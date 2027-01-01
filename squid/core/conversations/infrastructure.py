@@ -1,16 +1,21 @@
 """Conversation storage bound to the current transaction."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from itertools import pairwise
 from uuid import UUID
 
+from pydantic import JsonValue
 from sqlalchemy import (
     ColumnElement,
     Select,
     SQLColumnExpression,
+    Uuid,
     and_,
     delete,
     exists,
     func,
+    literal,
     or_,
     select,
     union,
@@ -23,7 +28,10 @@ from whenever import Instant
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.infrastructure.names import history_actors
 from squid.core.accounts.models import AccountIdentity
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import CreditRole
+from squid.core.builds.domain.models import BuildKind
+from squid.core.builds.infrastructure.history import BuildHistoryQueries
 from squid.core.builds.models import Build
 from squid.core.conversations.domain import (
     Awaiting,
@@ -35,6 +43,8 @@ from squid.core.conversations.domain import (
     ForumItem,
     ForumMessage,
     NewEntry,
+    OutdatedVote,
+    ReviewVersion,
     Subject,
     TimelineEntry,
 )
@@ -46,10 +56,13 @@ from squid.core.conversations.models import (
     ConversationThread,
 )
 from squid.core.conversations.reasons import ReasonChoice
+from squid.core.errors import NotFoundError
 from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.permissions.models import PermissionGrant, PermissionRoleAssignment
-from squid.core.submissions.application.reviews import SubmissionStatus
+from squid.core.submissions.application.reviews import SubmissionChange, SubmissionStatus
 from squid.core.submissions.models.reviews import BuildSubmission
+from squid.core.voting.domain import VoteStatus
+from squid.core.voting.models import BuildVoteSession, Vote, VoteSession, VoteSessionOption
 
 
 async def _timeline_entries(
@@ -71,6 +84,7 @@ async def _timeline_entries(
             body=row.body,
             reasons=tuple(ReasonChoice.model_validate(reason) for reason in row.reasons),
             revision=row.revision,
+            field=row.field,
         )
         for row in rows
     )
@@ -136,6 +150,53 @@ async def _create(session: AsyncSession, subject: Subject) -> None:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class EditHistory:
+    """The edits in a conversation, grouped into the versions they made."""
+
+    edits: Sequence[Sequence[ConversationEntry]]
+    """One group for each version after the first."""
+    numbers: Mapping[int, int]
+    """Each entry's version."""
+    steps: Sequence[tuple[Mapping[str, JsonValue], Mapping[str, JsonValue]]]
+    """What each group found and left, by field."""
+    proposal: bool
+    """Whether this is a proposed edit, whose steps name only the fields either round changes."""
+    reviews: Sequence[BuildVoteSession]
+
+    @property
+    def superseded(self) -> frozenset[int]:
+        """Edits folded into the same person's next one."""
+        return frozenset(row.id for group in self.edits for row in group[:-1])
+
+    def changes(self, entry_id: int) -> tuple[SubmissionChange, ...]:
+        for group, (old, new) in zip(self.edits, self.steps, strict=False):
+            if group[-1].id == entry_id:
+                return SubmissionChange.between(old, new)
+        return ()
+
+    def since(self, number: int) -> tuple[SubmissionChange, ...]:
+        """What changed from version `number` to the latest."""
+        later = self.steps[number - 1 :]
+        if not later:
+            return ()
+        if not self.proposal:
+            return SubmissionChange.between(later[0][0], later[-1][1])
+        old: dict[str, JsonValue] = {}
+        new: dict[str, JsonValue] = {}
+        for before, after in later:
+            old = {**before, **old}
+            new |= after
+        return SubmissionChange.between(old, new)
+
+    def reviewed(self, review: BuildVoteSession) -> int:
+        """The version a round of voting was about."""
+        if self.proposal:
+            return self.reviews.index(review) + 1
+        revision = review.reviewed_revision or 0
+        return 1 + sum((group[0].revision or 0) <= revision for group in self.edits)
+
+
 class PostgresConversations:
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
@@ -167,6 +228,7 @@ class PostgresConversations:
             body=entry.body,
             reasons=[choice.model_dump(mode="json", exclude_defaults=True) for choice in entry.reasons],
             revision=entry.revision,
+            field=entry.field,
         )
         session.add(row)
         await session.flush()
@@ -180,21 +242,182 @@ class PostgresConversations:
             await session.flush()
         return row.id
 
-    async def timeline(self, subject: Subject, *, staff: bool, as_staff: bool) -> ConversationTimeline:
-        """Read every entry oldest first. Participants see no notes, nor who signed as Staff.
+    async def record_edit(self, build: Build, account_id: int) -> None:
+        """Record an account's saved edit while `build` is under review; otherwise do nothing.
 
-        `as_staff` says the viewer writes as staff rather than as a participant.
+        An edit by the build's maintainers or submitter answers a request for changes. Staff who
+        fix something themselves leave the request with the author.
+        """
+        if build.submission_status is not BuildStatus.PENDING:
+            return
+        subject = Subject(build.id)
+        case = await self.build_case(build.id)
+        participant = case is not None and account_id in case.participants
+        answers = participant and await self.changes_requested(subject)
+        await self.append(
+            subject,
+            NewEntry(
+                kind=EntryKind.EVENT,
+                event=EventKind.RESUBMITTED if answers else EventKind.EDITED,
+                author_account_id=account_id,
+                from_staff=not participant,
+                revision=build.revision,
+            ),
+        )
+
+    async def timeline(
+        self, subject: Subject, *, staff: bool, as_staff: bool, viewer: int | None = None
+    ) -> ConversationTimeline:
+        """Read every entry oldest first, with the versions the edits among them made.
+
+        Participants see no notes, nor who signed as Staff. `as_staff` says the viewer writes as
+        staff rather than as a participant. `viewer` is the account whose outdated vote to find.
         """
         session = self._active_session()
         conversation = await session.scalar(select(Conversation).where(Conversation.about(subject)))
-        if conversation is None:
-            return ConversationTimeline(None, (), notes=staff, as_staff=as_staff)
-        query = select(ConversationEntry).where(ConversationEntry.conversation_id == conversation.id)
-        if not staff:
-            query = query.where(ConversationEntry.kind != EntryKind.NOTE)
-        rows = (await session.scalars(query.order_by(ConversationEntry.id))).all()
-        entries = await _timeline_entries(session, rows, staff=staff)
-        return ConversationTimeline(conversation.awaiting, entries, notes=staff, as_staff=as_staff)
+        rows = (
+            ()
+            if conversation is None
+            else (
+                await session.scalars(
+                    select(ConversationEntry)
+                    .where(ConversationEntry.conversation_id == conversation.id)
+                    .order_by(ConversationEntry.id)
+                )
+            ).all()
+        )
+        submission = await session.scalar(
+            select(BuildSubmission).where(
+                _submission_of(literal(subject.build_id), literal(subject.edit_submission_id, Uuid()))
+            )
+        )
+        rounds = (
+            await session.execute(
+                select(BuildVoteSession, VoteSession.status)
+                .join(VoteSession, VoteSession.id == BuildVoteSession.vote_session_id)
+                .where(
+                    BuildVoteSession.build_id == subject.build_id,
+                    BuildVoteSession.submission_id == (submission.id if submission else None),
+                )
+                .order_by(BuildVoteSession.vote_session_id)
+            )
+        ).all()
+        history = await self._history(subject, rows, [review for review, _ in rounds])
+        visible = [row for row in rows if staff or row.kind != EntryKind.NOTE]
+        entries = tuple(
+            replace(entry, version=history.numbers[entry.id], changes=history.changes(entry.id))
+            for entry in await _timeline_entries(
+                session, [row for row in visible if row.id not in history.superseded], staff=staff
+            )
+        )
+        if submission is None:
+            return ConversationTimeline(
+                conversation.awaiting if conversation else None, entries, notes=staff, as_staff=as_staff
+            )
+        authors = [submission.submitter_account_id, *(edits[-1].author_account_id for edits in history.edits)]
+        actors = await history_actors(session, {author for author in authors if author is not None}, private=staff)
+        dates = [submission.submitted_at, *(edits[-1].created_at for edits in history.edits)]
+        return ConversationTimeline(
+            conversation.awaiting if conversation else None,
+            entries,
+            notes=staff,
+            as_staff=as_staff,
+            versions=tuple(
+                ReviewVersion(
+                    number=number,
+                    created_at=date,
+                    author=None if author is None else actors.get(author),
+                    since=history.since(number),
+                )
+                for number, (author, date) in enumerate(zip(authors, dates, strict=True), start=1)
+            ),
+            outdated_vote=None
+            if viewer is None
+            else await self._outdated_vote(
+                viewer,
+                {review.vote_session_id: history.reviewed(review) for review, _ in rounds},
+                current=next((review.vote_session_id for review, status in rounds if status is VoteStatus.OPEN), None),
+            ),
+        )
+
+    async def _history(
+        self, subject: Subject, rows: Sequence[ConversationEntry], reviews: Sequence[BuildVoteSession]
+    ) -> EditHistory:
+        """Group the edits among `rows` into versions and find what each one said."""
+        edits: list[list[ConversationEntry]] = []
+        numbers: dict[int, int] = {}
+        previous: ConversationEntry | None = None
+        for row in rows:
+            if row.event in (EventKind.EDITED, EventKind.RESUBMITTED):
+                if (
+                    previous is not None
+                    and edits
+                    and previous is edits[-1][-1]
+                    and row.author_account_id is not None
+                    and row.author_account_id == previous.author_account_id
+                ):
+                    edits[-1].append(row)
+                else:
+                    edits.append([row])
+            numbers[row.id] = len(edits) + 1
+            previous = row
+        if subject.edit_submission_id is None:
+            states = await BuildHistoryQueries(self._active_session).reviewed_states(
+                subject.build_id, {row.revision for group in edits for row in group if row.revision is not None}
+            )
+            steps = [
+                (
+                    states.get(group[0].revision or 0, ({}, {}))[0],
+                    states.get(group[-1].revision or 0, ({}, {}))[1],
+                )
+                for group in edits
+            ]
+        else:
+            # Each round proposed its own changes to the same build, so what one round left alone
+            # still has the value the other round would have replaced.
+            proposals = [{str(field): (old, new) for field, old, new in review.changes} for review in reviews]
+            steps = []
+            for old, new in pairwise(proposals):
+                fields = dict.fromkeys((*old, *new))
+                steps.append(
+                    (
+                        {field: old[field][1] if field in old else new[field][0] for field in fields},
+                        {field: new[field][1] if field in new else old[field][0] for field in fields},
+                    )
+                )
+            steps = steps[: len(edits)]
+        return EditHistory(edits, numbers, steps, proposal=subject.edit_submission_id is not None, reviews=reviews)
+
+    async def _outdated_vote(
+        self, account_id: int, versions: Mapping[int, int], *, current: int | None
+    ) -> OutdatedVote | None:
+        """The account's latest vote on a closed round, unless it has voted in the open one."""
+        if current is None:
+            return None
+        row = (
+            await self._active_session().execute(
+                select(Vote.vote_session_id, VoteSessionOption.choice)
+                .join(
+                    VoteSessionOption,
+                    and_(
+                        VoteSessionOption.vote_session_id == Vote.vote_session_id,
+                        VoteSessionOption.identifier == Vote.option_identifier,
+                    ),
+                )
+                .where(Vote.account_id == account_id, Vote.vote_session_id.in_(versions))
+                .order_by(Vote.vote_session_id.desc())
+                .limit(1)
+            )
+        ).one_or_none()
+        if row is None or row.vote_session_id == current or versions[row.vote_session_id] >= versions[current]:
+            return None
+        return OutdatedVote(versions[row.vote_session_id], row.choice)
+
+    async def category(self, subject: Subject) -> BuildKind:
+        category = await self._active_session().scalar(select(Build.category).where(Build.id == subject.build_id))
+        if category is None:
+            raise NotFoundError
+        return BuildKind(category)
 
     async def unanswered(self, subject: Subject) -> int:
         """Lock the conversation and count participant messages since staff last wrote."""
@@ -230,7 +453,7 @@ class PostgresConversations:
         """Cases sent back for changes where staff had the last word before `before`, oldest first.
 
         The wait runs only while the case waits on its author, so an author's question never
-        times out their own case. Notes do not count as staff's word.
+        times out their own case. Notes and edits do not count as staff's word.
         """
         session = self._active_session()
         last = func.max(ConversationEntry.created_at)
@@ -242,6 +465,7 @@ class PostgresConversations:
                 Conversation.awaiting == Awaiting.AUTHOR,
                 BuildSubmission.decision == SubmissionStatus.CHANGES_REQUESTED,
                 ConversationEntry.kind != EntryKind.NOTE,
+                ConversationEntry.event.is_distinct_from(EventKind.EDITED),
             )
             .group_by(Conversation.id)
             .having(last < before)
@@ -256,15 +480,6 @@ class PostgresConversations:
             select(BuildSubmission.decision).join(Conversation, CASE_SUBMISSION).where(Conversation.about(subject))
         )
         return decision == SubmissionStatus.CHANGES_REQUESTED
-
-    async def awaits_resubmission(self, subject: Subject, revision: int) -> bool:
-        """Whether staff's latest event asked for changes to an earlier revision, so this one answers it."""
-        latest = await self.latest_event(subject)
-        return (
-            latest is not None
-            and latest.event is EventKind.CHANGES_REQUESTED
-            and (latest.revision is None or latest.revision < revision)
-        )
 
     async def requested_changes(self, subject: Subject, *, staff: bool) -> TimelineEntry | None:
         """The latest request for changes, while it is the decision in force."""

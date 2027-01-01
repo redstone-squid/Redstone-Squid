@@ -65,11 +65,12 @@ class ConversationEntry(Base, kw_only=True):
             name="conversation_entries_event_check",
         ),
         CheckConstraint(
-            "event IN ('approved', 'rejected', 'changes_requested', 'resubmitted', 'reopened')",
+            "event IN ('approved', 'rejected', 'changes_requested', 'resubmitted', 'reopened', 'edited')",
             name="conversation_entries_event_kind_check",
         ),
         CheckConstraint("NOT signed_as_staff OR from_staff", name="conversation_entries_signature_check"),
         CheckConstraint("char_length(body) <= 2000", name="conversation_entries_body_check"),
+        CheckConstraint("field IS NULL OR kind <> 'event'", name="conversation_entries_field_check"),
         Index("conversation_entries_conversation_idx", "conversation_id", "id"),
         Index("conversation_entries_author_idx", "author_account_id"),
     )
@@ -89,6 +90,8 @@ class ConversationEntry(Base, kw_only=True):
     )
     revision: Mapped[int | None] = mapped_column(BigInteger, default=None)
     """The build revision an event concerns."""
+    field: Mapped[str | None] = mapped_column(Text, default=None)
+    """The edit-form field a message or note is about."""
     created_at: Mapped[Instant] = mapped_column(InstantUTC(), server_default=func.now(), init=False)
 
 

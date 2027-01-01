@@ -141,6 +141,8 @@ class EntryLog:
         self.entries.append(entry)
         return len(self.entries)
 
+    async def record_edit(self, _build: Build, _account_id: int) -> None: ...
+
 
 class BuildScope(PublishingFakeUnitOfWork[FakeBuildRepository]):
     def __init__(self, repository: FakeBuildRepository, permissions: PermissionRepository | None = None) -> None:

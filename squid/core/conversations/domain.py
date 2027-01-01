@@ -1,6 +1,6 @@
 """Who is waiting on whom in a conversation, and what each entry does to that."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import ClassVar
 from uuid import UUID
@@ -9,6 +9,8 @@ from whenever import Instant
 
 from squid.core.builds.history import HistoryActor
 from squid.core.conversations.reasons import ReasonChoice
+from squid.core.submissions.application.reviews import SubmissionChange
+from squid.core.voting.domain import VoteChoice
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,7 +38,9 @@ class EventKind(StrEnum):
     REJECTED = "rejected"
     CHANGES_REQUESTED = "changes_requested"
     RESUBMITTED = "resubmitted"
-    """The author edited the build after staff asked for changes."""
+    """The author edited the submission after staff asked for changes."""
+    EDITED = "edited"
+    """Someone edited a build under review without answering a request for changes."""
     REOPENED = "reopened"
     """Staff undid a decision, so the build is reviewed again."""
 
@@ -63,6 +67,7 @@ class NewEntry:
     body: str | None = None
     reasons: tuple[ReasonChoice, ...] = ()
     revision: int | None = None
+    field: str | None = None
 
     def awaiting_after(self, current: Awaiting | None, *, settled: bool) -> Awaiting | None:
         """Who must write next once this entry is added.
@@ -70,7 +75,7 @@ class NewEntry:
         `settled` says the submission is decided or withdrawn, so a staff message expects no answer.
         """
         match self.kind, self.event:
-            case EntryKind.NOTE, _:
+            case (EntryKind.NOTE, _) | (_, EventKind.EDITED):
                 return current
             case EntryKind.MESSAGE, _:
                 if not self.from_staff:
@@ -133,6 +138,32 @@ class TimelineEntry:
     body: str | None
     reasons: tuple[ReasonChoice, ...]
     revision: int | None
+    field: str | None = None
+    """The edit-form field a message or note is about."""
+    version: int = 1
+    """The submission's version when this was written, or the version this edit made."""
+    changes: tuple[SubmissionChange, ...] = ()
+    """What an edit changed. Consecutive edits by one person are one entry."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReviewVersion:
+    """A submission as it stood for review after one person's edits. The first is what was submitted."""
+
+    number: int
+    created_at: Instant
+    author: HistoryActor | None
+    """None for a voter, who is not told who submitted a build."""
+    since: tuple[SubmissionChange, ...]
+    """What later versions changed, from this one to the latest."""
+
+
+@dataclass(frozen=True, slots=True)
+class OutdatedVote:
+    """The viewer's vote on an earlier version, which a later edit closed without counting."""
+
+    version: int
+    choice: VoteChoice
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,6 +175,38 @@ class ConversationTimeline:
     """Whether the viewer reads and writes staff notes."""
     as_staff: bool
     """Whether the viewer writes as staff, and so may sign as Staff. A participant never does."""
+    versions: tuple[ReviewVersion, ...] = ()
+    """Oldest first; empty for an imported build, which was never submitted."""
+    can_write: bool = True
+    """False for a voter, who reads only the edits and decisions."""
+    outdated_vote: OutdatedVote | None = None
+
+    def for_voter(self) -> ConversationTimeline:
+        """Only edits and decisions, without messages, the submitter's name or earlier wording.
+
+        Text someone replaced may have been removed for a reason, so a voter sees only that it changed.
+        """
+        return replace(
+            self,
+            awaiting=None,
+            entries=tuple(
+                replace(
+                    entry,
+                    author=entry.author if entry.from_staff else None,
+                    body=None,
+                    changes=SubmissionChange.without_wording(entry.changes),
+                )
+                for entry in self.entries
+                if entry.kind is EntryKind.EVENT
+            ),
+            notes=False,
+            as_staff=False,
+            versions=tuple(
+                replace(version, author=None, since=SubmissionChange.without_wording(version.since))
+                for version in self.versions
+            ),
+            can_write=False,
+        )
 
 
 @dataclass(frozen=True, slots=True)

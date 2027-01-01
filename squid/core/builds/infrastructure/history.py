@@ -1,6 +1,6 @@
 """Capture persisted build aggregates in the same transaction as their changes."""
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from copy import deepcopy
 from typing import cast
 
@@ -28,6 +28,8 @@ from squid.core.builds.history_models import BuildHistoryEntry, BuildHistorySnap
 from squid.core.builds.models import Build
 from squid.core.pagination import FIRST_PAGE, MAX_PAGE_OFFSET, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
+from squid.core.tags.domain import TagSemanticKind
+from squid.core.tags.models import TagDefinition
 from squid.core.voting.domain import VoteStatus
 from squid.core.voting.models import BuildVoteSession, VoteSession
 
@@ -149,6 +151,11 @@ class BuildHistoryQueries:
         build = state.snapshot.get("build")
         if not isinstance(build, dict) or build.get("submission_status") != BuildStatus.APPROVED.value:
             return {}
+        return BuildHistoryQueries._edit_fields(state, build)
+
+    @staticmethod
+    def _edit_fields(state: BuildHistorySnapshot, build: dict[str, JsonValue]) -> dict[str, JsonValue]:
+        """The recorded facts that both the public history and a review show, by edit-form field."""
         fields: dict[str, JsonValue] = {}
         for section, names in (
             (
@@ -220,6 +227,92 @@ class BuildHistoryQueries:
         if isinstance(credits, list):
             fields["credits"] = [credit.get("name") for credit in credits if isinstance(credit, dict)]
         return fields
+
+    async def reviewed_states(
+        self, build_id: int, revisions: Collection[int]
+    ) -> dict[int, tuple[dict[str, JsonValue], dict[str, JsonValue]]]:
+        """A build's facts before and after the edits that produced `revisions`, for its review.
+
+        Sizes are one fact each, and tags are named. Revisions without recorded history are left out.
+        """
+        if not revisions:
+            return {}
+        session = self._active_session()
+        before = aliased(BuildHistorySnapshot)
+        after = aliased(BuildHistorySnapshot)
+        rows = (
+            await session.execute(
+                select(before, after)
+                .select_from(BuildHistoryEntry)
+                .join(before, before.id == BuildHistoryEntry.before_state_id)
+                .join(after, after.id == BuildHistoryEntry.after_state_id)
+                .where(BuildHistoryEntry.build_id == build_id, after.build_revision.in_(revisions))
+                .order_by(BuildHistoryEntry.id)
+            )
+        ).all()
+        tag_ids = {
+            tag["tag_id"]
+            for row in rows
+            for state in row
+            for tag in cast(list[dict[str, int]], state.snapshot.get("tags", []))
+        }
+        tags = {
+            tag.id: tag for tag in await session.scalars(select(TagDefinition).where(TagDefinition.id.in_(tag_ids)))
+        }
+        return {
+            new.build_revision: (self._review_fields(old, tags), self._review_fields(new, tags)) for old, new in rows
+        }
+
+    @classmethod
+    def _review_fields(cls, state: BuildHistorySnapshot, tags: Mapping[int, TagDefinition]) -> dict[str, JsonValue]:
+        snapshot = state.snapshot
+        build = cast(dict[str, JsonValue], snapshot["build"])
+        fields = cls._edit_fields(state, build)
+        for name, prefix in (("dimensions", "capture"), ("door_dimensions", "opening")):
+            sides = {side: fields.pop(f"{prefix}_{side}", None) for side in ("width", "height", "depth")}
+            fields[name] = cast(JsonValue, sides) if any(side is not None for side in sides.values()) else None
+        extra = build.get("extra_info")
+        unmatched = extra if isinstance(extra, dict) else {}
+        unknown_restrictions = unmatched.get("unknown_restrictions")
+        names: dict[str, list[JsonValue]] = {
+            "patterns": list(cast(list[JsonValue], unmatched.get("unknown_patterns") or [])),
+            "restrictions": [
+                name
+                for group in (unknown_restrictions.values() if isinstance(unknown_restrictions, dict) else ())
+                for name in cast(list[JsonValue], group)
+            ],
+            "community_tags": list(cast(list[JsonValue], unmatched.get("unknown_showcase_tags") or [])),
+        }
+        groups = {
+            TagSemanticKind.PATTERN: "patterns",
+            TagSemanticKind.RESTRICTION: "restrictions",
+            TagSemanticKind.SHOWCASE: "community_tags",
+        }
+        for assigned in cast(list[dict[str, JsonValue]], snapshot.get("tags", [])):
+            tag = tags.get(cast(int, assigned["tag_id"]))
+            if tag is None:
+                continue
+            values = (assigned.get(f"{kind}_value") for kind in ("numeric", "text", "boolean"))
+            value = next((value for value in values if value is not None), None)
+            names[groups[tag.semantic_kind]].append(
+                tag.display_name if value is None else f"{tag.display_name}: {value}"
+            )
+        fields |= {name: cast(JsonValue, sorted(map(str, values))) for name, values in names.items()}
+        doors = snapshot.get("doors")
+        return fields | {
+            "door_expansion": doors.get("expansion") if isinstance(doors, dict) else None,
+            "completion_date": build.get("completion_time"),
+            "completion_evidence": build.get("completion_evidence"),
+            "record_eligible": build.get("record_eligible"),
+            "server_ip": build.get("server_address"),
+            "coordinates": build.get("server_coordinates"),
+            "command_to_get_to_build": build.get("server_command"),
+            "links": [link["url"] for link in cast(list[dict[str, JsonValue]], snapshot.get("links", []))],
+            "schematics": [
+                file["original_filename"] for file in cast(list[dict[str, JsonValue]], snapshot.get("schematics", []))
+            ],
+            "media": build.get("retained_media_ids"),
+        }
 
     async def list_history(
         self, build_id: int, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20

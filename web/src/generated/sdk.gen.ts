@@ -4212,7 +4212,7 @@ export const submissionsList = <ThrowOnError extends boolean = false>(options?: 
  * Open one submission with the build under review.
  *
  * Its submitter and reviewers can always read it. Any other signed-in account can while its
- * vote is open, without the conversation or the original submission.
+ * vote is open, with the edits and decisions but no messages.
  */
 export const submissionsGet = <ThrowOnError extends boolean = false>(options: Options<SubmissionsGetData, ThrowOnError>): RequestResult<SubmissionsGetResponses, SubmissionsGetErrors, ThrowOnError> => (options.client ?? client).get<SubmissionsGetResponses, SubmissionsGetErrors, ThrowOnError>({
     security: [{

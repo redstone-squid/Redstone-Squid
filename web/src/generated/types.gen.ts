@@ -1264,6 +1264,7 @@ export type ControlUse = {
 export type ConversationPost = {
     kind: 'message' | 'note';
     body: string;
+    field?: string | null;
     signed_as_staff?: boolean;
 };
 
@@ -1275,6 +1276,9 @@ export type ConversationTimeline = {
     entries: Array<TimelineEntry>;
     notes: boolean;
     as_staff: boolean;
+    versions?: Array<ReviewVersion>;
+    can_write?: boolean;
+    outdated_vote?: OutdatedVote | null;
 };
 
 /**
@@ -2363,7 +2367,7 @@ export type ErrorReportSummary = {
 /**
  * EventKind
  */
-export type EventKind = 'approved' | 'rejected' | 'changes_requested' | 'resubmitted' | 'reopened';
+export type EventKind = 'approved' | 'rejected' | 'changes_requested' | 'resubmitted' | 'edited' | 'reopened';
 
 /**
  * ExpandableForm
@@ -3675,6 +3679,14 @@ export type OpeningStep = {
         number
     ];
     last: number | null;
+};
+
+/**
+ * OutdatedVote
+ */
+export type OutdatedVote = {
+    version: number;
+    choice: VoteChoice;
 };
 
 /**
@@ -5506,6 +5518,16 @@ export type ReviewTiming = {
 export type ReviewTopic = 'attachments' | 'size' | 'timings' | 'variants' | 'type' | 'restrictions' | 'credits' | 'other';
 
 /**
+ * ReviewVersion
+ */
+export type ReviewVersion = {
+    number: number;
+    created_at: string;
+    author: HistoryActor | null;
+    since: Array<SubmissionChange>;
+};
+
+/**
  * ReviewView
  *
  * Which submissions a reviewer lists.
@@ -6868,6 +6890,9 @@ export type TimelineEntry = {
     body: string | null;
     reasons: Array<ReasonChoice>;
     revision: number | null;
+    field?: string | null;
+    version?: number;
+    changes?: Array<SubmissionChange>;
 };
 
 /**
@@ -7271,6 +7296,13 @@ export type VolumeRange = {
     minimum: number;
     maximum: number | null;
 };
+
+/**
+ * VoteChoice
+ *
+ * The scoring behavior of a session option.
+ */
+export type VoteChoice = 'approve' | 'deny' | 'generic';
 
 /**
  * VoteInput

@@ -53870,7 +53870,7 @@
           "submissions"
         ],
         "summary": "GetSubmission",
-        "description": "Open one submission with the build under review.\n\nIts submitter and reviewers can always read it. Any other signed-in account can while its\nvote is open, without the conversation or the original submission.",
+        "description": "Open one submission with the build under review.\n\nIts submitter and reviewers can always read it. Any other signed-in account can while its\nvote is open, with the edits and decisions but no messages.",
         "operationId": "submissions_get",
         "parameters": [
           {
@@ -74592,6 +74592,17 @@
             "maxLength": 2000,
             "minLength": 1
           },
+          "field": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maxLength": 100
+          },
           "signed_as_staff": {
             "type": "boolean",
             "default": false
@@ -74627,6 +74638,27 @@
           },
           "as_staff": {
             "type": "boolean"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewVersion"
+            },
+            "type": "array",
+            "default": []
+          },
+          "can_write": {
+            "type": "boolean",
+            "default": true
+          },
+          "outdated_vote": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OutdatedVote"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -78616,6 +78648,7 @@
           "rejected",
           "changes_requested",
           "resubmitted",
+          "edited",
           "reopened"
         ],
         "title": "EventKind"
@@ -83423,6 +83456,22 @@
           "last"
         ],
         "title": "OpeningStep"
+      },
+      "OutdatedVote": {
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "choice": {
+            "$ref": "#/components/schemas/VoteChoice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "choice",
+          "version"
+        ],
+        "title": "OutdatedVote"
       },
       "OwnVoteSelection": {
         "properties": {
@@ -90095,6 +90144,41 @@
         ],
         "title": "ReviewTopic"
       },
+      "ReviewVersion": {
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "author": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HistoryActor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "since": {
+            "items": {
+              "$ref": "#/components/schemas/SubmissionChange"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "author",
+          "created_at",
+          "number",
+          "since"
+        ],
+        "title": "ReviewVersion"
+      },
       "ReviewView": {
         "type": "string",
         "enum": [
@@ -95176,6 +95260,27 @@
                 "type": "null"
               }
             ]
+          },
+          "field": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "default": 1
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/SubmissionChange"
+            },
+            "type": "array",
+            "default": []
           }
         },
         "type": "object",
@@ -96317,6 +96422,16 @@
           "minimum"
         ],
         "title": "VolumeRange"
+      },
+      "VoteChoice": {
+        "type": "string",
+        "enum": [
+          "approve",
+          "deny",
+          "generic"
+        ],
+        "title": "VoteChoice",
+        "description": "The scoring behavior of a session option."
       },
       "VoteInput": {
         "properties": {
