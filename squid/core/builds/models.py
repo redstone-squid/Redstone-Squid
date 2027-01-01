@@ -49,6 +49,7 @@ from squid.core.builds.domain import (
     StoredDoorOrientation,
     UnresolvedTags,
 )
+from squid.core.builds.domain.catalogues import ExternalCatalogue
 from squid.core.builds.domain.compatibility import CompatibilityChoice, VersionCompatibility, VersionResultStatus
 from squid.core.builds.domain.completion import CompletionDate
 from squid.core.builds.domain.credits import (
@@ -313,6 +314,13 @@ class Build(Base, kw_only=True):
         # SQLAlchemy exposes the same list as the media mixin through a descriptor.
         back_populates="build",
         order_by=lambda: BuildLink.url,
+        default_factory=list,
+        lazy="raise_on_sql",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    catalogue_entries: Mapped[list[BuildCatalogueEntry]] = relationship(
+        order_by=lambda: BuildCatalogueEntry.catalogue,
         default_factory=list,
         lazy="raise_on_sql",
         cascade="all, delete-orphan",
@@ -596,6 +604,7 @@ class Build(Base, kw_only=True):
         values["credits"] = [credit.to_json() for credit in self.credits]
         values["creators_ign"] = self.creators_ign
         values["links"] = [{"url": link.url, "media_type": link.media_type} for link in self.links]
+        values["catalogue_entries"] = [(entry.catalogue, entry.entry_id) for entry in self.catalogue_entries]
         values["tags"] = [
             {
                 "tag_id": tag.definition.id,
@@ -712,16 +721,19 @@ class Build(Base, kw_only=True):
     def copy_for_edit(self, *, source_messages: tuple[MessageRef, ...] | None = None) -> Build:
         """Create an unsaved copy for previewing edits, without ORM history.
 
-        Most values are deep-copied. Links, unresolved names and tag assignments are rebuilt, but
+        Most values are deep-copied. Links, catalogue entries, unresolved names and tag assignments are rebuilt, but
         assignments retain the original tag definitions.
         """
         values = {
             item.name: deepcopy(getattr(self, item.name))
             for item in fields(self)
-            if item.init and item.compare and item.name not in {"links", "tags", "unresolved_tags"}
+            if item.init and item.compare and item.name not in {"links", "catalogue_entries", "tags", "unresolved_tags"}
         }
         values["unresolved_tags"] = BuildUnresolvedTag.from_names(self.unresolved)
         values["links"] = [BuildLink(url=link.url, media_type=link.media_type) for link in self.links]
+        values["catalogue_entries"] = [
+            BuildCatalogueEntry(entry.catalogue, entry.entry_id) for entry in self.catalogue_entries
+        ]
         values["tags"] = [
             TagAssignment(tag.definition, tag.value, tag.display_unit, tag.display_order, tag.evidence, tag.origin)
             for tag in self.tags
@@ -1531,6 +1543,41 @@ class BuildLink(Base):
         return self.mirror.video_title if self.mirror else None
 
     build: Mapped[Build] = relationship(back_populates="links", lazy="raise_on_sql", init=False, repr=False)
+
+
+class BuildCatalogueEntry(Base):
+    """The same build in another site's catalogue."""
+
+    __tablename__ = "build_catalogue_entries"
+    __table_args__ = (
+        UniqueConstraint("catalogue", "entry_id", name="build_catalogue_entries_entry_key"),
+        CheckConstraint("catalogue IN ('fmdb')", name="build_catalogue_entries_catalogue_check"),
+        CheckConstraint("entry_id <> ''", name="build_catalogue_entries_entry_id_check"),
+    )
+
+    build_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("builds.id", name="build_catalogue_entries_build_id_fkey", ondelete="CASCADE"),
+        primary_key=True,
+        init=False,
+        compare=False,
+    )
+    catalogue: Mapped[str] = mapped_column(Text, primary_key=True)
+    """An `ExternalCatalogue` value."""
+    entry_id: Mapped[str] = mapped_column(Text, nullable=False)
+    """The ID there, without any prefix the site shows, such as `2005` for FM-2005."""
+
+    @property
+    def label(self) -> str:
+        return ExternalCatalogue(self.catalogue).label
+
+    @property
+    def reference(self) -> str:
+        return ExternalCatalogue(self.catalogue).reference(self.entry_id)
+
+    @property
+    def url(self) -> str:
+        return ExternalCatalogue(self.catalogue).url(self.entry_id)
 
 
 BUILD_CLASS_BY_CATEGORY: Mapping[BuildKind, type[Build]] = {

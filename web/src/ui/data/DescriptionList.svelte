@@ -4,8 +4,8 @@
   import Timestamp from "@/ui/content/Timestamp.svelte";
   import type { TimeText } from "@/ui/content/types";
 
-  /** `hoverCard` previews a part's link, as on `Link`. */
-  type Parts = { text: string; href?: string; hoverCard?: string }[];
+  /** `hoverCard` and `externalLabel` work as on `Link`. */
+  type Parts = { text: string; href?: string; hoverCard?: string; externalLabel?: string }[];
   type Item = { term: string; value: string | TimeText | Parts; numeric?: boolean; href?: string };
 
   /**
@@ -57,7 +57,8 @@
                 variant="subtle"
                 class="text-fg focus-visible:underline"
                 href={part.href}
-                hoverCard={part.hoverCard}>{part.text}</Link
+                hoverCard={part.hoverCard}
+                externalLabel={part.externalLabel}>{part.text}</Link
               >{:else}{part.text}{/if}
           {/each}
         {:else if item.href !== undefined}<a href={item.href}>{@render value(item.value)}</a

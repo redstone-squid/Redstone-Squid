@@ -182,6 +182,11 @@ SECTIONS = (
         "SELECT l.build_id, l.url, l.media_type FROM build_links l JOIN builds b ON b.id = l.build_id WHERE b.submitter_account_id = :account ORDER BY l.build_id,l.url",
     ),
     Section(
+        "build_catalogue_entries",
+        {"build_id": "id", "catalogue": "string", "entry_id": "string"},
+        "SELECT e.build_id, e.catalogue, e.entry_id FROM build_catalogue_entries e JOIN builds b ON b.id = e.build_id WHERE b.submitter_account_id = :account ORDER BY e.build_id, e.catalogue",
+    ),
+    Section(
         "drafts",
         {
             "id": "id",

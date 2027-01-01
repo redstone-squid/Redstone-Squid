@@ -11,6 +11,7 @@ from sqlalchemy.orm import aliased
 
 from squid.core.accounts.infrastructure.names import history_actors
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.catalogues import ExternalCatalogue
 from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.builds.history import (
     BuildEditContext,
@@ -310,6 +311,10 @@ class BuildHistoryQueries:
             "coordinates": build.get("server_coordinates"),
             "command_to_get_to_build": build.get("server_command"),
             "links": [link["url"] for link in cast(list[dict[str, JsonValue]], snapshot.get("links", []))],
+            "catalogue_entries": [
+                ExternalCatalogue(cast(str, entry["catalogue"])).reference(cast(str, entry["entry_id"]))
+                for entry in cast(list[dict[str, JsonValue]], snapshot.get("catalogue_entries", []))
+            ],
             "schematics": [
                 file["original_filename"] for file in cast(list[dict[str, JsonValue]], snapshot.get("schematics", []))
             ],

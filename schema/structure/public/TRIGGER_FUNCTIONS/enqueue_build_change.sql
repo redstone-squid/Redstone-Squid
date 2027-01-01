@@ -35,8 +35,8 @@ BEGIN
         END IF;
     END IF;
 
-    -- A link change queues only the Discord sync.
-    IF TG_TABLE_NAME <> 'build_links' THEN
+    -- A change to a link elsewhere queues only the Discord sync.
+    IF TG_TABLE_NAME NOT IN ('build_links', 'build_catalogue_entries') THEN
         PERFORM public.upsert_search_projection_request(
             'build', target_build_id::text, CASE WHEN build_deleted THEN 'delete' ELSE 'upsert' END
         );

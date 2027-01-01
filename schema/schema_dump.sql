@@ -252,7 +252,8 @@ SELECT jsonb_build_object(
     'schematics', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', r.id, 'file_sha256', r.file_sha256, 'is_primary', r.is_primary, 'original_filename', r.original_filename, 'uploaded_by_account_id', r.uploaded_by_account_id, 'visibility', r.visibility, 'license_code', r.license_code, 'rights_attested_at', r.rights_attested_at, 'rights_attested_by_account_id', r.rights_attested_by_account_id, 'published_at', r.published_at, 'withdrawn_at', r.withdrawn_at) ORDER BY r.id) FROM public.build_schematics r  WHERE r.build_id = b.id), '[]'::jsonb)
 ) || jsonb_strip_nulls(jsonb_build_object(
     'entrances', (SELECT jsonb_build_object('door_width', e.door_width, 'door_height', e.door_height, 'door_depth', e.door_depth, 'normal_opening_time', e.opening_time, 'normal_closing_time', e.closing_time, 'visible_opening_time', e.opening_visible_time, 'visible_closing_time', e.closing_visible_time, 'opening_reset_time', e.opening_reset_time, 'closing_reset_time', e.closing_reset_time, 'normal_opening_time_approximate', e.opening_time_approximate, 'normal_closing_time_approximate', e.closing_time_approximate, 'visible_opening_time_approximate', e.opening_visible_time_approximate, 'visible_closing_time_approximate', e.closing_visible_time_approximate, 'opening_reset_time_approximate', e.opening_reset_time_approximate, 'closing_reset_time_approximate', e.closing_reset_time_approximate) FROM public.entrances e WHERE e.build_id = b.id AND b.category = 'Entrance'),
-    'flying_machines', (SELECT jsonb_build_object('modes', COALESCE((SELECT jsonb_agg(jsonb_build_object('displacement', jsonb_build_array(m.dx, m.dy, m.dz), 'cycle_time', m.cycle_time, 'push_limit', m.push_limit, 'pinhole_size', m.pinhole_size) ORDER BY m.speed DESC, m.cycle_time, m.dx, m.dy, m.dz) FROM public.flying_machine_modes m WHERE m.build_id = f.build_id), '[]'::jsonb)) FROM public.flying_machines f WHERE f.build_id = b.id)
+    'flying_machines', (SELECT jsonb_build_object('modes', COALESCE((SELECT jsonb_agg(jsonb_build_object('displacement', jsonb_build_array(m.dx, m.dy, m.dz), 'cycle_time', m.cycle_time, 'push_limit', m.push_limit, 'pinhole_size', m.pinhole_size) ORDER BY m.speed DESC, m.cycle_time, m.dx, m.dy, m.dz) FROM public.flying_machine_modes m WHERE m.build_id = f.build_id), '[]'::jsonb)) FROM public.flying_machines f WHERE f.build_id = b.id),
+    'catalogue_entries', (SELECT jsonb_agg(jsonb_build_object('catalogue', r.catalogue, 'entry_id', r.entry_id) ORDER BY r.catalogue) FROM public.build_catalogue_entries r WHERE r.build_id = b.id)
 ))
 FROM public.builds b
 -- An expandable or tileable door keeps the measurements of the pictured door here, not in its columns.
@@ -795,8 +796,8 @@ BEGIN
         END IF;
     END IF;
 
-    -- A link change queues only the Discord sync.
-    IF TG_TABLE_NAME <> 'build_links' THEN
+    -- A change to a link elsewhere queues only the Discord sync.
+    IF TG_TABLE_NAME NOT IN ('build_links', 'build_catalogue_entries') THEN
         PERFORM public.upsert_search_projection_request(
             'build', target_build_id::text, CASE WHEN build_deleted THEN 'delete' ELSE 'upsert' END
         );
@@ -2392,6 +2393,40 @@ CREATE TABLE public.attachments (
 --
 
 COMMENT ON TABLE public.attachments IS 'An original file shared by every draft or build referencing its source UUID.';
+
+
+--
+-- Name: build_catalogue_entries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.build_catalogue_entries (
+    build_id bigint NOT NULL,
+    catalogue text NOT NULL,
+    entry_id text NOT NULL,
+    CONSTRAINT build_catalogue_entries_catalogue_check CHECK ((catalogue = 'fmdb'::text)),
+    CONSTRAINT build_catalogue_entries_entry_id_check CHECK ((entry_id <> ''::text))
+);
+
+
+--
+-- Name: TABLE build_catalogue_entries; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.build_catalogue_entries IS 'The same build in another site''s catalogue.';
+
+
+--
+-- Name: COLUMN build_catalogue_entries.catalogue; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.build_catalogue_entries.catalogue IS 'An `ExternalCatalogue` value.';
+
+
+--
+-- Name: COLUMN build_catalogue_entries.entry_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.build_catalogue_entries.entry_id IS 'The ID there, without any prefix the site shows, such as `2005` for FM-2005.';
 
 
 --
@@ -8890,6 +8925,22 @@ ALTER TABLE ONLY public.attachments
 
 
 --
+-- Name: build_catalogue_entries build_catalogue_entries_entry_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_catalogue_entries
+    ADD CONSTRAINT build_catalogue_entries_entry_key UNIQUE (catalogue, entry_id);
+
+
+--
+-- Name: build_catalogue_entries build_catalogue_entries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_catalogue_entries
+    ADD CONSTRAINT build_catalogue_entries_pkey PRIMARY KEY (build_id, catalogue);
+
+
+--
 -- Name: build_compatible_versions build_compatible_versions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -12372,6 +12423,27 @@ CREATE TRIGGER accounts_redact_build_history AFTER UPDATE OF deleted_at ON publi
 
 
 --
+-- Name: build_catalogue_entries build_catalogue_entries_capture_edit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER build_catalogue_entries_capture_edit BEFORE INSERT OR DELETE OR UPDATE ON public.build_catalogue_entries FOR EACH ROW EXECUTE FUNCTION public.capture_build_edit_trigger();
+
+
+--
+-- Name: build_catalogue_entries build_catalogue_entries_enqueue_build_change; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER build_catalogue_entries_enqueue_build_change AFTER INSERT OR DELETE OR UPDATE ON public.build_catalogue_entries FOR EACH ROW EXECUTE FUNCTION public.enqueue_build_change();
+
+
+--
+-- Name: build_catalogue_entries build_catalogue_entries_reject_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER build_catalogue_entries_reject_truncate BEFORE TRUNCATE ON public.build_catalogue_entries FOR EACH STATEMENT EXECUTE FUNCTION public.capture_build_edit_trigger();
+
+
+--
 -- Name: build_compatible_versions build_compatible_versions_enqueue_build_change; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -13314,6 +13386,14 @@ ALTER TABLE ONLY public.api_keys
 
 ALTER TABLE ONLY public.api_keys
     ADD CONSTRAINT api_keys_owner_account_id_fkey FOREIGN KEY (owner_account_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
+
+
+--
+-- Name: build_catalogue_entries build_catalogue_entries_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_catalogue_entries
+    ADD CONSTRAINT build_catalogue_entries_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
 
 
 --

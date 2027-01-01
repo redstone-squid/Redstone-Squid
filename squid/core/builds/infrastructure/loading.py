@@ -70,6 +70,7 @@ class BuildLoader:
             selectinload(Build.tags).options(*assignment_display_options()),
             selectinload(Build.unresolved_tags),
             selectinload(Build.links).joinedload(BuildLink.mirror),
+            selectinload(Build.catalogue_entries),
             selectinload(FlyingMachine.mode_rows),
             raiseload(Build.build_credits),
             raiseload(Build.build_versions),

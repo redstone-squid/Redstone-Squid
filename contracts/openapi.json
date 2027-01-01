@@ -71263,6 +71263,13 @@
           "links": {
             "$ref": "#/components/schemas/BuildLinks"
           },
+          "catalogue_entries": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogueEntry"
+            },
+            "type": "array",
+            "default": []
+          },
           "media": {
             "items": {
               "$ref": "#/components/schemas/BuildMedia"
@@ -71732,6 +71739,13 @@
           },
           "links": {
             "$ref": "#/components/schemas/BuildLinks"
+          },
+          "catalogue_entries": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogueEntry"
+            },
+            "type": "array",
+            "default": []
           },
           "media": {
             "items": {
@@ -73033,6 +73047,30 @@
           "kind"
         ],
         "title": "CaseNotification"
+      },
+      "CatalogueEntry": {
+        "properties": {
+          "catalogue": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue",
+          "label",
+          "reference",
+          "url"
+        ],
+        "title": "CatalogueEntry"
       },
       "CatalogueIssue": {
         "properties": {

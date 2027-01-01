@@ -990,6 +990,14 @@ export function buildDetailScenarios(): Record<"door" | "extender" | "flyingMach
     flyingMachine: {
       ...slim,
       ...base,
+      catalogue_entries: [
+        {
+          catalogue: "fmdb",
+          label: "Flying Machine DB",
+          reference: "FM-2005",
+          url: "https://flying-machine-db.vercel.app/?id=2005",
+        },
+      ],
       details: {
         category: "flying_machine",
         modes: ([1, -1] as const).map((step) => ({

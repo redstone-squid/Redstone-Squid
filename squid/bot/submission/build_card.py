@@ -41,7 +41,7 @@ from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.observability import add_counter
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
 from squid.core.vocabulary import CREDIT_ROLES, TIMING_LABELS
-from squid_i18n import Text, md_tr, timestamp_text
+from squid_i18n import Text, md, md_tr, timestamp_text
 from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -469,6 +469,9 @@ def _resources(build: Build, schematic: BuildSchematicSummary | None) -> Iterato
                 build.server_command,
                 fallbacks=(truncate_display_text(build.server_command, 200),),
             )
+
+    for entry in build.catalogue_entries:
+        yield ui.field(entry.label, md(t"[{entry.reference}]({entry.url})"))
 
     # Keep URLs whole when Discord needs a shorter field.
     for label, urls in (

@@ -78,6 +78,19 @@ class BuildLinks(BaseModel):
     schematics: list[str]
 
 
+class CatalogueEntry(BaseModel):
+    """The same build in another site's catalogue."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    catalogue: str
+    label: str
+    """The catalogue's name, such as `Flying Machine DB`."""
+    reference: str
+    """The build's ID there, such as `FM-2005`."""
+    url: str
+
+
 class BuildSchematicOverview(BaseModel):
     count: int
     primary: SchematicSummary | None
@@ -488,6 +501,7 @@ class BuildDetail(PublicBuildSummary):
     completion_evidence: str | None = None
     """How anyone knows when the build was finished."""
     links: BuildLinks
+    catalogue_entries: tuple[CatalogueEntry, ...] = ()
     media: list[BuildMedia]
     original_message_url: str | None = None
     """The Discord message the build was submitted from, when it was posted in a server."""
@@ -540,6 +554,7 @@ class BuildDetail(PublicBuildSummary):
                 world_downloads=list(build.world_download_urls),
                 schematics=list(build.schematic_urls),
             ),
+            catalogue_entries=tuple(CatalogueEntry.model_validate(entry) for entry in build.catalogue_entries),
             sponsor=(
                 None
                 if build.sponsor is None

@@ -375,6 +375,7 @@ export type BuildDetail = {
     completed?: string | null;
     completion_evidence?: string | null;
     links: BuildLinks;
+    catalogue_entries?: Array<CatalogueEntry>;
     media: Array<BuildMedia>;
     original_message_url?: string | null;
     approved_at?: string | null;
@@ -447,6 +448,7 @@ export type BuildEditReview = {
     completed?: string | null;
     completion_evidence?: string | null;
     links: BuildLinks;
+    catalogue_entries?: Array<CatalogueEntry>;
     media: Array<BuildMedia>;
     original_message_url?: string | null;
     approved_at?: string | null;
@@ -738,6 +740,16 @@ export type CaseNotification = {
     kind: 'case_update' | 'staff_case_reply';
     build: NotifiedBuildDetail;
     entry: NotifiedEntryDetail;
+};
+
+/**
+ * CatalogueEntry
+ */
+export type CatalogueEntry = {
+    catalogue: string;
+    label: string;
+    reference: string;
+    url: string;
 };
 
 /**

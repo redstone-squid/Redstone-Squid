@@ -36,7 +36,8 @@ needed. Both stay unmeasured.
    repeat in another place.
 3. Rank movement modes, not machines. Add speed, block count, push limit and pinhole size. The records page
    calls No Slime Blocks "Slimeless", so give the two different names where both kinds are listed.
-4. Import the catalogue with its `FM-` IDs, credits, sources and FMDB's own measurements.
+4. Import the catalogue with its credits, sources and FMDB's own measurements. Put each `FM-` ID in
+   `build_catalogue_entries`, as `2005` for FM-2005, so that the build links back to its page there.
 5. Offer the fork's change to FMDB, then build from upstream.
 
 When engines disagree, a reviewer decides. Four of the five come from one author, so a majority

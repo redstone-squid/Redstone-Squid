@@ -99,6 +99,10 @@
         ? [{ term, value: tagList(values, "restriction") }]
         : [],
     ),
+    ...(build.catalogue_entries ?? []).map(({ label, reference, url }) => ({
+      term: label,
+      value: [{ text: reference, href: url, externalLabel: m.catalogueExternal() }],
+    })),
   ]);
   // Links are untrusted input: only HTTPS ones are offered, named by their file.
   const external = (url: string) =>

@@ -44,6 +44,7 @@ from squid.core.builds.errors import BuildEditValidationError, InvalidBuildError
 from squid.core.builds.models import (
     BUILD_CLASS_BY_CATEGORY,
     Build,
+    BuildCatalogueEntry,
     BuildLink,
     Door,
     Entrance,
@@ -613,6 +614,7 @@ async def test_an_edited_flying_machine_keeps_the_rows_of_unchanged_movements(
     slow = MovementMode((0, 0, 1), 10**137)
     fast, back = MovementMode((0, 0, 1), 10, 12, 18), MovementMode((0, 0, -1), 10)
     machine = _make_build(BuildKind.OTHER, account)
+    machine.catalogue_entries = [BuildCatalogueEntry("fmdb", "2005")]
     await _resolve_and_save(migrated_session_factory, factory, machine)
     spec = machine.spec().with_category(BuildKind.FLYING_MACHINE)
     spec = replace(spec, details=FlyingMachineSpec(modes=(slow, fast)))
@@ -644,6 +646,7 @@ async def test_an_edited_flying_machine_keeps_the_rows_of_unchanged_movements(
 
     after = await saved()
     assert after.modes == (back, faster)
+    assert [entry.url for entry in after.catalogue_entries] == ["https://flying-machine-db.vercel.app/?id=2005"]
     rows = [
         {row.to_mode().displacement: row.id for row in build.mode_rows if row.cycle_time == 10}
         for build in (before, after)
