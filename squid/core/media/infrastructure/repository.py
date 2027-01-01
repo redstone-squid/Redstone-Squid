@@ -315,6 +315,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
                 source_byte_size=upload.source_byte_size,
                 source_sha256=upload.source_sha256,
                 source_object_key=upload.source_object_key,
+                attachment_id=upload.attachment_id,
             )
         )
         await session.flush()
@@ -903,6 +904,7 @@ def _upload_metadata(record: MediaUploadRecord) -> MediaUploadMetadata:
         source_byte_size=record.source_byte_size,
         source_sha256=record.source_sha256,
         source_object_key=record.source_object_key,
+        attachment_id=record.attachment_id,
         created_at=record.created_at,
         raw_deleted_at=record.raw_deleted_at,
     )

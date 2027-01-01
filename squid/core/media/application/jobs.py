@@ -113,6 +113,7 @@ class MediaUploadSubmission:
     source_content_type: str
 
     upload_id: UUID | None = None
+    attachment_id: UUID | None = None
 
     def __post_init__(self) -> None:
         if self.draft_id.int == 0 or (self.upload_id is not None and self.upload_id.int == 0):
@@ -156,6 +157,7 @@ class MediaUploadMetadata:
 
     created_at: Instant | None = None
     raw_deleted_at: Instant | None = None
+    attachment_id: UUID | None = None
 
     def __post_init__(self) -> None:
         if self.id.int == 0 or self.draft_id.int == 0:
@@ -433,6 +435,7 @@ class MediaProcessingJobService:
             source_byte_size=byte_size,
             source_sha256=digest,
             source_object_key=object_key,
+            attachment_id=submission.attachment_id if isinstance(submission, MediaUploadSubmission) else None,
         )
         async with self._uow_factory() as uow:
             await uow.media_jobs.stage_source(upload)

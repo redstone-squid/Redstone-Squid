@@ -1,6 +1,7 @@
 """Import every SQLAlchemy model for migration metadata registration."""
 
 from squid.core.accounts import models as account_models
+from squid.core.attachments import models as attachment_models
 from squid.core.auth.models import entities as auth_models
 from squid.core.auth.models import sessions as auth_session_models
 from squid.core.builds import history_models as build_history_models
@@ -39,6 +40,7 @@ from squid.core.voting import models as voting_models
 
 __all__ = [
     "account_models",
+    "attachment_models",
     "auth_models",
     "auth_session_models",
     "build_history_models",

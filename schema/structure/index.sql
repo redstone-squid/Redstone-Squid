@@ -70,6 +70,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/alembic_migration_history_id_seq.sql
 \ir public/TABLES/api_keys.sql
 \ir public/SEQUENCES/api_keys_id_seq.sql
+\ir public/TABLES/attachments.sql
 \ir public/TABLES/build_compatible_versions.sql
 \ir public/TABLES/build_credits.sql
 \ir public/TABLES/build_edit_history.sql

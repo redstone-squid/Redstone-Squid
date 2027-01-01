@@ -52,6 +52,7 @@ class MediaUploadRecord(Base, kw_only=True):
             "char_length(source_content_type) BETWEEN 1 AND 255",
             name="media_uploads_content_type_length",
         ),
+        ForeignKeyConstraint(["attachment_id", "source_sha256"], ["attachments.id", "attachments.sha256"]),
         UniqueConstraint("source_object_key", name="media_uploads_source_object_key_key"),
         Index("media_uploads_draft_idx", "draft_id", "created_at"),
         Index(
@@ -67,6 +68,7 @@ class MediaUploadRecord(Base, kw_only=True):
     source_content_type: Mapped[str] = mapped_column(Text, nullable=False)
     source_byte_size: Mapped[int] = mapped_column(BigInteger, nullable=False)
     source_sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    attachment_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
     source_object_key: Mapped[str] = mapped_column(Text, nullable=False)
 
     raw_deleted_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
