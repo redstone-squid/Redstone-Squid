@@ -6607,6 +6607,7 @@ export type SubmissionDetail = {
     comment?: string | null;
     changes?: Array<SubmissionChange>;
     as_voter?: boolean;
+    source_deleted?: boolean;
 };
 
 /**
@@ -6672,6 +6673,7 @@ export type SubmissionView = {
     comment?: string | null;
     changes?: Array<SubmissionChange>;
     as_voter?: boolean;
+    source_deleted?: boolean;
     build?: BuildDetail | null;
     conversation?: ConversationTimeline | null;
     reasons?: Array<ReasonOption>;

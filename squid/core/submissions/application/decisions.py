@@ -207,6 +207,28 @@ class SubmissionReviews:
                 rejected += 1
         return rejected
 
+    async def withdraw_abandoned(self, *, limit: int = 50) -> int:
+        """Withdraw builds whose author deleted the message they were read from; return how many.
+
+        Authors often delete a build-log post to repost it, and the repost is read as its own build.
+        Builds somebody has since edited, voted on or discussed stay in review. Nobody is notified,
+        as in `withdraw`.
+        """
+        worker_name = self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            build_ids = await uow.submission_reviews.abandoned(limit=limit)
+        withdrawn = 0
+        for build_id in build_ids:
+            async with self._uow_factory() as uow:
+                build = await uow.builds.get_for_update(build_id)
+                if build is None or not await uow.submission_reviews.cancel_abandoned(build_id):
+                    continue
+                async with uow.builds.editing(actor=worker_name, source="source_deleted", operation="moderation"):
+                    await uow.builds.reject(build)
+                await uow.commit()
+                withdrawn += 1
+        return withdrawn
+
     async def _decide_edit(
         self,
         detail: SubmissionDetail,

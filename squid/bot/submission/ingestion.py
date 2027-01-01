@@ -15,6 +15,7 @@ from uuid import UUID, uuid5
 
 import discord
 
+from squid.bot.message_adapter import to_message_snapshot
 from squid.bot.submission.draft_intake import receive_retained_file
 from squid.bot.submission.message_context import assemble_bundle
 from squid.bot.utils.accounts import get_or_create_discord_account_id
@@ -66,6 +67,9 @@ async def ingest_message_bundle(
     application = application_for(replace(author, account_id=owner))
     candidates = await application.submission_inference.resume(run_id)
     if candidates is None:
+        # Recorded first so a deletion while the messages are being read is not missed.
+        for message in primary:
+            await application.messages.observe(to_message_snapshot(message))
         source_files = tuple(
             SubmissionSourceFile(
                 uuid5(run_id, str(attachment.id)),

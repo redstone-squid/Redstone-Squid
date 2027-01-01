@@ -42,6 +42,7 @@ from squid.core.submissions.application.reviews import (
     reviewed_submission,
 )
 from squid.core.submissions.domain.drafts import DraftStatus
+from squid.core.submissions.infrastructure.reviews import SOURCE_DELETED
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.voting.domain import VoteStatus
@@ -180,14 +181,14 @@ class PostgresViewerRepository:
     ) -> SubmissionDetail | None:
         session = self._active_session()
         query = (
-            select(BuildSubmission, Build.display_name, Build.submission_status, Build.revision)
+            select(BuildSubmission, Build.display_name, Build.submission_status, Build.revision, SOURCE_DELETED)
             .outerjoin(Build, Build.id == BuildSubmission.build_id)
             .where(BuildSubmission.id == identifier)
         )
         found = (await session.execute(query)).one_or_none()
         if found is None:
             return None
-        row, title, status, revision = found
+        row, title, status, revision, source_deleted = found
         votes = select(BuildVoteSession).where(BuildVoteSession.build_id == row.build_id)
         if row.edit_vote_id is not None:
             votes = votes.where(BuildVoteSession.vote_session_id == row.edit_vote_id)
@@ -236,6 +237,7 @@ class PostgresViewerRepository:
             comment=vote.comment if vote is not None else None,
             changes=changes,
             as_voter=as_voter,
+            source_deleted=source_deleted,
         )
 
     async def is_voted_on(self, build_id: int) -> bool:

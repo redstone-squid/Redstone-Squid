@@ -3,17 +3,55 @@
 from collections.abc import Callable
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import ColumnElement, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.models import Build, BuildSourceMessage
+from squid.core.conversations.models import Conversation
 from squid.core.errors import NotFoundError
+from squid.core.messages.models import Message
 from squid.core.persistence.advisory_locks import AdvisoryLockNamespace, lock_uuid
 from squid.core.submissions.application.reviews import SubmissionStatus
 from squid.core.submissions.domain.drafts import DraftStatus
 from squid.core.submissions.errors import SubmissionNotPendingError
-from squid.core.submissions.models.entities import SubmissionDraft
+from squid.core.submissions.models.entities import SubmissionDraft, SubmissionDraftChange
 from squid.core.submissions.models.reviews import BuildSubmission
+from squid.core.voting.models import BuildVoteSession, Vote
+
+SOURCE_DELETED: ColumnElement[bool] = (
+    BuildSubmission.edit_vote_id.is_(None)
+    & select(BuildSourceMessage.build_id).where(BuildSourceMessage.build_id == BuildSubmission.build_id).exists()
+    & ~select(BuildSourceMessage.build_id)
+    .join(Message, Message.id == BuildSourceMessage.message_id)
+    .where(BuildSourceMessage.build_id == BuildSubmission.build_id, Message.deleted_at.is_(None))
+    .exists()
+)
+"""A new build came from Discord messages and every one of them is deleted."""
+
+# Inference writes a draft's first revision, and saving the build writes its first. Later ones are someone's edits.
+_ABANDONED = (
+    SOURCE_DELETED
+    & (BuildSubmission.decision == SubmissionStatus.PENDING)
+    & select(Build.id)
+    .join(SubmissionDraft, SubmissionDraft.id == Build.source_submission_draft_id)
+    .where(
+        Build.id == BuildSubmission.build_id,
+        Build.submission_status == BuildStatus.PENDING,
+        Build.revision == 1,
+        SubmissionDraft.inferred,
+        ~select(SubmissionDraftChange.id)
+        .where(SubmissionDraftChange.draft_id == SubmissionDraft.id, SubmissionDraftChange.resulting_revision > 1)
+        .exists(),
+    )
+    .exists()
+    & ~select(Conversation.id).where(Conversation.build_id == BuildSubmission.build_id).exists()
+    & ~select(Vote.id)
+    .join(BuildVoteSession, BuildVoteSession.vote_session_id == Vote.vote_session_id)
+    .where(BuildVoteSession.build_id == BuildSubmission.build_id)
+    .exists()
+)
 
 
 class PostgresSubmissionReviews:
@@ -42,6 +80,23 @@ class PostgresSubmissionReviews:
         submission.decision = SubmissionStatus.CANCELLED
         await self._active_session().flush()
         return previous
+
+    async def abandoned(self, *, limit: int) -> tuple[int, ...]:
+        """Builds read from messages that are now deleted, which nobody has edited, voted on or discussed."""
+        rows = await self._active_session().scalars(
+            select(BuildSubmission.build_id).where(_ABANDONED).order_by(BuildSubmission.build_id).limit(limit)
+        )
+        return tuple(rows)
+
+    async def cancel_abandoned(self, build_id: int) -> bool:
+        """Cancel the build's submission; False when it is no longer abandoned."""
+        cancelled = await self._active_session().scalar(
+            update(BuildSubmission)
+            .where(BuildSubmission.build_id == build_id, _ABANDONED)
+            .values(decision=SubmissionStatus.CANCELLED)
+            .returning(BuildSubmission.id)
+        )
+        return cancelled is not None
 
     async def request_changes(self, build_id: int) -> bool:
         """Mark a new build's submission as waiting on its author; False when it is no longer under review."""

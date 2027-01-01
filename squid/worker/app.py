@@ -239,6 +239,7 @@ class DatabaseWorker:
                 wake_on="jobs",
             ),
             WorkerJobSpec("unanswered-changes", 3600, self._reject_unanswered_changes, critical=False),
+            WorkerJobSpec("abandoned-submissions", 60, self._withdraw_abandoned_submissions, critical=False),
             WorkerJobSpec("search-projections", event_interval, self._refresh_search),
             WorkerJobSpec("search-embeddings", event_interval, self._process_search_embeddings),
             WorkerJobSpec("record-maintenance", maintenance_interval, self._process_records),
@@ -361,6 +362,9 @@ class DatabaseWorker:
         application = self._open(context)
         days = (await application.settings.get_runtime()).changes_response_days
         await application.submission_reviews.reject_unanswered(before=Instant.now() - TimeDelta(hours=24 * days))
+
+    async def _withdraw_abandoned_submissions(self, context: ActingContext) -> None:
+        await self._open(context).submission_reviews.withdraw_abandoned()
 
     async def _process_submission_finalization(self, context: ActingContext) -> None:
         await self._open(context).submission_finalization.process_batch()

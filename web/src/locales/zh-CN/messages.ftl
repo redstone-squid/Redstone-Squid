@@ -1573,6 +1573,7 @@ review-reason-decision = 需要决定
 review-reason-unapplied = 编辑未生效
 review-reason-waiting = { $reason } · { $waiting }
 review-unapplied = 此编辑的投票已结束，但编辑从未生效。已发布的作品没有变化。
+review-source-deleted = 此投稿所依据的 Discord 消息已被删除。作者可能已重新发布。
 review-list-show = 显示列表
 review-list-hide = 隐藏列表
 review-done-approved = 已通过。

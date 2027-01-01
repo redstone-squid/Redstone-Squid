@@ -96327,6 +96327,10 @@
           "as_voter": {
             "type": "boolean",
             "default": false
+          },
+          "source_deleted": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
@@ -96566,6 +96570,10 @@
             "default": []
           },
           "as_voter": {
+            "type": "boolean",
+            "default": false
+          },
+          "source_deleted": {
             "type": "boolean",
             "default": false
           },

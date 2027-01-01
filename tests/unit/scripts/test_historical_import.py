@@ -81,6 +81,7 @@ def application(*, consent: bool = True) -> BotApplication:
                     )
                 ),
             ),
+            messages=SimpleNamespace(observe=AsyncMock()),
             builds=SimpleNamespace(list_ids_for_source_message=AsyncMock(return_value=[])),
             build_inference=SimpleNamespace(
                 infer=AsyncMock(return_value=[InferredSpec(BuildSpec(), ()), InferredSpec(BuildSpec(), ())])

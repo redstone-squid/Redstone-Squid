@@ -65,6 +65,10 @@ const review = submission ?? correction;
       />
     </ReviewTabs>
     {page.reason === "unapplied" && <Notice tone="warning">{m.reviewUnapplied()}</Notice>}
+    {submission?.detail.source_deleted &&
+      ["pending", "changes_requested"].includes(submission.detail.submission.status) && (
+        <Notice tone="warning">{m.reviewSourceDeleted()}</Notice>
+      )}
     {page.items.length === 0 && review === undefined ? (
       <>
         <PageHeader title={m.reviewTabSubmissions()} />

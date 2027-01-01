@@ -13,7 +13,7 @@ from uuid import uuid4
 
 import anyio
 import pytest
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant, TimeDelta
 
@@ -38,7 +38,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit, CreditedName, CreditKind, CreditRole, ProviderIdentity
 from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.errors import BuildNotFoundError
-from squid.core.builds.form import CheckedInFormManifestRegistry
+from squid.core.builds.form import CheckedInFormManifestRegistry, SubmissionOrigin
 from squid.core.builds.history_models import BuildHistoryEntry
 from squid.core.builds.models import Build, BuildSourceMessage, Door, Entrance, Extender, OtherBuild
 from squid.core.cache import TtlCache
@@ -49,7 +49,9 @@ from squid.core.conversations.domain import (
     EntryKind,
     EventKind,
     ForumMessage,
+    NewEntry,
     OutdatedVote,
+    Subject,
 )
 from squid.core.conversations.errors import AwaitingStaffError
 from squid.core.conversations.reasons import ReasonChoice
@@ -69,6 +71,8 @@ from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.media.application.jobs import MediaProcessingJobService, MediaStorageCleanup
 from squid.core.media.domain import MediaLimits
 from squid.core.media.domain.jobs import MediaJobStatus, OriginalState
+from squid.core.messages.application import MessageService
+from squid.core.messages.domain import MessageSnapshot
 from squid.core.messages.models import Message
 from squid.core.notifications.domain import NotificationKind, NotificationMessage, NotifiedEntry
 from squid.core.notifications.models import InboxNotification, NotificationDeliveryRecord, NotificationProfile
@@ -105,6 +109,7 @@ from squid.core.submissions.domain.finalization import (
 )
 from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchematicState
 from squid.core.submissions.errors import SubmissionNotPendingError
+from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagApplicability, TagDefinition
@@ -1318,3 +1323,74 @@ async def test_an_unsorted_original_is_processed_once_for_its_build_and_a_split(
     await MediaStorageCleanup(jobs, objects, actor=TEST_WORKER.effective).process_batch()
     assert await attachments.read(str(identity), "b.png") == b"png"
     assert await jobs.original_states([str(identity)]) == {str(identity): OriginalState.READY}
+
+
+async def test_deleting_the_source_message_withdraws_an_untouched_build(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    service, _, owner, _ = await setup(migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    permissions = PermissionService(uow_factory=factory)
+    sweep = SubmissionReviews(
+        ViewerQueries(factory, permissions, actor=owner),
+        edit_executor(factory, {})(actor=owner),
+        factory,
+        permissions,
+        builds=service(actor=owner),
+        actor=WorkerActor(worker_name="abandoned-submissions"),
+    )
+    builds = []
+    for message_id in (1000, 2000):
+        draft_id = uuid4()
+        await create_submission_draft(migrated_session_factory, draft_id=draft_id, status=DraftStatus.SUBMITTED)
+        async with migrated_session_factory.begin() as session:
+            await session.execute(
+                update(SubmissionDraft)
+                .where(SubmissionDraft.id == draft_id)
+                .values(inferred=True, origin=SubmissionOrigin.DISCORD)
+            )
+        build = OtherBuild(
+            submitter_account_id=owner.require_account_id(),
+            submission_status=BuildStatus.PENDING,
+            source_submission_draft_id=draft_id,
+            version_spec_json=declared("Java 1.21.0"),
+            source_messages=tuple(
+                MessageSnapshot(id=message_id + part, channel_id=1, guild_id=1, author_id=1, content="A build")
+                for part in range(2)
+            ),
+        )
+        async with factory() as uow, uow.builds.editing(actor=owner.require_account_id(), source="test"):
+            await uow.builds.save(build)
+            await uow.commit()
+        builds.append(build)
+    untouched, discussed = builds
+    messages = MessageService(uow_factory=factory)
+
+    # One remaining message still shows what was submitted.
+    await messages.mark_many_deleted((1000, 2000, 2001))
+    async with factory() as uow:
+        await uow.conversations.append(
+            Subject(discussed.id), NewEntry(kind=EntryKind.NOTE, from_staff=True, body="Where is the video?")
+        )
+        await uow.commit()
+    assert await sweep.withdraw_abandoned() == 0
+
+    await messages.mark_deleted(1001)
+    assert await sweep.withdraw_abandoned() == 1
+    async with migrated_session_factory() as session:
+        rows = await session.execute(
+            select(BuildSubmission.build_id, BuildSubmission.decision, Build.submission_status)
+            .join(Build, Build.id == BuildSubmission.build_id)
+            .where(BuildSubmission.build_id.in_((untouched.id, discussed.id)))
+        )
+        outcomes = {build_id: (decision, status) for build_id, decision, status in rows}
+        kept = await session.scalar(select(BuildSubmission.id).where(BuildSubmission.build_id == discussed.id))
+    assert outcomes == {
+        untouched.id: ("cancelled", BuildStatus.REJECTED),
+        discussed.id: ("pending", BuildStatus.PENDING),
+    }
+    assert kept is not None
+    async with factory() as uow:
+        detail = await uow.viewer.submission(kept, None)
+    assert detail is not None
+    assert detail.source_deleted

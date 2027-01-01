@@ -191,6 +191,8 @@ class SubmissionDetail:
     """Proposed edits or differences between submitted facts and the reviewed snapshot."""
     as_voter: bool = False
     """Whether the viewer may read this only because its review vote is open."""
+    source_deleted: bool = False
+    """Whether this new build was read from Discord messages that have all been deleted."""
 
 
 @dataclass(frozen=True)
@@ -221,6 +223,10 @@ class SubmissionReviewRepository(Protocol):
     async def target(self, submission_id: UUID, account_id: int) -> tuple[int, int | None] | None: ...
 
     async def cancel_pending(self, submission_id: UUID, account_id: int) -> SubmissionStatus: ...
+
+    async def abandoned(self, *, limit: int) -> tuple[int, ...]: ...
+
+    async def cancel_abandoned(self, build_id: int) -> bool: ...
 
     async def request_changes(self, build_id: int) -> bool: ...
 

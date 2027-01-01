@@ -1,7 +1,9 @@
 """Inference intake delegates to persisted drafts without direct build writes."""
 
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from typing import Literal, cast, override
+from unittest.mock import create_autospec
 from uuid import UUID, uuid4
 
 import discord
@@ -14,6 +16,7 @@ from squid.core.builds.application.inference import BuildInferenceInput
 from squid.core.builds.domain import BuildSpec
 from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.form import SubmissionOrigin
+from squid.core.messages.application import MessageService
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.application.finalization import (
     FinalizationJobSnapshot,
@@ -132,7 +135,11 @@ def setup(
     inference.resume_calls.return_value = None
     finalization = FinalizationRecorder()
     # Accounts, drafts and forms only pass through to the patched helpers above, so they stay unconfigured.
-    application = bot_application(submission_inference=inference, submission_finalization=finalization)
+    application = bot_application(
+        submission_inference=inference,
+        submission_finalization=finalization,
+        messages=create_autospec(MessageService, instance=True),
+    )
     return Harness(application, inference, finalization, materialize, download)
 
 
@@ -148,6 +155,8 @@ class Attachment:
 def message(*, files: bool = False) -> discord.Message:
     source = MessageHarness(message_id=10).source
     source.author = discord.Object(42)
+    source.content = "A build"
+    source.created_at = datetime.now(UTC)
     source.attachments = []
     if files:
         source.attachments.append(Attachment())

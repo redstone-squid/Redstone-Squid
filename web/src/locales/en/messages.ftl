@@ -1615,6 +1615,7 @@ review-reason-decision = Needs a decision
 review-reason-unapplied = Edit was not applied
 review-reason-waiting = { $reason } · { $waiting }
 review-unapplied = The vote on this edit has closed, but the edit was never applied. The published build is unchanged.
+review-source-deleted = The Discord message this was read from has been deleted. Its author may have posted it again.
 review-list-show = Show list
 review-list-hide = Hide list
 review-done-approved = Approved.
