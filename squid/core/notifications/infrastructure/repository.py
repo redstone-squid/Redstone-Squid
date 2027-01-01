@@ -81,6 +81,7 @@ from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft, SubmissionDraftEditor
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.tags.models import TagAssignment, TagDefinition
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
@@ -483,7 +484,7 @@ class PostgresNotificationRepository:
         rows = await self._active_session().execute(
             select(TagDefinition.id, TagDefinition.display_name).where(TagDefinition.id.in_(tag_ids))
         )
-        return {tag_id: name for tag_id, name in rows}
+        return {tag_id: OFFICIAL_TAGS.label(name) for tag_id, name in rows}
 
     async def list_inbox(
         self,

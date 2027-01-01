@@ -33,6 +33,7 @@ from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.regions.openings import DoorRegionResult, WinningSizes
 from squid.core.schematics.domain.flight import Flight
 from squid.core.tags.domain.models import PatternGroup, TagLink
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition, ReleaseRange
 
 _MOST_TRIED = 64
@@ -277,6 +278,14 @@ class RecordCategoryChoices:
     attachments: tuple[AttachmentKind, ...]
     series_criterion: RecordCriterion
     """Preferred criterion when the visitor opens a series without choosing one."""
+
+    def localized(self) -> Self:
+        """Name official tags in the reader's language. Shared answers keep the stored names."""
+        patterns, restrictions, tags = (
+            tuple(replace(option, name=OFFICIAL_TAGS.label(option.name)) for option in options)
+            for options in (self.patterns, self.restrictions, self.tags)
+        )
+        return replace(self, patterns=patterns, restrictions=restrictions, tags=tags)
 
 
 @dataclass(frozen=True, slots=True)

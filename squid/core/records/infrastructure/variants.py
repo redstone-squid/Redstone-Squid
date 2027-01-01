@@ -99,7 +99,7 @@ async def record_variants(session: AsyncSession, record_id: int, scope: frozense
         return variant(
             each,
             "+".join((*(tag.slug for tag in tags), *each.category.pattern_names)),
-            ", ".join((*(tag.display_name for tag in tags), *each.category.pattern_names)),
+            ", ".join((*(tag.label for tag in tags), *each.category.pattern_names)),
         )
 
     by_restrictions = {
@@ -123,7 +123,7 @@ async def record_variants(session: AsyncSession, record_id: int, scope: frozense
         restrictions=tuple(
             RecordVariant(
                 toggle.tag.slug,
-                toggle.tag.display_name,
+                toggle.tag.label,
                 by_restrictions.get(tuple(toggle.restriction_ids)),
                 selected=toggle.selected,
                 replaces=toggle.replaces,
@@ -218,7 +218,7 @@ async def _restriction_toggles(
             toggles.append(_RestrictionToggle(tag, sorted(current - {tag.id}), selected=True))
             continue
         replaced = {tag_id for tag_id in current if families[tag_id] & families[tag.id]}
-        names = tuple(tags[tag_id].display_name for tag_id in sorted(replaced) if tag_id in tags)
+        names = tuple(tags[tag_id].label for tag_id in sorted(replaced) if tag_id in tags)
         toggles.append(_RestrictionToggle(tag, sorted(current - replaced | {tag.id}), replaces=names))
     return toggles
 

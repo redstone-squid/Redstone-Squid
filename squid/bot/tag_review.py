@@ -86,7 +86,7 @@ class TagNameReview(ui.Component[ComponentsV2Target, AppRequest]):
             return page.with_items(page.items)
         if not self._tag_names:
             tags = await application.tags.public_definitions()
-            self._tag_names = {tag.stable_key: tag.display_name for tag in tags}
+            self._tag_names = {tag.stable_key: tag.label for tag in tags}
         names = await application.tag_review.one_offs(selector, page_size, suggested=None)
         return names.with_items(names.items)
 

@@ -710,7 +710,7 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
         ),
         locale="en",
     )
-    edited = await draft_editor(owner).finish(draft.snapshot.id, "en")
+    edited = await draft_editor(owner).finish(draft.snapshot.id)
     assert (edited.review_vote_id, edited.submission_id) == (None, submission_id)
     revision = edited.revision
 
@@ -978,12 +978,12 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
     )
     await drafts.apply_change(draft.snapshot.id, change, locale="en")
     # The preview shows the edited build without saving it.
-    assert (await editor.preview(draft.snapshot.id, "en")).display_name == "New name"
+    assert (await editor.preview(draft.snapshot.id)).display_name == "New name"
     unchanged = await builds(actor=actor).get(build.id)
     assert unchanged is not None
     assert unchanged.display_name is None
-    result = await editor.finish(draft.snapshot.id, "en", comment="Confirmed with the builder")
-    assert await editor.finish(draft.snapshot.id, "en") == result
+    result = await editor.finish(draft.snapshot.id, comment="Confirmed with the builder")
+    assert await editor.finish(draft.snapshot.id) == result
     saved = await builds(actor=actor).get(build.id)
     assert saved is not None
     if contributor:
@@ -1013,7 +1013,7 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
             published.display_name = "Different name"
             await uow.commit()
         with pytest.raises(RevisionConflictError) as conflict:
-            await editor.finish(stale.snapshot.id, "en")
+            await editor.finish(stale.snapshot.id)
         assert conflict.value.public_context["changes"] == [
             {"field": "display_name", "before": "New name", "after": "Different name"},
         ]
@@ -1030,7 +1030,7 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
         assert rebased.edit_source.revision > saved.revision
         assert rebased.snapshot.answers["display_name"] == "Different name"
         assert rebased.snapshot.answers["description"] == "Faster"
-        assert (await editor.finish(stale.snapshot.id, "en")).review_vote_id is None
+        assert (await editor.finish(stale.snapshot.id)).review_vote_id is None
 
 
 @pytest.mark.parametrize("reclassifier", [False, True])
@@ -1081,7 +1081,7 @@ async def test_edit_draft_moves_a_published_build_to_another_category(
         (FieldOperation(uuid4(), "display_name", FieldOperationKind.SET, "Hidden way in"),),
     )
     await drafts.apply_change(draft.snapshot.id, renamed, locale="en")
-    assert (await editor.preview(draft.snapshot.id, "en")).category is BuildKind.ENTRANCE
+    assert (await editor.preview(draft.snapshot.id)).category is BuildKind.ENTRANCE
     stored = await drafts.get_accessible(draft.snapshot.id)
     async with migrated_session_factory.begin() as session:
         session.add(
@@ -1102,7 +1102,7 @@ async def test_edit_draft_moves_a_published_build_to_another_category(
             captured = await uow.record_previews.capture(subject, CandidateCache())
         assert "Entrance" in str(captured.catalogue_name)
 
-    result = await editor.finish(draft.snapshot.id, "en")
+    result = await editor.finish(draft.snapshot.id)
     if not reclassifier:
         assert result.review_vote_id is not None
         unchanged = await builds(actor=actor).get(door.id)
@@ -1198,7 +1198,7 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
     for step in ("add", "launch", "remove"):
         base = draft.edit_source
         assert base is not None
-        result = await editor.finish(draft.snapshot.id, "en", files=selection)
+        result = await editor.finish(draft.snapshot.id, files=selection)
         assert result.review_vote_id is not None
         vote = await VoteService(uow_factory=factory, actor=owner).get_session(result.review_vote_id)
         assert vote is not None

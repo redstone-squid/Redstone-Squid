@@ -44,6 +44,7 @@ from squid.core.submissions.application.credit_text import format_credit
 from squid.core.submissions.domain.finalization import (
     SubmissionAttentionReason,
 )
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid_i18n import Text, md_tr
 from squid_reactivity.transactions import Transaction
 from squid_ui.content.text import TextLike, md
@@ -645,7 +646,9 @@ def _value_text(ws: AnswerWorkspace, field: FormField, value: JSONValue) -> Text
         return tr(t"draft-editor-yes = Yes") if value else tr(t"draft-editor-no = No")
     labels = {option.value: option.label for option in field.options}
     if field.option_source is not None:
-        labels = {option.value: option.label for option in ws.option_sets.get(field.option_source, ())}
+        labels = {
+            option.value: OFFICIAL_TAGS.label(option.label) for option in ws.option_sets.get(field.option_source, ())
+        }
     if field.value_kind is ValueKind.CREDIT_LIST:
         return md(t"{', '.join(format_credit(credit) for credit in read_credits(value))}")
     if field.value_kind is ValueKind.SHOWCASE_TAG_LIST:

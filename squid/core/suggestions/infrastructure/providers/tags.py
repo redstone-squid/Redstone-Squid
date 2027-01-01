@@ -5,10 +5,12 @@ restriction picked in Discord, on the web form, and in-game is spelled identical
 """
 
 from collections.abc import Sequence
+from functools import partial
 from typing import Protocol
 
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.models import BuildKind
+from squid.core.i18n import localization_for, negotiate_locale
 from squid.core.permissions.domain.catalogue import TAG_PROPOSAL_LIST
 from squid.core.suggestions.application import Candidate
 from squid.core.suggestions.application.queries import TagEntry
@@ -17,6 +19,7 @@ from squid.core.suggestions.domain import SourceKind, SuggestionRequest, ValueTy
 from squid.core.suggestions.infrastructure.cache import SuggestionCache
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.models import TagDefinition
+from squid_i18n import localization_scope
 
 
 class TagReader(Protocol):
@@ -58,34 +61,34 @@ class TagProvider:
         self._cache = cache
 
     async def candidates(self, request: SuggestionRequest) -> tuple[Candidate, ...]:
-        candidates = await self._cache.get(
-            ("tags", self._semantic_kind, self._build_kind, self._authority, self._by_id), self._load
-        )
+        locale = negotiate_locale(request.locale)
+        key = ("tags", self._semantic_kind, self._build_kind, self._authority, self._by_id, locale)
+        candidates = await self._cache.get(key, partial(self._load, locale))
         editions = BuildEditions.of_release(request.context.get("edition"))
         return (
             tuple(item for item in candidates if editions.allows(item.suggestion.edition)) if editions else candidates
         )
 
-    async def _load(self) -> tuple[Candidate, ...]:
+    async def _load(self, locale: str) -> tuple[Candidate, ...]:
         entries = _ordered(
             await self._reader.tag_entries(self._semantic_kind, build_kind=self._build_kind, authority=self._authority)
         )
-        return tuple(
-            Candidate.create(
-                value=str(entry.id) if self._by_id else entry.stable_key,
-                label=entry.display_name,
-                description=entry.description or _alias_hint(entry),
-                build_count=entry.build_count,
-                kind=entry.semantic_kind,
-                terms=(entry.display_name, entry.stable_key, *entry.aliases)
-                + ((str(entry.id),) if self._by_id else ()),
-                value_type=entry.value_type,
-                edition=entry.edition,
-                restriction_type=entry.restriction_type,
-                applies_to=entry.applies_to,
+        with localization_scope(localization_for(locale)):
+            return tuple(
+                Candidate.create(
+                    value=str(entry.id) if self._by_id else entry.stable_key,
+                    label=entry.label,
+                    description=entry.description or _alias_hint(entry),
+                    build_count=entry.build_count,
+                    kind=entry.semantic_kind,
+                    terms=entry.terms + ((str(entry.id),) if self._by_id else ()),
+                    value_type=entry.value_type,
+                    edition=entry.edition,
+                    restriction_type=entry.restriction_type,
+                    applies_to=entry.applies_to,
+                )
+                for entry in entries
             )
-            for entry in entries
-        )
 
 
 class PendingTagProvider:

@@ -241,7 +241,7 @@ class BuildDraftEditor:
         )
         return await self.drafts.create(composed)
 
-    async def preview(self, draft_id: UUID, locale: str | None) -> Build:
+    async def preview(self, draft_id: UUID) -> Build:
         """Return the build a draft would make, or for an edit draft, its build with the draft's changes.
 
         Nothing is saved, and a new build has ID 0. The draft's own uploads are not attached;
@@ -271,22 +271,21 @@ class BuildDraftEditor:
         unresolved = build.unresolved
         state = BuildState.of(build)
         declared = build.version_spec
-        build = await self.builds.stage(build, await self._edited(draft, state, unresolved, locale))
+        build = await self.builds.stage(build, await self._edited(draft, state, unresolved))
         if build.version_spec != declared:
             build.project_releases()
         return build
 
-    async def _edited(
-        self, draft: StoredDraft, state: BuildState, unresolved: UnresolvedTags, locale: str | None
-    ) -> BuildState:
+    async def _edited(self, draft: StoredDraft, state: BuildState, unresolved: UnresolvedTags) -> BuildState:
         """Return `state` in an edit draft's category, edited by its answers."""
         source = draft.edit_source
         assert source is not None
         state = state.recategorized(BuildKind(draft.snapshot.category))
         answers = draft.snapshot.answers
         # Editing an unofficial name also rebuilds the corresponding list of approved names.
+        # Builds store the English names, whatever language the editor reads.
         options = {
-            catalogue: (await self.forms.options(catalogue, draft.snapshot.category, locale=locale)).options
+            catalogue: (await self.forms.options(catalogue, draft.snapshot.category, locale=None)).options
             for fields, catalogue in (
                 (("restrictions", "restriction_proposals", "door_form"), "approved_restrictions"),
                 (("patterns", "pattern_proposals"), "approved_patterns"),
@@ -448,7 +447,6 @@ class BuildDraftEditor:
     async def finish(
         self,
         draft_id: UUID,
-        locale: str | None,
         *,
         expected_revision: int | None = None,
         comment: str | None = None,
@@ -498,7 +496,7 @@ class BuildDraftEditor:
                 await uow.commit()
                 return result
             state = BuildState.of(build)
-            changeset = state.diff(await self._edited(current, state, build.unresolved, locale))
+            changeset = state.diff(await self._edited(current, state, build.unresolved))
             if comment:
                 changeset["comment"] = comment
             command = EditCommand(BUILD_EDIT, (expected,), EditValues.of(changeset), draft_id)

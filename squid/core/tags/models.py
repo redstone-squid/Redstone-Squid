@@ -56,6 +56,7 @@ from squid.core.tags.domain import (
     TagValueType,
 )
 from squid.core.tags.domain.models import TagLink
+from squid.core.tags.domain.official import OfficialTag
 from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 
@@ -288,6 +289,20 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
         )
 
     @property
+    def _official(self) -> OfficialTag | None:
+        return OFFICIAL_TAGS.get(self.stable_key) if self.authority == TagAuthority.OFFICIAL else None
+
+    @property
+    def label(self) -> str:
+        """The name in the reader's language. Only for display, since searches and edits use `display_name`."""
+        return self.display_name if (official := self._official) is None else official.label
+
+    @property
+    def explanation(self) -> str | None:
+        """The description in the reader's language. Members' descriptions stay as written."""
+        return self.description if (official := self._official) is None else official.explanation
+
+    @property
     def page_link(self) -> TagLink | None:
         if (
             self.authority != TagAuthority.OFFICIAL
@@ -297,7 +312,7 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
             or not self.slug
         ):
             return None
-        return TagLink(self.stable_key, self.display_name, self.semantic_kind, self.slug)
+        return TagLink(self.stable_key, self.label, self.semantic_kind, self.slug)
 
     @property
     def broader_ids(self) -> list[int]:

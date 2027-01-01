@@ -22,9 +22,18 @@ from squid.core.errors import ConfigurationError
 from squid.core.tags.domain.blocks import BlockRule
 from squid.core.tags.domain.models import PatternGroup, RecordOperator, TagSemanticKind, TagValueType
 from squid.core.versions.domain import Edition
+from squid_i18n import current_localization
 
 TITLE_GRAMMAR_REVISION = 2
 """Bump when a change to the title rules should rebuild stored titles on the next sync."""
+
+
+type Translations = tuple[tuple[str, str], ...]
+"""One text in other languages, as pairs of locale and wording."""
+
+
+def _translated(text: str, translations: Translations) -> str:
+    return dict(translations).get(current_localization().locale or "en", text)
 
 
 class Trait(StrEnum):
@@ -60,6 +69,18 @@ class OfficialFamily:
     key: str
     name: str
     description: str
+    translations: Translations = ()
+    translated_descriptions: Translations = ()
+
+    @property
+    def label(self) -> str:
+        """The name in the reader's language."""
+        return _translated(self.name, self.translations)
+
+    @property
+    def explanation(self) -> str:
+        """The description in the reader's language."""
+        return _translated(self.description, self.translated_descriptions)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -77,6 +98,7 @@ class OfficialTag:
         opposite: What builds without the tag may have, as titles write it after `incl.`, preferred first.
             Left empty, `No Observers` gives `Observers`.
         aliases: Alternate names that resolve to the tag. Staff may add more at runtime.
+        translations: The name in other languages.
         is_a: Keys of the broader tags this one is a kind of, in the same family.
         implies: Keys of other tags that are true of every build with this one.
         family: The family whose tiers this restriction belongs to.
@@ -107,7 +129,8 @@ class OfficialTag:
     rules_anchor: str | None = None
     opposite: tuple[str, ...] = ()
     aliases: tuple[str, ...] = ()
-    translations: tuple[tuple[str, str], ...] = ()
+    translations: Translations = ()
+    translated_descriptions: Translations = ()
     is_a: tuple[str, ...] = ()
     family: OfficialFamily | None = None
     implies: tuple[str, ...] = ()
@@ -127,6 +150,16 @@ class OfficialTag:
     @property
     def normalized_name(self) -> str:
         return " ".join(self.name.casefold().split())
+
+    @property
+    def label(self) -> str:
+        """The name in the reader's language. Only for display, since builds store the English name."""
+        return _translated(self.name, self.translations)
+
+    @property
+    def explanation(self) -> str | None:
+        """The description in the reader's language."""
+        return None if self.description is None else _translated(self.description, self.translated_descriptions)
 
     def conflict(self, patterns: set[str], *, skydoor: bool) -> str | None:
         """Name the placement or pattern that rules out this restriction."""
@@ -201,6 +234,11 @@ class OfficialTags:
     def named(self, name: str) -> OfficialTag | None:
         """Find a current tag by name, or else by declared alias, ignoring case, spacing and hyphens."""
         return self._names.get(_name_key(name))
+
+    def label(self, name: str) -> str:
+        """Show a stored tag name in the reader's language, leaving community names as they are."""
+        tag = self.named(name)
+        return tag.label if tag is not None and tag.name == name else name
 
     @cached_property
     def _names(self) -> dict[str, OfficialTag]:

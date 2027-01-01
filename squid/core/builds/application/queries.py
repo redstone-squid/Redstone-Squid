@@ -51,6 +51,7 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.schematics.domain.flight import Flight
 from squid.core.tags.domain.models import PatternGroup
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
 from squid.core.versions.domain import Edition, ReleaseRange
 
@@ -152,6 +153,14 @@ class BuildTagChoices:
     flights: tuple[Flight, ...] = ()
     attachments: tuple[AttachmentKind, ...] = ()
     """Media that some matching build has beside the media already required."""
+
+    def localized(self) -> Self:
+        """Name official tags in the reader's language. Shared answers keep the stored names."""
+        patterns, restrictions, tags = (
+            tuple(replace(choice, name=OFFICIAL_TAGS.label(choice.name)) for choice in choices)
+            for choices in (self.patterns, self.restrictions, self.tags)
+        )
+        return replace(self, patterns=patterns, restrictions=restrictions, tags=tags)
 
 
 @dataclass(frozen=True, slots=True)
@@ -431,7 +440,7 @@ class PublicBuildSummary:
                 PublicBuildTag(
                     key=assignment.definition.stable_key,
                     edition=assignment.definition.edition,
-                    name=assignment.definition.display_name,
+                    name=assignment.definition.label,
                     value=assignment.presentation_value,
                     unit=assignment.presentation_unit.key if assignment.presentation_unit else None,
                 )
@@ -888,8 +897,8 @@ class BuildQueryService:
 
         # Only the public catalogue's choices are shared between visitors.
         if filters.query or submitter_account_id is not None or statuses != frozenset({BuildStatus.APPROVED}):
-            return await load()
-        return await self._choices.tags.get(filters, load)
+            return (await load()).localized()
+        return (await self._choices.tags.get(filters, load)).localized()
 
     async def opening_choices(self, filters: BuildListFilters = EMPTY_BUILD_FILTERS) -> tuple[OpeningChoice, ...]:
         """Suggest door openings for the approved builds `filters` lists, with each one's build count."""

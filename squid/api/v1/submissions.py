@@ -587,7 +587,6 @@ async def open_edit_draft(
 @private_response
 async def draft_build_preview(
     draft_id: FromPath[UUID],
-    request: Request,
     finalization: Finalization,
     attachments: DraftAttachments,
     context: SubmissionContext,
@@ -601,7 +600,7 @@ async def draft_build_preview(
     editor = finalization.editor
     if editor is None:
         raise AuthorizationError
-    build = await editor.preview(draft_id, locale_for_request(request))
+    build = await editor.preview(draft_id)
     detail = BuildDetail.from_domain(build, BuildHoldings())
     uploads = [
         media

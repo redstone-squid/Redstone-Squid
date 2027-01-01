@@ -70,6 +70,16 @@ SEAMLESS = OfficialFamily(
         "operations/states this condition is followed determines the tier of seamless. NOTE: Certain SEAMLESS tiers "
         "are not compatible with certain <type>, e.g. QUART SEAMLESS and GLASS / HIDDEN SAND / HIDDEN LAMP."
     ),
+    translations=(("zh-CN", "无缝"),),
+    translated_descriptions=(
+        (
+            "zh-CN",
+            "一般来说，如果在走廊内看不出门的存在，这扇门就是无缝的。具体而言，"
+            "无缝门必须符合该样式的走廊构成，即走廊内看不到任何电路。在哪些动作和状态下满足此条件，"
+            "决定了无缝的等级。注意：某些无缝等级不适用于某些样式，"
+            "例如四分之一无缝不适用于玻璃、隐藏沙子和隐藏灯。",
+        ),
+    ),
 )
 DENTLESS = OfficialFamily(
     key="dentless",
@@ -78,6 +88,8 @@ DENTLESS = OfficialFamily(
         "Dentless tiers limit the protrusions and recessions present on the hallway, except those that match the "
         "<type>'s hallway composition."
     ),
+    translations=(("zh-CN", "无凹陷"),),
+    translated_descriptions=(("zh-CN", "这一系列限制走廊上的凸起和凹陷，符合该样式走廊构成的除外。"),),
 )
 SYNC = OfficialFamily(
     key="sync",
@@ -85,6 +97,14 @@ SYNC = OfficialFamily(
     description=(
         "A door is synchronous if it is symmetrical and follows one of the types below. Based on <type>, door blocks "
         "are divided into block sections, e.g. based on their distance from the closest wall when closed."
+    ),
+    translations=(("zh-CN", "同步"),),
+    translated_descriptions=(
+        (
+            "zh-CN",
+            "如果门是对称的，并且符合以下任一类型，就是同步门。门方块会根据样式划分为若干方块分区，"
+            "例如按关闭时与最近墙面的距离划分。",
+        ),
     ),
 )
 TRAPDOOR = OfficialFamily(
@@ -94,6 +114,14 @@ TRAPDOOR = OfficialFamily(
         "The door blocks protrude 0 blocks in front of the circuitry, which must be at or behind the outer surface. "
         "2 types of trapdoors: FLOOR // CEILING TRAPDOOR: A type of skydoor. WALL TRAPDOOR."
     ),
+    translations=(("zh-CN", "活板门式"),),
+    translated_descriptions=(
+        (
+            "zh-CN",
+            "门方块不突出于电路前方，电路必须与外表面齐平或位于其后。分为两种：地面或天花板活板门式，"
+            "属于天窗门；墙面活板门式。",
+        ),
+    ),
 )
 FLUSH = OfficialFamily(
     key="flush",
@@ -101,6 +129,8 @@ FLUSH = OfficialFamily(
     description=(
         "The door blocks protrude 1 block in front of the circuitry, which must be at or behind the outer surface."
     ),
+    translations=(("zh-CN", "平墙"),),
+    translated_descriptions=(("zh-CN", "门方块突出于电路前方 1 格，电路必须与外表面齐平或位于其后。"),),
 )
 DELUXE = OfficialFamily(
     key="deluxe",
@@ -108,6 +138,8 @@ DELUXE = OfficialFamily(
     description=(
         "The door blocks protrude 2 blocks in front of the circuitry, which must be at or behind the outer surface."
     ),
+    translations=(("zh-CN", "豪华"),),
+    translated_descriptions=(("zh-CN", "门方块突出于电路前方 2 格，电路必须与外表面齐平或位于其后。"),),
 )
 HIPSTER = OfficialFamily(
     key="hipster",
@@ -115,6 +147,14 @@ HIPSTER = OfficialFamily(
     description=(
         "Note: Every FLOOR HIPSTER is SEMI FLUSH. FULL FLOOR // CEILING // WALL HIPSTER: all the circuitry must "
         "be behind floor // ceiling // wall level in both stable states."
+    ),
+    translations=(("zh-CN", "隐藏式"),),
+    translated_descriptions=(
+        (
+            "zh-CN",
+            "注意：所有地面隐藏式都属于半平墙。全地面、全天花板和全墙面隐藏式：在两种稳定状态下，"
+            "所有电路都必须分别位于地面、天花板或墙面之后。",
+        ),
     ),
 )
 EXPANDABLE = OfficialFamily(
@@ -125,6 +165,14 @@ EXPANDABLE = OfficialFamily(
         "with each other, with the original wiring needing only minor changes. All layers are controlled from one "
         "input block, located on the original wiring."
     ),
+    translations=(("zh-CN", "可扩展"),),
+    translated_descriptions=(
+        (
+            "zh-CN",
+            "可以重复添加成组的层来扩展门框，形成一扇整体同步动作的更大的门，原有布线只需少量修改。"
+            "所有层都由原有布线上的同一个输入方块控制。",
+        ),
+    ),
 )
 TILEABLE = OfficialFamily(
     key="tileable",
@@ -132,6 +180,10 @@ TILEABLE = OfficialFamily(
     description=(
         "As EXPANDABLE, but the sets of repeated layers [or “tiles”] are independent of each other. All layers have "
         "their own input device, which controls only its respective layer."
+    ),
+    translations=(("zh-CN", "可拼接"),),
+    translated_descriptions=(
+        ("zh-CN", "与“可扩展”类似，但重复的各组层（即“单元”）彼此独立。每一层都有自己的输入装置，并且只控制该层。"),
     ),
 )
 
@@ -148,6 +200,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The closed door fills a flat rectangle. This is the default door block arrangement.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "普通"),),
+            translated_descriptions=(("zh-CN", "关闭的门填满一个平整的矩形。这是默认的门方块排列。"),),
         ),
         OfficialTag(
             key="iris",
@@ -159,6 +212,9 @@ OFFICIAL_TAGS = OfficialTags(
             description="Remove the central 1x1 or 2x2 square through every layer. Iris alone applies to Regular.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "虹膜"),),
+            translated_descriptions=(
+                ("zh-CN", "移除每一层中央的 1x1 或 2x2 方块。单独使用“虹膜”时，指在普通样式上移除。"),
+            ),
         ),
         OfficialTag(
             key="onion",
@@ -170,6 +226,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="Only the outermost ring of the door face is filled. The entire interior stays open.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "洋葱"),),
+            translated_descriptions=(("zh-CN", "只填充门面最外面的一圈，内部全部留空。"),),
         ),
         OfficialTag(
             key="stargate",
@@ -185,6 +242,13 @@ OFFICIAL_TAGS = OfficialTags(
             ),
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "星际之门"),),
+            translated_descriptions=(
+                (
+                    "zh-CN",
+                    "在门所在的平面，玻璃铺在敞开的门框内侧，外面是一圈类石英方块。关闭时，"
+                    "玻璃填满门面，类石英方块铺在门框内侧。",
+                ),
+            ),
         ),
         OfficialTag(
             key="full_stargate",
@@ -197,6 +261,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The Stargate frame extends along the entire hallway.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "完整星际之门"),),
+            translated_descriptions=(("zh-CN", "星际之门的门框贯穿整条走廊。"),),
         ),
         OfficialTag(
             key="full_lamp",
@@ -208,6 +273,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="All the door blocks are redstone lamps.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "全灯"),),
+            translated_descriptions=(("zh-CN", "所有门方块都是红石灯。"),),
         ),
         OfficialTag(
             key="lamp",
@@ -219,6 +285,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The center of the closed door is a redstone lamp.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "红石灯"),),
+            translated_descriptions=(("zh-CN", "关闭的门中央是一盏红石灯。"),),
         ),
         OfficialTag(
             key="sissy_bar",
@@ -234,6 +301,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.2-type",
             aliases=("sissy-bar", "sissybar"),
             translations=(("zh-CN", "横杆"),),
+            translated_descriptions=(("zh-CN", "从上下两边向中间，空行与方块行交替排列，最上和最下一行为空。"),),
         ),
         OfficialTag(
             key="checkerboard",
@@ -245,6 +313,9 @@ OFFICIAL_TAGS = OfficialTags(
             description="Door blocks alternate with air in both directions. Odd squares have all four corners filled.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "棋盘格"),),
+            translated_descriptions=(
+                ("zh-CN", "门方块与空气在两个方向上交替排列。边长为奇数的方形门，四个角都有方块。"),
+            ),
         ),
         OfficialTag(
             key="full_checkerboard",
@@ -256,6 +327,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The gaps in a Checkerboard are filled with quartz-like blocks one layer behind the face.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "完整棋盘格"),),
+            translated_descriptions=(("zh-CN", "在棋盘格的空隙中，用类石英方块填充门面后一层的位置。"),),
         ),
         OfficialTag(
             key="windows",
@@ -270,6 +342,9 @@ OFFICIAL_TAGS = OfficialTags(
             ),
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "窗格"),),
+            translated_descriptions=(
+                ("zh-CN", "在 2x2 门洞中，右下方块最靠前，与它相邻的方块后退一格，左上方块后退两格。"),
+            ),
         ),
         OfficialTag(
             key="redstone_block_center",
@@ -281,6 +356,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The center of the closed door is made of redstone blocks.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "红石块中心"),),
+            translated_descriptions=(("zh-CN", "关闭的门中央由红石块组成。"),),
         ),
         OfficialTag(
             key="sand",
@@ -292,6 +368,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The door blocks are sand, gravel, or concrete powder.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "沙子"),),
+            translated_descriptions=(("zh-CN", "门方块是沙子、沙砾或混凝土粉末。"),),
         ),
         OfficialTag(
             key="glass",
@@ -303,6 +380,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The door blocks are full glass blocks. Glass panes do not qualify.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "玻璃"),),
+            translated_descriptions=(("zh-CN", "门方块是完整的玻璃方块，玻璃板不算。"),),
         ),
         OfficialTag(
             key="glass_stripe",
@@ -314,6 +392,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The center column of door blocks is glass.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "玻璃条纹"),),
+            translated_descriptions=(("zh-CN", "门方块中间的一列是玻璃。"),),
         ),
         OfficialTag(
             key="center_glass",
@@ -326,6 +405,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.2-type",
             aliases=("centre glass", "glass center", "glass centre"),
             translations=(("zh-CN", "中央玻璃"),),
+            translated_descriptions=(("zh-CN", "门中央的一个方块或 2x2 方块是玻璃。"),),
         ),
         OfficialTag(
             key="always_on_lamp",
@@ -338,6 +418,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.2-type",
             aliases=("always-on lamp",),
             translations=(("zh-CN", "常亮灯"),),
+            translated_descriptions=(("zh-CN", "无论门开启还是关闭，红石灯始终亮着。"),),
         ),
         OfficialTag(
             key="funnel",
@@ -349,6 +430,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The door blocks step inward toward a recessed center.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "漏斗形"),),
+            translated_descriptions=(("zh-CN", "门方块向中央逐级内凹。"),),
         ),
         OfficialTag(
             key="asdjke",
@@ -360,6 +442,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="Square rings from the bottom right alternate between the front layer and one block back.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "ASDJKE"),),
+            translated_descriptions=(("zh-CN", "以右下角为起点的方形环，交替位于最前层和后退一格的位置。"),),
         ),
         OfficialTag(
             key="cave",
@@ -371,6 +454,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="Each step away from the nearest corner recesses the door by one block along the grid.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "洞穴"),),
+            translated_descriptions=(("zh-CN", "以最近的角为起点，沿网格每远离一步，门就内凹一格。"),),
         ),
         OfficialTag(
             key="corner",
@@ -382,6 +466,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The bottom right block sits deepest. Each square ring around it steps one block forward.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "转角"),),
+            translated_descriptions=(("zh-CN", "右下方块最深，外围的每个方形环依次向前一格。"),),
         ),
         OfficialTag(
             key="dual_cave_corner",
@@ -397,6 +482,9 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.2-type",
             aliases=("double corner", "dual corner"),
             translations=(("zh-CN", "双洞穴转角"),),
+            translated_descriptions=(
+                ("zh-CN", "左下角和右上角向前突出。以较近的角为起点，沿网格每远离一步就深一格。"),
+            ),
         ),
         OfficialTag(
             key="staircase",
@@ -408,6 +496,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="Successive rows of door blocks form steps.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "楼梯"),),
+            translated_descriptions=(("zh-CN", "相邻各行的门方块形成台阶。"),),
         ),
         OfficialTag(
             key="gold_play_button",
@@ -419,6 +508,9 @@ OFFICIAL_TAGS = OfficialTags(
             description="A 5x5 face has a play symbol recessed one block, with columns five, three and one block tall.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "金色播放按钮"),),
+            translated_descriptions=(
+                ("zh-CN", "5x5 门面上有一个内凹一格的播放符号，各列高度依次为五格、三格和一格。"),
+            ),
         ),
         OfficialTag(
             key="vortex",
@@ -430,6 +522,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The door blocks form a vortex around the center.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "旋涡"),),
+            translated_descriptions=(("zh-CN", "门方块围绕中央形成旋涡。"),),
         ),
         OfficialTag(
             key="pitch",
@@ -441,6 +534,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="Each row sits one block deeper than the row below.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "斜面"),),
+            translated_descriptions=(("zh-CN", "每一行都比下面一行深一格。"),),
         ),
         OfficialTag(
             key="bar",
@@ -454,6 +548,7 @@ OFFICIAL_TAGS = OfficialTags(
             ),
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "条形"),),
+            translated_descriptions=(("zh-CN", "最上和最下一行彼此齐平，越靠近中间的行越深，每行深一格。"),),
         ),
         OfficialTag(
             key="vault",
@@ -466,6 +561,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.2-type",
             aliases=("dual funnel",),
             translations=(("zh-CN", "金库"),),
+            translated_descriptions=(("zh-CN", "两个镜像的漏斗形样式共用中间的门方块。"),),
         ),
         OfficialTag(
             key="circle",
@@ -477,6 +573,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The hallway has a circular cross section.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "圆形"),),
+            translated_descriptions=(("zh-CN", "走廊的横截面为圆形。"),),
         ),
         OfficialTag(
             key="triangle",
@@ -488,6 +585,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The hallway narrows from a wide base to a point.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "三角形"),),
+            translated_descriptions=(("zh-CN", "走廊从宽阔的底部逐渐收窄成尖顶。"),),
         ),
         OfficialTag(
             key="right_triangle",
@@ -499,6 +597,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The hallway has a triangular cross section with a right angle.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "直角三角形"),),
+            translated_descriptions=(("zh-CN", "走廊的横截面为直角三角形。"),),
         ),
         OfficialTag(
             key="banana",
@@ -510,6 +609,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="A 5x5 opening curves from the bottom left to the top right, widening to three blocks.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "香蕉形"),),
+            translated_descriptions=(("zh-CN", "5x5 的门洞从左下弯向右上，中间最宽处为三格。"),),
         ),
         OfficialTag(
             key="diamond",
@@ -521,6 +621,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The hallway widens toward the middle and narrows again to form a diamond.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "菱形"),),
+            translated_descriptions=(("zh-CN", "走廊向中间变宽，再重新收窄，形成菱形。"),),
         ),
         OfficialTag(
             key="rail",
@@ -532,6 +633,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="A single track runs down a central column of the hallway.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "铁轨"),),
+            translated_descriptions=(("zh-CN", "一条铁轨沿走廊中间的一列铺设。"),),
         ),
         OfficialTag(
             key="dual_rail",
@@ -544,6 +646,9 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.2-type",
             aliases=("double rail",),
             translations=(("zh-CN", "双铁轨"),),
+            translated_descriptions=(
+                ("zh-CN", "宽度为偶数时，两条铁轨铺在中间两列；宽度为奇数时，铺在中间一列的两侧。"),
+            ),
         ),
         OfficialTag(
             key="carpet",
@@ -555,6 +660,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="Carpet covers the hallway floor. This pattern requires a horizontal hallway.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "地毯"),),
+            translated_descriptions=(("zh-CN", "走廊地面铺满地毯。此样式只适用于水平走廊。"),),
         ),
         OfficialTag(
             key="semi_tnt",
@@ -566,6 +672,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="TNT forms both the door blocks and the frame.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "半TNT"),),
+            translated_descriptions=(("zh-CN", "门方块和门框都由 TNT 组成。"),),
         ),
         OfficialTag(
             key="full_tnt",
@@ -578,6 +685,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.2-type",
             aliases=("tnt",),
             translations=(("zh-CN", "全TNT"),),
+            translated_descriptions=(("zh-CN", "门方块和走廊都由 TNT 组成。"),),
         ),
         OfficialTag(
             key="hidden_lamp",
@@ -589,6 +697,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The door uses lamps, with quartz-like blocks lining the hallway.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "隐藏灯"),),
+            translated_descriptions=(("zh-CN", "门方块是红石灯，走廊内侧铺类石英方块。"),),
         ),
         OfficialTag(
             key="hidden_sand",
@@ -601,6 +710,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="Sand door blocks retract behind a quartz-like hallway lining.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "隐藏沙子"),),
+            translated_descriptions=(("zh-CN", "沙子门方块收回到走廊内侧的类石英方块后面。"),),
         ),
         OfficialTag(
             key="dual",
@@ -614,6 +724,9 @@ OFFICIAL_TAGS = OfficialTags(
             ),
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "双重"),),
+            translated_descriptions=(
+                ("zh-CN", "将样式镜像，使两面看起来相同，并且只共用最深的一层。门框至少要有两格厚。"),
+            ),
         ),
         OfficialTag(
             key="inverted",
@@ -624,6 +737,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="Flip a Funnel pattern front to back.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "倒置"),),
+            translated_descriptions=(("zh-CN", "将漏斗形样式前后翻转。"),),
         ),
         OfficialTag(
             key="reversed",
@@ -634,6 +748,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="Rotate a Pitch pattern by 180 degrees.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "反向"),),
+            translated_descriptions=(("zh-CN", "将斜面样式旋转 180 度。"),),
         ),
         OfficialTag(
             key="slab_shifted",
@@ -645,6 +760,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.2-type",
             aliases=("slab shifted",),
             translations=(("zh-CN", "半砖错位"),),
+            translated_descriptions=(("zh-CN", "使用半砖，让走廊看起来高出或低了半格。"),),
         ),
         OfficialTag(
             key="vertical",
@@ -655,6 +771,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="Rotate a Bar or Pitch pattern by 90 degrees. A vertical Pitch is called Yaw.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "竖向"),),
+            translated_descriptions=(("zh-CN", "将条形或斜面样式旋转 90 度。竖向的斜面称为“偏航”。"),),
         ),
         OfficialTag(
             key="yaw",
@@ -665,6 +782,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="A Pitch pattern rotated by 90 degrees.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "偏航"),),
+            translated_descriptions=(("zh-CN", "旋转了 90 度的斜面样式。"),),
         ),
         OfficialTag(
             key="ceiling_hidden_staircase",
@@ -675,6 +793,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="A staircase deploys from the ceiling and retracts out of sight.",
             rules_anchor="/rules#2.2-entrances",
             translations=(("zh-CN", "天花板隐藏楼梯"),),
+            translated_descriptions=(("zh-CN", "楼梯从天花板伸出，收回后看不见。"),),
         ),
         OfficialTag(
             key="crafting_bench",
@@ -686,6 +805,7 @@ OFFICIAL_TAGS = OfficialTags(
             aliases=("Crafting Table",),
             rules_anchor="/rules#2.4-utilities",
             translations=(("zh-CN", "工作台"),),
+            translated_descriptions=(("zh-CN", "让玩家可以使用工作台的实用装置。"),),
         ),
         OfficialTag(
             key="enchanting_setup",
@@ -696,6 +816,7 @@ OFFICIAL_TAGS = OfficialTags(
             applies_to=("utility",),
             rules_anchor="/rules#2.4-utilities",
             translations=(("zh-CN", "附魔装置"),),
+            translated_descriptions=(("zh-CN", "移动附魔台或其周围书架的实用装置。"),),
         ),
         OfficialTag(
             key="hidden_enchanting_table",
@@ -706,6 +827,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The entrance conceals an enchanting table until activated.",
             rules_anchor="/rules#2.2-entrances",
             translations=(("zh-CN", "隐藏附魔台"),),
+            translated_descriptions=(("zh-CN", "触发前，入口会把附魔台隐藏起来。"),),
         ),
         OfficialTag(
             key="hidden_stair_enchanting_table",
@@ -716,6 +838,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The entrance conceals an enchanting table in a staircase.",
             rules_anchor="/rules#2.2-entrances",
             translations=(("zh-CN", "隐藏楼梯附魔台"),),
+            translated_descriptions=(("zh-CN", "入口把附魔台隐藏在楼梯中。"),),
         ),
         OfficialTag(
             key="hidden_staircase",
@@ -726,6 +849,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The entrance deploys a staircase that is concealed when retracted.",
             rules_anchor="/rules#2.2-entrances",
             translations=(("zh-CN", "隐藏楼梯"),),
+            translated_descriptions=(("zh-CN", "入口会伸出楼梯，收回后楼梯隐藏不见。"),),
         ),
         OfficialTag(
             key="maizuma",
@@ -736,6 +860,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The door blocks form a Maizuma staircase.",
             rules_anchor="/rules#2.1.2-type",
             translations=(("zh-CN", "Maizuma"),),
+            translated_descriptions=(("zh-CN", "门方块组成 Maizuma 楼梯。"),),
         ),
         OfficialTag(
             key="slab_staircase_entrance",
@@ -746,6 +871,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="Slabs form the steps of the entrance.",
             rules_anchor="/rules#2.2-entrances",
             translations=(("zh-CN", "半砖楼梯入口"),),
+            translated_descriptions=(("zh-CN", "入口的台阶由半砖组成。"),),
         ),
         OfficialTag(
             key="super_sync",
@@ -764,6 +890,13 @@ OFFICIAL_TAGS = OfficialTags(
             is_a=("full_sync",),
             aliases=("supersync",),
             translations=(("zh-CN", "超级同步"),),
+            translated_descriptions=(
+                (
+                    "zh-CN",
+                    "属于完全同步。如果该样式有最高级的布局，则必须采用。"
+                    "门方块在开启和关闭时的移动次数最少，不计方块瞬移。",
+                ),
+            ),
         ),
         OfficialTag(
             key="full_sync",
@@ -782,6 +915,12 @@ OFFICIAL_TAGS = OfficialTags(
             is_a=("semi_sync",),
             aliases=("fully sync", "fully synced", "fully synchronised", "fully synchronized", "fully-sync"),
             translations=(("zh-CN", "完全同步"),),
+            translated_descriptions=(
+                (
+                    "zh-CN",
+                    "在可能的情况下完全对称，或采用有专门名称的布局。每个方块分区中的所有方块都同时收回或伸出。",
+                ),
+            ),
         ),
         OfficialTag(
             key="semi_sync",
@@ -796,6 +935,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.5-animated-restrictions",
             aliases=("semi-sync", "semisync"),
             translations=(("zh-CN", "半同步"),),
+            translated_descriptions=(("zh-CN", "最后一个方块分区中的所有方块同时收回或伸出，或者门是对称的。"),),
         ),
         OfficialTag(
             key="spiral",
@@ -811,6 +951,12 @@ OFFICIAL_TAGS = OfficialTags(
             ),
             rules_anchor="/rules#2.1.5-animated-restrictions",
             translations=(("zh-CN", "螺旋"),),
+            translated_descriptions=(
+                (
+                    "zh-CN",
+                    "有专门名称的布局，只适用于特定的样式和门尺寸。这类限制包括螺旋、百叶窗和剪刀（Scissor）。",
+                ),
+            ),
         ),
         OfficialTag(
             key="shutter",
@@ -826,6 +972,12 @@ OFFICIAL_TAGS = OfficialTags(
             ),
             rules_anchor="/rules#2.1.5-animated-restrictions",
             translations=(("zh-CN", "百叶窗"),),
+            translated_descriptions=(
+                (
+                    "zh-CN",
+                    "有专门名称的布局，只适用于特定的样式和门尺寸。这类限制包括螺旋、百叶窗和剪刀（Scissor）。",
+                ),
+            ),
         ),
         OfficialTag(
             key="no_slime_blocks",
@@ -850,6 +1002,7 @@ OFFICIAL_TAGS = OfficialTags(
                 "without slime",
             ),
             translations=(("zh-CN", "无黏液块"),),
+            translated_descriptions=(("zh-CN", "不允许使用黏液块。"),),
         ),
         OfficialTag(
             key="no_honey_blocks",
@@ -903,6 +1056,7 @@ OFFICIAL_TAGS = OfficialTags(
                 "without sticky pistons",
             ),
             translations=(("zh-CN", "无黏性活塞"),),
+            translated_descriptions=(("zh-CN", "不使用任何黏性表面，包括黏性活塞、黏液块和蜂蜜块。"),),
         ),
         OfficialTag(
             key="no_slime_or_honey",
@@ -918,6 +1072,7 @@ OFFICIAL_TAGS = OfficialTags(
             opposite=("Slime or Honey Blocks",),
             aliases=("no slime or honey", "slime-less"),
             translations=(("zh-CN", "无黏液块与蜂蜜块"),),
+            translated_descriptions=(("zh-CN", "不使用黏液块和蜂蜜块的飞行器。"),),
         ),
         OfficialTag(
             key="no_sticky_piston_blocks",
@@ -933,6 +1088,7 @@ OFFICIAL_TAGS = OfficialTags(
             opposite=("Sticky Pistons",),
             aliases=("no sticky piston blocks", "push only"),
             translations=(("zh-CN", "仅推动"),),
+            translated_descriptions=(("zh-CN", "不使用黏性活塞的飞行器，可以使用黏液块和蜂蜜块。"),),
         ),
         OfficialTag(
             key="no_slimeballs",
@@ -947,6 +1103,7 @@ OFFICIAL_TAGS = OfficialTags(
             blocks=Forbids(STICKY_PISTONS | SLIME),
             aliases=("no slimeballs", "slimeballless"),
             translations=(("zh-CN", "无黏液球"),),
+            translated_descriptions=(("zh-CN", "不使用黏性活塞和黏液块的飞行器，可以使用蜂蜜块。"),),
         ),
         OfficialTag(
             key="no_redstone_blocks",
@@ -963,6 +1120,7 @@ OFFICIAL_TAGS = OfficialTags(
             opposite=("Redstone Blocks",),
             aliases=("no redstone block", "redstone blockless"),
             translations=(("zh-CN", "无红石块"),),
+            translated_descriptions=(("zh-CN", "作品不使用红石块。门类规则中没有定义此限制。"),),
         ),
         OfficialTag(
             key="contained_slime_blocks",
@@ -978,6 +1136,14 @@ OFFICIAL_TAGS = OfficialTags(
             ),
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "内含黏液块"),),
+            translated_descriptions=(
+                (
+                    "zh-CN",
+                    "作品使用了黏液块，"
+                    "并且无论周围是空气、类石英方块、黏液块、蜂蜜块和不可推动方块的何种组合，"
+                    "都能正常工作。",
+                ),
+            ),
         ),
         OfficialTag(
             key="contained_honey_blocks",
@@ -993,6 +1159,14 @@ OFFICIAL_TAGS = OfficialTags(
             ),
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "内含蜂蜜块"),),
+            translated_descriptions=(
+                (
+                    "zh-CN",
+                    "作品使用了蜂蜜块，"
+                    "并且无论周围是空气、类石英方块、黏液块、蜂蜜块和不可推动方块的何种组合，"
+                    "都能正常工作。",
+                ),
+            ),
         ),
         OfficialTag(
             key="only_wiring_slime_blocks",
@@ -1005,6 +1179,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="These blocks do not appear inside the hallway.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "仅布线用黏液块"),),
+            translated_descriptions=(("zh-CN", "这些方块不会出现在走廊内。"),),
         ),
         OfficialTag(
             key="only_wiring_honey_blocks",
@@ -1017,6 +1192,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="These blocks do not appear inside the hallway.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "仅布线用蜂蜜块"),),
+            translated_descriptions=(("zh-CN", "这些方块不会出现在走廊内。"),),
         ),
         OfficialTag(
             key="only_wiring_gravity_blocks",
@@ -1029,6 +1205,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="These blocks do not appear inside the hallway.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "仅布线用重力方块"),),
+            translated_descriptions=(("zh-CN", "这些方块不会出现在走廊内。"),),
         ),
         OfficialTag(
             key="no_observers",
@@ -1052,6 +1229,7 @@ OFFICIAL_TAGS = OfficialTags(
                 "without observers",
             ),
             translations=(("zh-CN", "无侦测器"),),
+            translated_descriptions=(("zh-CN", "不允许使用侦测器。"),),
         ),
         OfficialTag(
             key="no_note_blocks",
@@ -1085,6 +1263,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=("clock-less", "Clockless", "no clock"),
             translations=(("zh-CN", "无时钟"),),
+            translated_descriptions=(("zh-CN", "不使用在门保持关闭或开启时持续运行的时钟。"),),
         ),
         OfficialTag(
             key="no_entities",
@@ -1100,6 +1279,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=("0 entities", "0 entity", "entity less", "entity-less", "Entityless", "no entity"),
             translations=(("zh-CN", "无实体"),),
+            translated_descriptions=(("zh-CN", "不使用实体，但方块实体、下落的方块实体和物品实体除外。"),),
         ),
         OfficialTag(
             key="no_flying_machines",
@@ -1116,6 +1296,9 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=("Flying Machineless", "flying-machine-less", "flyingmachineless"),
             translations=(("zh-CN", "无飞行器"),),
+            translated_descriptions=(
+                ("zh-CN", "不使用飞行器。飞行器是依靠内部循环，使自身向至少一个方向移动多格的一组方块。"),
+            ),
         ),
         OfficialTag(
             key="contained",
@@ -1132,6 +1315,12 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=("fully contained",),
             translations=(("zh-CN", "内含式"),),
+            translated_descriptions=(
+                (
+                    "zh-CN",
+                    "无论周围是空气、手动放置的类石英方块、黏液块、蜂蜜块和不可推动方块的何种组合，作品都能正常工作。",
+                ),
+            ),
         ),
         OfficialTag(
             key="zomba",
@@ -1148,6 +1337,12 @@ OFFICIAL_TAGS = OfficialTags(
             blocks=OnlyWiring(HOPPERS | COMPARATOR, distinctive=HOPPERS),
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "Zomba"),),
+            translated_descriptions=(
+                (
+                    "zh-CN",
+                    "只使用类石英方块、布局用的（黏性）活塞、漏斗、投掷器和比较器。漏斗和投掷器中可以放任何物品。",
+                ),
+            ),
         ),
         OfficialTag(
             key="zombi",
@@ -1161,6 +1356,7 @@ OFFICIAL_TAGS = OfficialTags(
             blocks=OnlyWiring(CAULDRONS | COMPARATOR, distinctive=CAULDRONS),
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "Zombi"),),
+            translated_descriptions=(("zh-CN", "只使用类石英方块、（黏性）活塞、炼药锅和比较器。"),),
         ),
         OfficialTag(
             key="torch_and_dust_only",
@@ -1174,6 +1370,7 @@ OFFICIAL_TAGS = OfficialTags(
             blocks=OnlyWiring(TORCH_AND_DUST, distinctive=TORCH_AND_DUST),
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "仅红石火把与红石粉"),),
+            translated_descriptions=(("zh-CN", "只使用类石英方块、布局用的（黏性）活塞、红石粉和红石火把。"),),
         ),
         OfficialTag(
             key="redstone_block_only",
@@ -1188,6 +1385,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=("RBO", "Redstone Blocks Only"),
             translations=(("zh-CN", "仅红石块"),),
+            translated_descriptions=(("zh-CN", "只使用类石英方块、（黏性）活塞和红石块。"),),
         ),
         OfficialTag(
             key="not_locational",
@@ -1202,6 +1400,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.7-miscellaneous-restrictions",
             aliases=("non loc", "non locational", "non-loc", "non-locational", "nonloc", "nonlocational", "not loc"),
             translations=(("zh-CN", "无位置性"),),
+            translated_descriptions=(("zh-CN", "门在任何位置都能正常工作。"),),
         ),
         OfficialTag(
             key="locational_with_fixes",
@@ -1214,6 +1413,7 @@ OFFICIAL_TAGS = OfficialTags(
             description=("the door does not function in all locations, but there are fixes for any given location."),
             rules_anchor="/rules#2.1.7-miscellaneous-restrictions",
             translations=(("zh-CN", "可修正位置性"),),
+            translated_descriptions=(("zh-CN", "门并非在所有位置都能正常工作，但对任何位置都有修正方法。"),),
         ),
         OfficialTag(
             key="directional",
@@ -1242,6 +1442,7 @@ OFFICIAL_TAGS = OfficialTags(
             ),
             rules_anchor="/rules#2.1.7-miscellaneous-restrictions",
             translations=(("zh-CN", "可修正方向性"),),
+            translated_descriptions=(("zh-CN", "门并非在四个水平朝向都能正常工作，但对任何朝向都有修正方法。"),),
         ),
         OfficialTag(
             key="locational",
@@ -1267,6 +1468,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.7-miscellaneous-restrictions",
             aliases=("non dir", "non directional", "non-dir", "non-directional", "nondir", "nondirectional", "not dir"),
             translations=(("zh-CN", "无方向性"),),
+            translated_descriptions=(("zh-CN", "门在任何朝向都能正常工作。"),),
         ),
         OfficialTag(
             key="super_seamless",
@@ -1340,6 +1542,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("minor_dents_only",),
             translations=(("zh-CN", "无凹陷"),),
+            translated_descriptions=(("zh-CN", "走廊上不能有任何凸起或凹陷，符合该样式走廊构成的除外。"),),
         ),
         OfficialTag(
             key="minor_dents_only",
@@ -1357,6 +1560,14 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             aliases=("minor dents",),
             translations=(("zh-CN", "仅轻微凹陷"),),
+            translated_descriptions=(
+                (
+                    "zh-CN",
+                    "与“无凹陷”相同，但允许以下情况："
+                    "纯视觉差异、放在走廊支撑方块上且不影响玩家移动的元件，"
+                    "以及替换墙壁或天花板方块形成的凹陷。",
+                ),
+            ),
         ),
         OfficialTag(
             key="full_trapdoor",
@@ -1376,6 +1587,7 @@ OFFICIAL_TAGS = OfficialTags(
             aliases=("trapdoor",),
             orientation="Trapdoor",
             translations=(("zh-CN", "全活板门式"),),
+            translated_descriptions=(("zh-CN", "门方块不突出于电路前方，电路必须与外表面齐平或位于其后。"),),
         ),
         OfficialTag(
             key="trapdoor",
@@ -1393,6 +1605,7 @@ OFFICIAL_TAGS = OfficialTags(
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "活板门式"),),
+            translated_descriptions=(("zh-CN", "门方块不突出于电路前方，电路必须与外表面齐平或位于其后。"),),
             archived=True,
         ),
         OfficialTag(
@@ -1411,6 +1624,9 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             aliases=("semi-flush", "semiflush"),
             translations=(("zh-CN", "半平墙"),),
+            translated_descriptions=(
+                ("zh-CN", "与“平墙”相同，但所有电路也可以与地面齐平或位于地面以下。此限制不适用于天窗门。"),
+            ),
         ),
         OfficialTag(
             key="flush",
@@ -1429,6 +1645,7 @@ OFFICIAL_TAGS = OfficialTags(
             is_a=("semi_flush",),
             aliases=("Full Flush", "Full-flush", "fullflush"),
             translations=(("zh-CN", "平墙"),),
+            translated_descriptions=(("zh-CN", "门方块突出于电路前方 1 格，电路必须与外表面齐平或位于其后。"),),
         ),
         OfficialTag(
             key="semi_deluxe",
@@ -1445,6 +1662,9 @@ OFFICIAL_TAGS = OfficialTags(
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "半豪华"),),
+            translated_descriptions=(
+                ("zh-CN", "与“豪华”相同，但所有电路也可以与地面齐平或位于地面以下。此限制不适用于天窗门。"),
+            ),
         ),
         OfficialTag(
             key="deluxe",
@@ -1462,6 +1682,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("semi_deluxe",),
             translations=(("zh-CN", "豪华"),),
+            translated_descriptions=(("zh-CN", "门方块突出于电路前方 2 格，电路必须与外表面齐平或位于其后。"),),
         ),
         OfficialTag(
             key="full_floor_hipster",
@@ -1478,6 +1699,7 @@ OFFICIAL_TAGS = OfficialTags(
             is_a=("semi_floor_hipster",),
             aliases=("floor hipster", "full hipster", "hip", "hipster"),
             translations=(("zh-CN", "全地面隐藏式"),),
+            translated_descriptions=(("zh-CN", "在两种稳定状态下，所有电路都必须位于地面之后。"),),
         ),
         OfficialTag(
             key="full_ceiling_hipster",
@@ -1492,6 +1714,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("semi_ceiling_hipster",),
             translations=(("zh-CN", "全天花板隐藏式"),),
+            translated_descriptions=(("zh-CN", "在两种稳定状态下，所有电路都必须位于天花板之后。"),),
         ),
         OfficialTag(
             key="full_wall_hipster",
@@ -1506,6 +1729,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("semi_wall_hipster",),
             translations=(("zh-CN", "全墙面隐藏式"),),
+            translated_descriptions=(("zh-CN", "在两种稳定状态下，所有电路都必须位于墙面之后。"),),
         ),
         OfficialTag(
             key="semi_floor_hipster",
@@ -1524,6 +1748,9 @@ OFFICIAL_TAGS = OfficialTags(
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "半地面隐藏式"),),
+            translated_descriptions=(
+                ("zh-CN", "与“全地面隐藏式”相同，但所有电路也可以与地面齐平。此限制不适用于天窗门。"),
+            ),
         ),
         OfficialTag(
             key="semi_ceiling_hipster",
@@ -1540,6 +1767,9 @@ OFFICIAL_TAGS = OfficialTags(
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "半天花板隐藏式"),),
+            translated_descriptions=(
+                ("zh-CN", "与“全天花板隐藏式”相同，但所有电路也可以与天花板齐平。此限制不适用于天窗门。"),
+            ),
         ),
         OfficialTag(
             key="semi_wall_hipster",
@@ -1553,6 +1783,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="as FULL HIPSTER, but all circuitry can also be on wall level.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "半墙面隐藏式"),),
+            translated_descriptions=(("zh-CN", "与“全墙面隐藏式”相同，但所有电路也可以与墙面齐平。"),),
         ),
         OfficialTag(
             key="infinitely_expandable",
@@ -1567,6 +1798,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="The door can be expanded indefinitely, ignoring world border.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "无限可扩展"),),
+            translated_descriptions=(("zh-CN", "不考虑世界边界，门可以无限扩展。"),),
             is_a=("expandable",),
         ),
         OfficialTag(
@@ -1582,6 +1814,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="There is a limit (8 at minimum) to how much the door can be expanded",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "有限可扩展"),),
+            translated_descriptions=(("zh-CN", "门的扩展有上限，上限至少为 8。"),),
             is_a=("expandable",),
         ),
         OfficialTag(
@@ -1601,6 +1834,13 @@ OFFICIAL_TAGS = OfficialTags(
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "可扩展"),),
+            translated_descriptions=(
+                (
+                    "zh-CN",
+                    "可以重复添加成组的层来扩展门框，形成一扇整体同步动作的更大的门，"
+                    "原有布线只需少量修改。所有层都由原有布线上的同一个输入方块控制。",
+                ),
+            ),
         ),
         OfficialTag(
             key="full_tileable",
@@ -1616,6 +1856,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("tileable",),
             translations=(("zh-CN", "完全可拼接"),),
+            translated_descriptions=(("zh-CN", "每个单元都不会影响相邻单元。"),),
         ),
         OfficialTag(
             key="semi_tileable",
@@ -1631,6 +1872,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             is_a=("tileable",),
             translations=(("zh-CN", "半可拼接"),),
+            translated_descriptions=(("zh-CN", "如果相邻单元同时运行，则会相互影响。"),),
         ),
         OfficialTag(
             key="tileable",
@@ -1648,6 +1890,12 @@ OFFICIAL_TAGS = OfficialTags(
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "可拼接"),),
+            translated_descriptions=(
+                (
+                    "zh-CN",
+                    "与“可扩展”类似，但重复的各组层（即“单元”）彼此独立。每一层都有自己的输入装置，并且只控制该层。",
+                ),
+            ),
         ),
         OfficialTag(
             key="flush_layout",
@@ -1659,6 +1907,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="Just a WALL TRAPDOOR",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "平墙布局"),),
+            translated_descriptions=(("zh-CN", "即墙面活板门式。"),),
         ),
         OfficialTag(
             key="shitpost",
@@ -1668,6 +1917,7 @@ OFFICIAL_TAGS = OfficialTags(
             description="A joke build.",
             aliases=("joke",),
             translations=(("zh-CN", "整活"),),
+            translated_descriptions=(("zh-CN", "搞笑作品。"),),
         ),
     )
 )

@@ -293,7 +293,8 @@ class PublicRecordQueryService:
             async with self._uow_factory() as uow:
                 return await uow.record_queries.record_category_choices(filters=filters)
 
-        return await self._listings.choices.get(filters, load, revision=repr(await self._publication_marker()))
+        revision = repr(await self._publication_marker())
+        return (await self._listings.choices.get(filters, load, revision=revision)).localized()
 
     async def _publication_marker(self) -> Hashable:
         async with self._uow_factory() as uow:

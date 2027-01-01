@@ -124,7 +124,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             lambda: self.library.latest_value.published[kind].get(group, ()),
             key=f"tags-{kind}-{group}",
             identity=lambda tag: str(tag.id),
-            label=lambda tag: tag.display_name,
+            label=lambda tag: tag.label,
             summary=_tag_row,
             detail=self._tag_detail,
             pagination=ui.pages.auto(size=15),
@@ -173,13 +173,13 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
 
     def _tag_detail(self, tag: TagDefinition) -> tuple[_Node, ...]:
         aliases = ", ".join(tag.alias_names)
-        broader = ", ".join(broader.display_name for broader in tag.broader_tags)
+        broader = ", ".join(broader.label for broader in tag.broader_tags)
         value = VALUE_TYPES.get(tag.value_type)
         can_alias = tag.semantic_kind is TagSemanticKind.RESTRICTION and RESTRICTION_ALIAS_CREATE in self.grants
         can_archive = tag.authority is TagAuthority.USER and TAG_PROPOSAL_ARCHIVE in self.grants
         return (
             ui.section(
-                tag.description and ui.paragraph(tag.description),
+                tag.explanation and ui.paragraph(tag.explanation),
                 ui.fields(
                     ui.field(tr(t"bot-tags-view-builds = Builds"), str(tag.build_count)),
                     bool(aliases)
@@ -196,7 +196,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
                         inline_code(tag_filter(tag.semantic_kind, tag.authority, tag.display_name)),
                     ),
                 ),
-                title=ui.heading(tag.display_name, level=3),
+                title=ui.heading(tag.label, level=3),
             ),
             ui.actions(
                 ui.action(
@@ -207,7 +207,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
                 and ui.form_trigger(
                     tr(t"bot-tags-view-add-alias = Add alias"),
                     ui.forms.FormSpec[_Context](
-                        tag.display_name,
+                        tag.label,
                         (
                             ui.forms.TextField(
                                 key="alias", label=tr(t"bot-tags-view-new-alias = New alias"), maximum=100
@@ -338,7 +338,7 @@ def _group_key(tag: TagDefinition) -> str:
 
 
 def _tag_row(tag: TagDefinition) -> Text:
-    name, count = tag.display_name, tag.build_count
+    name, count = tag.label, tag.build_count
     return md_tr(
         t"""
         bot-tags-view-row = **{name}** · {{ {count} ->

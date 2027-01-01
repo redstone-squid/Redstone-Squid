@@ -223,7 +223,7 @@ class DraftEditor(Protocol):
     async def open(
         self, build_id: int, capabilities: frozenset[str], locale: str | None
     ) -> tuple[StoredDraft, bool]: ...
-    async def preview(self, draft_id: UUID, locale: str | None) -> Build: ...
+    async def preview(self, draft_id: UUID) -> Build: ...
     async def change_category(self, draft_id: UUID, category: str, *, base_revision: int) -> StoredDraft: ...
     async def create(
         self,
@@ -240,7 +240,6 @@ class DraftEditor(Protocol):
     async def finish(
         self,
         draft_id: UUID,
-        locale: str | None,
         *,
         expected_revision: int | None = None,
         comment: str | None = None,
@@ -301,9 +300,7 @@ class SubmissionFinalizationService:
         if current.edit_source is not None:
             if self.editor is None:
                 raise InvalidStateError
-            return await self.editor.finish(
-                draft_id, locale, expected_revision=expected_revision, comment=comment, files=files
-            )
+            return await self.editor.finish(draft_id, expected_revision=expected_revision, comment=comment, files=files)
         if (
             expected_revision is not None
             and current.snapshot.status not in {DraftStatus.PROCESSING, DraftStatus.SUBMITTED}

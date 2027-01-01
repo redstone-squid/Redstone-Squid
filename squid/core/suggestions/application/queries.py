@@ -6,6 +6,7 @@ from typing import Protocol
 from uuid import UUID
 
 from squid.core.search.domain.scope import SearchScope
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
 from squid.core.versions.domain import Edition
 
@@ -26,6 +27,16 @@ class TagEntry:
     applies_to: tuple[str, ...] = ()
     authority: str = "official"
     edition: Edition | None = None
+
+    @property
+    def label(self) -> str:
+        """The name in the reader's language."""
+        return OFFICIAL_TAGS.label(self.display_name) if self.authority == "official" else self.display_name
+
+    @property
+    def terms(self) -> tuple[str, ...]:
+        """Everything a reader may type to find the tag, in English or their own language."""
+        return tuple(dict.fromkeys((self.label, self.display_name, self.stable_key, *self.aliases)))
 
 
 @dataclass(frozen=True, slots=True)

@@ -226,6 +226,8 @@ known-first-party = [
 
 "squid/core/persistence/migrations/**.py" = ["INP"]
 "squid/core/persistence/migrations/versions/*.py" = ["D"]
+# Chinese prose uses full-width punctuation.
+"squid/core/tags/official.py" = ["RUF001"]
 "scripts/**.py" = ["INP"]
 
 # INP: unlike tests/, these directories must stay namespace-less -- a second top-level

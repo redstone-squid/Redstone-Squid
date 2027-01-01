@@ -444,7 +444,7 @@ class DraftWorkspace(ui.Reactive):
                         {tuple(sorted(OFFICIAL_TAGS.without_implied(match.pattern_keys))) for match in hall.patterns}
                     )
                     arrangements = " / ".join(
-                        " + ".join(tag.name for key in keys if (tag := OFFICIAL_TAGS.get(key)))
+                        " + ".join(tag.label for key in keys if (tag := OFFICIAL_TAGS.get(key)))
                         for keys in combinations
                         if keys
                     )

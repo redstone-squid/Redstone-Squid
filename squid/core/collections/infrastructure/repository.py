@@ -318,7 +318,7 @@ class PostgresCollectionRepository:
         tag_ids = {row.tag_id for row in entries if row.tag_id is not None}
         tags = (
             {
-                tag.id: CollectionTag(tag.display_name, tag.slug, tag.semantic_kind, tag.description)
+                tag.id: CollectionTag(tag.label, tag.slug, tag.semantic_kind, tag.explanation)
                 for tag in await session.scalars(
                     select(TagDefinition).where(
                         TagDefinition.id.in_(tag_ids),

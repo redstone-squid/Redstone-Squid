@@ -103,13 +103,16 @@ class TagViewer:
 class RelatedTag(BaseModel):
     id: int
     slug: str
-    name: str = Field(validation_alias="display_name")
+    name: str = Field(validation_alias="label")
 
 
 class TagFamily(BaseModel):
     key: str
-    name: str
-    description: str = Field(description="Plain text introducing the family. Each tier carries its own description.")
+    name: str = Field(validation_alias="label")
+    description: str = Field(
+        validation_alias="explanation",
+        description="Plain text introducing the family. Each tier carries its own description.",
+    )
 
 
 class PublicTagFields(BaseModel):
@@ -117,7 +120,7 @@ class PublicTagFields(BaseModel):
     id: int
     slug: str
     key: str = Field(validation_alias="stable_key")
-    name: str = Field(validation_alias="display_name")
+    name: str = Field(validation_alias="label")
     query_name: str | None
     authority: TagAuthority
     kind: TagSemanticKind = Field(validation_alias="semantic_kind")
@@ -130,7 +133,7 @@ class PublicTagFields(BaseModel):
     display_unit: str | None = Field(validation_alias="default_display_unit")
     numeric_step: Decimal | None
     aliases: list[str] = Field(validation_alias="alias_names")
-    description: str | None
+    description: str | None = Field(validation_alias="explanation")
     build_count: int
     illustration: PatternIllustration | None = None
     example: PatternExample | None = None
@@ -149,10 +152,8 @@ class PublicTagFields(BaseModel):
         result = cls.model_validate(definition, from_attributes=True)
         result.illustration = PatternIllustration.for_definition(definition)
         official = OFFICIAL_TAGS.get(definition.stable_key) if definition.authority is TagAuthority.OFFICIAL else None
-        if official is not None and official.kind is TagSemanticKind.RESTRICTION:
-            result.description = official.description
-            if official.family is not None:
-                result.family = TagFamily.model_validate(official.family, from_attributes=True)
+        if official is not None and official.family is not None:
+            result.family = TagFamily.model_validate(official.family, from_attributes=True)
         return result
 
 

@@ -33,6 +33,7 @@ from squid.core.tags.models import (
     TagRelation,
     TagReviewAction,
     TagSlug,
+    TagTranslation,
 )
 
 
@@ -230,6 +231,9 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
                 or_(
                     TagDefinition.normalized_name.startswith(prefix, autoescape=True),
                     TagDefinition.aliases.any(TagAlias.normalized_alias.startswith(prefix, autoescape=True)),
+                    TagDefinition.translations.any(
+                        func.lower(TagTranslation.label).startswith(prefix, autoescape=True)
+                    ),
                 )
             )
         statement = self._public_query(roots).order_by(TagDefinition.normalized_name, TagDefinition.id)
