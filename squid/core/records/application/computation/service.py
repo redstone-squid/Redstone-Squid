@@ -11,6 +11,7 @@ from squid.core.actors import ActingContext, Actor
 from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.batch import ComputationBatch, QueueProcessSummary, RebuildSummary
+from squid.core.records.application.computation.brackets import ScopePool
 from squid.core.records.application.computation.calculator import RecordCalculator
 from squid.core.records.application.computation.progress import monitor_record_rebuild, record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import ReleaseHistory
@@ -158,9 +159,9 @@ class RecordComputationService(RecordCalculator):
             opposite = other.for_edition(edition) if other is not None and edition in other.editions else None
             rows: list[tuple[RecordKey, PreviewRecord]] = []
             for version in snapshot.version_ids:
-                before = self.planner.pool(snapshot, version, edition)
+                before = ScopePool.from_snapshot(snapshot, version, edition)
                 for key, category in self.planner.build_categories(
-                    self.planner.pool(after, version, edition), build_id, decisive=True, other=opposite
+                    ScopePool.from_snapshot(after, version, edition), build_id, decisive=True, other=opposite
                 ).items():
                     previous = self.planner.category(before, key)
                     existing = (
@@ -214,7 +215,7 @@ class RecordComputationService(RecordCalculator):
             for edition in sorted(candidate.editions):
                 scoped = snapshot.for_edition(edition)
                 for version in scoped.version_ids:
-                    pool = self.planner.pool(scoped, version, edition)
+                    pool = ScopePool.from_snapshot(scoped, version, edition)
                     for key, category in self.planner.build_categories(pool, build_id).items():
                         for record in self.resolve_category(
                             scoped, version, category, include_empty=True, history=False
@@ -267,14 +268,17 @@ class RecordComputationService(RecordCalculator):
             expected_changes=frozenset(expected) if snapshot.expected_builds is not None else None,
             full=snapshot.full,
             multi_size_records=tuple(
-                result
+                record
                 for plan in plans
-                if plan.refresh_multi_size_records
-                for result in compute_multi_size_records(
-                    plan.snapshot, plan.edition, category_limit=self.planner.category_limit, formatter=self._formatter
+                for version_id in plan.multi_size_scopes
+                for record in compute_multi_size_records(
+                    ScopePool.from_snapshot(plan.snapshot, version_id, plan.edition),
+                    version_id,
+                    category_limit=self.planner.category_limit,
+                    formatter=self._formatter,
                 )
             )
-            if any(plan.refresh_multi_size_records for plan in plans)
+            if any(plan.multi_size_scopes for plan in plans)
             else None,
             release_periods=history.periods(),
             titles=tuple(titles.values()),

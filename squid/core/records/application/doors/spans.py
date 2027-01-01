@@ -1,30 +1,21 @@
 """Compute and name door records that cover many openings, such as the smallest 3 high door at every width."""
 
-from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
-from squid.core.builds.domain import STORED_DOOR_ORIENTATIONS
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag, door_category
+from squid.core.records.application.computation.brackets import ScopePool
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
-from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.opening_regions import analyze_door_regions, analyze_door_span
-from squid.core.records.application.restrictions import (
-    observed_limits,
-    qualifies,
-    restriction_choice_groups,
-    restriction_combinations,
-    restriction_values,
-)
-from squid.core.records.domain import FormattedTitle, RecordVersionShortcut, TitleFormatter
+from squid.core.records.application.restrictions import observed_limits
+from squid.core.records.domain import FormattedTitle, TitleFormatter
 from squid.core.records.domain.regions.openings import DoorRegionResult
 from squid.core.records.domain.regions.spans import OpeningSpan
 from squid.core.tags.official import OFFICIAL_TAGS
-from squid.core.versions.domain import Edition
 
 
 class SpanFormula(BaseModel):
@@ -124,66 +115,27 @@ def analyze_spans(sources: Sequence[CandidateBuild]) -> tuple[SpanAnalysis, ...]
 
 
 def compute_multi_size_records(
-    snapshot: RecordSnapshot, edition: Edition, *, category_limit: int, formatter: TitleFormatter
-) -> tuple[ComputedMultiSizeRecord, ...]:
+    pool: ScopePool, version_id: int | None, *, category_limit: int, formatter: TitleFormatter
+) -> Iterator[ComputedMultiSizeRecord]:
     """Compare doors over every span in each category an expandable door enters.
 
-    Only all-time and the edition's current release have these records. Results that could not be
-    proven are included, so that publication can keep the last ones that were.
+    Results that could not be proven are included, so that publication can keep the last ones that were.
     """
-    computed: list[ComputedMultiSizeRecord] = []
-    pin = snapshot.bedrock_pin if edition == "Bedrock" else snapshot.java_pin
-    for version_id in (None,) if pin is None else (None, pin):
-        scope = RecordVersionShortcut.ALL_TIME if version_id is None else RecordVersionShortcut.UP_TO_DATE
-        sources = tuple(s for s in snapshot.sources if version_id is None or version_id in s.version_ids)
-        limits = observed_limits(sources)
-        groups: dict[tuple[str, frozenset[int]], list[CandidateBuild]] = defaultdict(list)
-        for source in sorted(sources, key=lambda s: s.candidate.build_id):
-            if source.door is not None and source.door.orientation in STORED_DOOR_ORIENTATIONS:
-                groups[source.door.orientation, frozenset(tag.id for tag in source.types)].append(source)
-        for (orientation, pattern_ids), members in groups.items():
-            # Bit i of each mask stands for members[i].
-            per_tile = sum(1 << i for i, member in enumerate(members) if member.per_tile)
-            tags = [{tag.id: tag for tag in member.restrictions} for member in members]
-            meeting: dict[tuple[int, object], int] = {}
-            seen: set[tuple[tuple[int, object], ...]] = set()
-            # Different restriction combinations often have exactly the same entrants.
-            analyzed: dict[int, tuple[SpanAnalysis, ...]] = {}
-            for family in members:
-                # Every door that describes a span brings its own categories, so the others add none.
-                if not described_spans(family):
-                    continue
-                for restrictions in restriction_combinations(
-                    restriction_choice_groups(family, limits), max_size=category_limit
-                ):
-                    choices = tuple((tag.id, tag.category_value) for tag in restrictions)
-                    if choices in seen:
-                        continue
-                    seen.add(choices)
-                    record_rebuild_checkpoint("comparing doors across sizes")
-                    entrants = (1 << len(members)) - 1
-                    if not any(tag.per_tile for tag in restrictions):
-                        entrants &= ~per_tile
-                    for choice, tag in zip(choices, restrictions, strict=True):
-                        if choice not in meeting:
-                            meeting[choice] = sum(
-                                1 << i for i, own in enumerate(tags) if qualifies(own.get(tag.id), tag)
-                            )
-                        entrants &= meeting[choice]
-                    if entrants not in analyzed:
-                        analyzed[entrants] = analyze_spans([m for i, m in enumerate(members) if entrants >> i & 1])
-                    query = DoorRecordQuery.model_validate(
-                        {
-                            "edition": edition,
-                            "scope": scope,
-                            "orientation": orientation,
-                            "pattern_ids": pattern_ids,
-                            "restriction_ids": frozenset(tag.id for tag in restrictions),
-                            "restriction_values": restriction_values(restrictions),
-                        }
-                    )
-                    computed.extend(
-                        ComputedMultiSizeRecord.name(analysis, query, version_id, family.types, restrictions, formatter)
-                        for analysis in analyzed[entrants]
-                    )
-    return tuple(computed)
+    limits = observed_limits(pool.builds)
+    for bracket in pool.brackets_across_sizes():
+        # Different restrictions often leave exactly the same builds.
+        analyzed: dict[tuple[int, ...], tuple[SpanAnalysis, ...]] = {}
+        # Every door that describes a span brings its own categories, so the others add none.
+        entrants = [build for build in bracket.builds if described_spans(build)]
+        for members in bracket.categories(limits, max_size=category_limit, entrants=entrants):
+            record_rebuild_checkpoint("comparing doors across sizes")
+            query = DoorRecordQuery.comparing(members.identity, version_id)
+            if query is None:
+                break
+            ids = tuple(build.candidate.build_id for build in members.builds)
+            if ids not in analyzed:
+                analyzed[ids] = analyze_spans(members.builds)
+            for analysis in analyzed[ids]:
+                yield ComputedMultiSizeRecord.name(
+                    analysis, query, version_id, members.builds[0].types, members.restrictions, formatter
+                )

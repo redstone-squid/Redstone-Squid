@@ -22,6 +22,7 @@ from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.application.computation.batch import ComputationBatch
+from squid.core.records.application.computation.brackets import ScopePool
 from squid.core.records.application.computation.snapshots import PriorPublication, RecordSnapshot
 from squid.core.records.domain import Candidate, DoorCategory, RecordCriterion, TimingVariant
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
@@ -192,7 +193,7 @@ def test_one_builds_categories_match_the_full_scope(data: st.DataObject) -> None
         snapshot = replace(snapshot, requested=(data.draw(st.sampled_from(sorted(eager)), label="requested"),))
     for version_id in snapshot.version_ids:
         full = planner.scope_categories(snapshot, version_id, "Java").categories
-        pool = planner.pool(snapshot, version_id, "Java")
+        pool = ScopePool.from_snapshot(snapshot, version_id, "Java")
         for build_id in sources:
             expected = {k: c for k, c in full.items() if any(m.build_id == build_id for m in c.candidates)}
             assert planner.build_categories(pool, build_id) == expected

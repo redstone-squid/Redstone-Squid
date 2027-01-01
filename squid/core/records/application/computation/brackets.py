@@ -1,0 +1,231 @@
+"""Work out which builds compete with each other, and the categories their restrictions make."""
+
+from collections import defaultdict
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass, field, replace
+from decimal import Decimal
+
+from squid.core.builds.domain.models import BuildKind
+from squid.core.errors import DataIntegrityError
+from squid.core.records.application.candidates import CandidateBuild, CandidateTag
+from squid.core.records.application.computation.snapshots import RecordSnapshot
+from squid.core.records.application.doors.categories import family_at_category
+from squid.core.records.application.restrictions import (
+    matching_restrictions,
+    qualifies,
+    restriction_choice_groups,
+    restriction_combinations,
+    restriction_values,
+)
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape, PatternShape
+from squid.core.versions.domain import Edition
+from squid_i18n import md_tr
+
+type Limits = dict[int, tuple[Decimal | str | bool, ...]]
+
+
+@dataclass(frozen=True, slots=True)
+class CategoryMembers:
+    """The builds in one category. `choices` are its restrictions, taken from any build that has them."""
+
+    identity: CategoryIdentity
+    choices: tuple[CandidateTag, ...]
+    builds: tuple[CandidateBuild, ...]
+
+    @property
+    def restrictions(self) -> tuple[CandidateTag, ...]:
+        """The first build's restriction tags, at the category's limits."""
+        own = {tag.id: tag for tag in self.builds[0].restrictions}
+        return tuple(replace(own[tag.id], category_value=tag.category_value) for tag in self.choices)
+
+
+class Bracket:
+    """Builds that compete before restrictions narrow them, such as every 3x3 door.
+
+    Every category with the unrestricted identity `base` draws its members from here.
+    """
+
+    def __init__(self, base: CategoryIdentity, builds: Iterable[CandidateBuild]) -> None:
+        self.base = base
+        self.builds = tuple(builds)
+        self._tags = [{tag.id: tag for tag in build.restrictions} for build in self.builds]
+        # Bit i of a mask stands for builds[i].
+        self._whole = sum(1 << i for i, build in enumerate(self.builds) if not build.per_tile)
+        self._everyone = (1 << len(self.builds)) - 1
+        self._meeting: dict[tuple[int, object], int] = {}
+        self._selected: dict[int, tuple[CandidateBuild, ...]] = {}
+
+    def categories(
+        self, limits: Limits, *, max_size: int, entrants: Iterable[CandidateBuild] | None = None
+    ) -> Iterator[CategoryMembers]:
+        """Yield each category that one of `entrants`, by default every build, enters with at most `max_size` restrictions."""
+        seen: set[tuple[tuple[int, object], ...]] = set()
+        for build in self.builds if entrants is None else entrants:
+            for choices in restriction_combinations(restriction_choice_groups(build, limits), max_size=max_size):
+                key = tuple((tag.id, tag.category_value) for tag in choices)
+                if key not in seen:
+                    seen.add(key)
+                    yield self.members(choices)
+
+    def members(self, choices: tuple[CandidateTag, ...]) -> CategoryMembers:
+        """Find the builds that meet every one of `choices`, sorted by tag ID."""
+        # A door compared by its tile competes only where the category says so.
+        met = self._everyone if any(tag.per_tile for tag in choices) else self._whole
+        for tag in choices:
+            key = tag.id, tag.category_value
+            if key not in self._meeting:
+                self._meeting[key] = sum(1 << i for i, own in enumerate(self._tags) if qualifies(own.get(tag.id), tag))
+            met &= self._meeting[key]
+        if met not in self._selected:
+            self._selected[met] = tuple(build for i, build in enumerate(self.builds) if met >> i & 1)
+        identity = CategoryIdentity(
+            self.base.shape, tuple(tag.id for tag in choices), restriction_values(choices), self.base.edition
+        )
+        return CategoryMembers(identity, choices, self._selected[met])
+
+    def category(self, identity: CategoryIdentity) -> CategoryMembers | None:
+        """Find the members of a category known only by its identity, or None if it has none."""
+        values = {tag_id: (operator, value) for tag_id, operator, value in identity.restriction_values}
+        for tags in self._tags:
+            if (choices := matching_restrictions(tags, identity.restriction_ids, values)) is not None:
+                return replace(self.members(choices), identity=identity)
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class ScopePool:
+    """The builds eligible in one version scope of one edition, and the sizes they compete at.
+
+    A fixed build has one size. An expandable door competes at every size that a fixed door has
+    or someone requested, unless its formulas rule the size out.
+    """
+
+    edition: Edition
+    builds: tuple[CandidateBuild, ...]
+    bases: dict[int, CategoryIdentity]
+    """Each fixed build's unrestricted category."""
+    fixed: dict[CategoryIdentity, tuple[CandidateBuild, ...]]
+    families: dict[tuple[str, tuple[int, ...]], tuple[CandidateBuild, ...]]
+    """Expandable doors by orientation and pattern IDs."""
+    requested: tuple[CategoryIdentity, ...]
+    _brackets: dict[CategoryIdentity, Bracket] = field(default_factory=dict, init=False, repr=False, compare=False)
+
+    @classmethod
+    def from_builds(
+        cls, builds: Iterable[CandidateBuild], edition: Edition, requested: tuple[CategoryIdentity, ...] = ()
+    ) -> ScopePool:
+        """Group builds already narrowed to `edition`."""
+        builds = tuple(builds)
+        bases: dict[int, CategoryIdentity] = {}
+        fixed: dict[CategoryIdentity, list[CandidateBuild]] = defaultdict(list)
+        families: dict[tuple[str, tuple[int, ...]], list[CandidateBuild]] = defaultdict(list)
+        for build in builds:
+            if build.formulas is None:
+                base = bases[build.candidate.build_id] = category_identity(build, edition)
+                fixed[base].append(build)
+            elif build.door is not None:
+                families[build.door.orientation, tuple(sorted(tag.id for tag in build.types))].append(build)
+        return cls(
+            edition,
+            builds,
+            bases,
+            {base: tuple(members) for base, members in fixed.items()},
+            {key: tuple(members) for key, members in families.items()},
+            requested,
+        )
+
+    @classmethod
+    def from_snapshot(cls, snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopePool:
+        builds = (s for s in snapshot.sources if version_id is None or version_id in s.version_ids)
+        return cls.from_builds(builds, edition, snapshot.requested)
+
+    @property
+    def requested_bases(self) -> frozenset[CategoryIdentity]:
+        return frozenset(identity.without_restrictions() for identity in self.requested)
+
+    @property
+    def sizes(self) -> list[CategoryIdentity]:
+        """The unrestricted category at each size something competes at."""
+        return sorted(self.fixed.keys() | self.requested_bases)
+
+    def bracket(self, base: CategoryIdentity) -> Bracket:
+        """The fixed builds at the unrestricted category `base`, then the expandable doors competing there.
+
+        `base` need not be one of `sizes`.
+        """
+        if (found := self._brackets.get(base)) is None:
+            projected = (self._at(family, base) for family in self._families_near(base))
+            found = self._brackets[base] = Bracket(
+                base, (*self.fixed.get(base, ()), *(family for family in projected if family is not None))
+            )
+        return found
+
+    def brackets_of(self, build: CandidateBuild) -> Iterator[Bracket]:
+        """The bracket at each of `sizes` where `build` competes."""
+        if build.formulas is None:
+            yield self.bracket(self.bases[build.candidate.build_id])
+        else:
+            yield from (self.bracket(base) for base in self.sizes if self._at(build, base) is not None)
+
+    def brackets_across_sizes(self) -> Iterator[Bracket]:
+        """Expandable doors with every fixed door of their orientation and patterns, whatever its size."""
+        doors: dict[tuple[str, tuple[int, ...]], list[CandidateBuild]] = defaultdict(list)
+        for base, builds in self.fixed.items():
+            if isinstance(base.shape, DoorShape):
+                doors[base.shape.orientation, base.shape.pattern_ids].extend(builds)
+        for key, families in self.families.items():
+            yield Bracket(category_identity(families[0], self.edition), (*doors[key], *families))
+
+    def sized_builds(self, tag_ids: frozenset[int] | None = None) -> Iterator[CandidateBuild]:
+        """Builds that compete at some size, whose values set the limits of categories.
+
+        With `tag_ids`, leave out expandable doors without any of those restrictions.
+        """
+        yield from (build for build in self.builds if build.formulas is None)
+        sizes = self.sizes
+        for families in self.families.values():
+            for family in families:
+                if tag_ids is not None and not any(tag.id in tag_ids for tag in family.restrictions):
+                    continue
+                if any(self._at(family, base) is not None for base in sizes):
+                    yield family
+
+    def _families_near(self, base: CategoryIdentity) -> tuple[CandidateBuild, ...]:
+        shape = base.shape
+        return self.families.get((shape.orientation, shape.pattern_ids), ()) if isinstance(shape, DoorShape) else ()
+
+    def _at(self, family: CandidateBuild, base: CategoryIdentity) -> CandidateBuild | None:
+        # A tile's opening isn't a door size, so no family has to answer for it.
+        if (fixed := self.fixed.get(base)) and all(b.per_tile for b in fixed) and base not in self.requested_bases:
+            return None
+        return family_at_category(family, base)
+
+
+def category_identity(
+    source: CandidateBuild, edition: Edition, restrictions: Sequence[CandidateTag] = ()
+) -> CategoryIdentity:
+    """The category `source` competes in with `restrictions` chosen from its own."""
+    pattern_ids = tuple(sorted(tag.id for tag in source.types))
+    if source.kind in (BuildKind.ENTRANCE, BuildKind.UTILITY):
+        shape = PatternShape(pattern_ids, source.door_opening)
+    elif source.door is not None:
+        shape = DoorShape(source.door.size, source.door.orientation, pattern_ids)
+    elif source.extender is not None:
+        extender = source.extender
+        shape = ExtenderShape(
+            extender.length,
+            extender.orientation,
+            pattern_ids,
+            # Untyped extenders keep their legacy type name, or Regular, in the identity.
+            () if pattern_ids else tuple(name for name in extender.types if isinstance(name, str)) or ("Regular",),
+        )
+    else:
+        build_id = source.candidate.build_id
+        raise DataIntegrityError(
+            md_tr(
+                t"records-candidate-no-typed = Candidate {build_id!s} has no typed category facts.",
+            )
+        )
+    return CategoryIdentity(
+        shape, tuple(sorted(tag.id for tag in restrictions)), restriction_values(restrictions), edition
+    )

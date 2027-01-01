@@ -34,16 +34,11 @@ def door_category_lookup(
         return None
 
 
-def family_at_category(
-    source: CandidateBuild, identity: CategoryIdentity, *, competing_only: bool = False
-) -> CandidateBuild | None:
-    """Give a family the category's size if its orientation and pattern set match.
+def family_at_category(source: CandidateBuild, identity: CategoryIdentity) -> CandidateBuild | None:
+    """Give a family the category's size if it competes there, or return None.
 
-    Sample measurements never become ranking evidence. With competing_only, a
-    family is also left out unless some variant is supported or unresolved at the
-    category's opening. Published categories use this so that a family proven
-    absent from a size neither creates that category nor changes how it is
-    computed. Live lookups keep such families to show why they do not compete.
+    It competes when its orientation and pattern set match and some variant supports the opening
+    or leaves it unresolved. Sample measurements never become ranking evidence.
     """
     query = door_category_lookup(identity)
     if (
@@ -53,7 +48,7 @@ def family_at_category(
         or frozenset(f.id for f in source.types) != query.pattern_ids
     ):
         return None
-    if competing_only and not any(
+    if not any(
         c.membership in (PointStatus.SUPPORTED, PointStatus.UNRESOLVED) for c in source.configurations_at(query.opening)
     ):
         return None

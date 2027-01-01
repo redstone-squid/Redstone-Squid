@@ -15,7 +15,7 @@ from squid.core.cache import TtlCache
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE, PageSelector
-from squid.core.records.application.computation.planning import category_identity
+from squid.core.records.application.computation.brackets import category_identity
 from squid.core.records.application.doors.categories import door_category_lookup
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.multi_size_records import StoredMultiSizeRecord

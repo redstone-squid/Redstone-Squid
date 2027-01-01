@@ -1,30 +1,24 @@
 """Plan catalogue records and regional door computation for one edition."""
 
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field, replace
-from decimal import Decimal
+from dataclasses import dataclass, replace
 
 from squid.core.builds.domain.models import BuildKind
-from squid.core.errors import DataIntegrityError
-from squid.core.records.application.candidates import CandidateBuild, CandidateTag, serialize_category_value
-from squid.core.records.application.computation.affected import Limit, ScopeCategories
+from squid.core.records.application.candidates import CandidateBuild, serialize_category_value
+from squid.core.records.application.computation.affected import ScopeCategories
+from squid.core.records.application.computation.brackets import CategoryMembers, ScopePool, category_identity
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.results import CategoryCandidates, CategoryTable
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import family_at_category
 from squid.core.records.application.restrictions import (
     decisive_combinations,
-    matching_restrictions,
     observed_limits,
     restriction_choice_groups,
-    restriction_combinations,
-    restriction_values,
 )
 from squid.core.records.domain import TitleFormatter
-from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape, PatternShape
+from squid.core.records.domain.categories import CategoryIdentity, PatternShape
 from squid.core.versions.domain import Edition
-from squid_i18n import md_tr
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,65 +53,12 @@ class EditionRecordPlan:
     release_groups: tuple[ReleaseGroup, ...]
     keys: frozenset[CategoryIdentity] | None
     expected_keys: frozenset[CategoryIdentity] | None
-    refresh_multi_size_records: bool
+    multi_size_scopes: tuple[int | None, ...]
+    """All-time and the current release when the batch recomputes multi-size records, otherwise empty."""
 
     @property
     def scopes(self) -> tuple[int | None, ...]:
         return tuple(scope for release_group in self.release_groups for scope in release_group.scopes)
-
-
-@dataclass(frozen=True, slots=True)
-class ScopePool:
-    """The candidates eligible in one version scope of one edition.
-
-    `bases` maps each fixed build to its unrestricted category, and `fixed` groups
-    fixed builds by it. Requested bases and fixed bases together are the sizes
-    families project onto.
-    """
-
-    edition: Edition
-    candidates: tuple[CandidateBuild, ...]
-    bases: dict[int, CategoryIdentity]
-    fixed: dict[CategoryIdentity, tuple[CandidateBuild, ...]]
-    families: tuple[CandidateBuild, ...]
-    requested: tuple[CategoryIdentity, ...]
-    _contributors: dict[CategoryIdentity, tuple[CandidateBuild, ...]] = field(
-        default_factory=dict, init=False, repr=False, compare=False
-    )
-
-    @property
-    def requested_bases(self) -> frozenset[CategoryIdentity]:
-        return frozenset(identity.without_restrictions() for identity in self.requested)
-
-    @property
-    def concrete(self) -> frozenset[CategoryIdentity]:
-        # A tile's opening isn't a door size, so no family has to answer for it.
-        return self.requested_bases.union(
-            base for base, members in self.fixed.items() if not all(member.per_tile for member in members)
-        )
-
-    def contributors(self, base: CategoryIdentity, *, eager: bool = False) -> tuple[CandidateBuild, ...]:
-        """The fixed builds in `base` and the families competing at its size, given that size.
-
-        They come in scope order, or with fixed builds first as eager categories list them.
-        """
-        found = self._contributors.get(base)
-        if found is None:
-            fixed = {c.candidate.build_id for c in self.fixed.get(base, ())}
-            members: list[CandidateBuild] = []
-            for candidate in self.candidates:
-                if base.edition not in candidate.editions:
-                    continue
-                if candidate.formulas is not None:
-                    projected = family_at_category(candidate.for_edition(base.edition), base, competing_only=True)
-                    if projected is not None:
-                        members.append(projected)
-                elif candidate.candidate.build_id in fixed:
-                    members.append(candidate.for_edition(base.edition))
-            found = self._contributors[base] = tuple(members)
-        if eager:
-            return tuple(sorted(found, key=lambda c: c.formulas is not None))
-        return found
 
 
 class RecordPlanner:
@@ -148,14 +89,15 @@ class RecordPlanner:
                     keys |= scoped.affected(snapshot.changed_builds, snapshot.prior)
                     if expected is not None and snapshot.expected_builds is not None:
                         expected |= scoped.affected(snapshot.expected_builds, snapshot.prior)
+        pin = snapshot.bedrock_pin if edition == "Bedrock" else snapshot.java_pin
+        compares_sizes = snapshot.kind is BuildKind.DOOR and (snapshot.full or bool(snapshot.changed_builds))
         return EditionRecordPlan(
             edition=edition,
             snapshot=snapshot,
             release_groups=release_groups,
             keys=None if keys is None else frozenset(keys),
             expected_keys=None if expected is None else frozenset(expected),
-            refresh_multi_size_records=snapshot.kind is BuildKind.DOOR
-            and (snapshot.full or bool(snapshot.changed_builds)),
+            multi_size_scopes=(None, *(() if pin is None else (pin,))) if compares_sizes else (),
         )
 
     @staticmethod
@@ -177,52 +119,34 @@ class RecordPlanner:
         release_groups.extend(ReleaseGroup(frozenset({v}), (v,)) for v in scopes if v not in members)
         return tuple(release_groups)
 
-    @staticmethod
-    def pool(snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopePool:
-        scoped = tuple(c for c in snapshot.sources if version_id is None or version_id in c.version_ids)
-        bases = {c.candidate.build_id: category_identity(c, edition) for c in scoped if c.formulas is None}
-        fixed: dict[CategoryIdentity, list[CandidateBuild]] = defaultdict(list)
-        for c in scoped:
-            if c.formulas is None:
-                fixed[bases[c.candidate.build_id]].append(c)
-        families = tuple(c for c in scoped if c.formulas is not None)
-        grouped = {base: tuple(members) for base, members in fixed.items()}
-        return ScopePool(edition, scoped, bases, grouped, families, snapshot.requested)
-
     def scope_categories(self, snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopeCategories:
         """Find every category and its members in one version scope, without resolving records."""
-        pool = self.pool(snapshot, version_id, edition)
-        # Only observed fixed openings seed eager categories. Explicit requests
-        # add individual openings; a family's measured example never seeds one.
-        fixed = tuple(c for c in pool.candidates if c.formulas is None)
-        concrete = sorted(pool.concrete)
-        projected = tuple(
-            projection
-            for candidate in pool.candidates
-            if candidate.formulas is not None
-            for identity in concrete
-            if (projection := family_at_category(candidate, identity, competing_only=True)) is not None
+        pool = ScopePool.from_snapshot(snapshot, version_id, edition)
+        builds = tuple(pool.sized_builds())
+        limits = observed_limits(builds)
+        categories = CategoryTable(
+            {
+                members.identity: members
+                for base in pool.sizes
+                for members in pool.bracket(base).categories(limits, max_size=self.category_limit)
+            },
+            lambda members: self._make_category(members, requested=False),
         )
-        contributors = (*fixed, *projected)
-        categories = self._eager_categories(contributors, edition)
         for identity in snapshot.requested:
-            category = self.requested_category(identity, pool.candidates, competing_only=True)
-            if category is not None:
+            if (category := self.category(pool, identity)) is not None:
                 categories.add(category)
-        limits: dict[int, frozenset[Limit]] = {}
-        for source in contributors:
-            values = frozenset(
+        observed = {
+            build.candidate.build_id: frozenset(
                 (tag.id, serialize_category_value(tag.assigned_value))
-                for tag in source.restrictions
+                for tag in build.restrictions
                 if tag.assigned_value is not None and tag.record_operator is not None
             )
-            if values:
-                build_id = source.candidate.build_id
-                limits[build_id] = limits.get(build_id, frozenset()) | values
+            for build in builds
+        }
         return ScopeCategories(
             version_id=version_id,
             categories=categories,
-            limits=limits,
+            limits={build_id: values for build_id, values in observed.items() if values},
             fixed_categories=pool.bases,
             requested_bases=pool.requested_bases,
         )
@@ -240,140 +164,48 @@ class RecordPlanner:
         whose results are the same. `other` is the build before or after an edit. It counts as
         a competitor, so categories only one of the two enters stay.
         """
-        target = next((c for c in pool.candidates if c.candidate.build_id == build_id), None)
+        target = next((build for build in pool.builds if build.candidate.build_id == build_id), None)
         if target is None:
             return {}
-        concrete = sorted(pool.concrete)
-        if target.formulas is None:
-            targets = [target]
-        else:
-            targets = [p for i in concrete if (p := family_at_category(target, i, competing_only=True)) is not None]
-        valued = {tag.id for t in targets for tag in t.restrictions if tag.assigned_value is not None}
-        observed = [c for c in pool.candidates if c.formulas is None]
-        # Families contribute limits only when they project onto some size.
-        observed.extend(
-            c
-            for c in pool.families
-            if any(tag.id in valued for tag in c.restrictions)
-            and any(family_at_category(c, i, competing_only=True) for i in concrete)
-        )
-        limits = observed_limits(observed)
-        eager = {
-            category_identity(t, pool.edition, selected)
-            for t in targets
-            for selected in (
-                self._decisive_combinations(t, limits, pool, other)
-                if decisive
-                else restriction_combinations(restriction_choice_groups(t, limits), max_size=self.category_limit)
-            )
-        }
-        bases = {i.without_restrictions() for i in eager}
-        requested = {i for i in pool.requested if i.without_restrictions() in bases}
+        valued = frozenset(tag.id for tag in target.restrictions if tag.assigned_value is not None)
+        limits = observed_limits(tuple(pool.sized_builds(valued)))
         categories: dict[CategoryIdentity, CategoryCandidates] = {}
-        for identity in sorted(eager | requested):
-            category = self.category(pool, identity, eager=identity not in requested)
-            if category is not None and any(c.build_id == build_id for c in category.candidates):
-                categories[identity] = category
-        return categories
-
-    def _decisive_combinations(
-        self,
-        target: CandidateBuild,
-        limits: dict[int, tuple[Decimal | str | bool, ...]],
-        pool: ScopePool,
-        other: CandidateBuild | None,
-    ) -> Iterable[tuple[CandidateTag, ...]]:
-        base = category_identity(target, pool.edition)
-        rivals = [c for c in pool.contributors(base) if c.candidate.build_id != target.candidate.build_id]
-        if other is not None and other.formulas is not None:
-            other = family_at_category(other, base, competing_only=True)
-        if other is not None and category_identity(other, pool.edition) == base:
-            rivals.append(other)
-        return decisive_combinations(restriction_choice_groups(target, limits), rivals, max_size=self.category_limit)
-
-    def _eager_categories(
-        self,
-        candidates: Sequence[CandidateBuild],
-        edition: Edition,
-    ) -> CategoryTable:
-        """Generate categories from observed restrictions, bounded by category_limit.
-
-        A build can compete in several categories, including the unrestricted one.
-        The limit bounds combinations generated here; explicitly requested exact
-        categories are added separately so the limit does not hide those results.
-        """
-        grouped: dict[CategoryIdentity, list[tuple[CandidateBuild, tuple[CandidateTag, ...]]]] = defaultdict(list)
-        limits = observed_limits(candidates)
-        for source in candidates:
-            choices = restriction_choice_groups(source, limits)
-            for selected in restriction_combinations(choices, max_size=self.category_limit):
-                identity = category_identity(source, edition, selected)
-                grouped[identity].append((source, selected))
-        return CategoryTable(grouped, lambda items: self._make_category(items, edition, requested=False))
-
-    def requested_category(
-        self,
-        identity: CategoryIdentity,
-        candidates: Sequence[CandidateBuild],
-        *,
-        competing_only: bool = False,
-    ) -> CategoryCandidates | None:
-        """Build the category for one requested exact category, or None if no candidate qualifies.
-
-        With competing_only, families proven absent from the category's opening do
-        not qualify; see family_at_category.
-        """
-        unrestricted = identity.without_restrictions()
-        contributors: list[CandidateBuild] = []
-        for candidate in candidates:
-            if identity.edition not in candidate.editions:
-                continue
-            candidate = candidate.for_edition(identity.edition)
-            if candidate.formulas is not None:
-                projected = family_at_category(candidate, identity, competing_only=competing_only)
-                if projected is None:
-                    continue
-                candidate = projected
-            if category_identity(candidate, edition=identity.edition) == unrestricted:
-                contributors.append(candidate)
-        return self._matching(identity, contributors, requested=True)
-
-    def category(
-        self, pool: ScopePool, identity: CategoryIdentity, *, eager: bool = False
-    ) -> CategoryCandidates | None:
-        """Build one category of `pool` as `scope_categories` would, or None if no candidate qualifies.
-
-        `eager` builds it as a generated category rather than a requested one.
-        """
-        contributors = pool.contributors(identity.without_restrictions(), eager=eager)
-        return self._matching(identity, contributors, requested=not eager)
-
-    def _matching(
-        self, identity: CategoryIdentity, contributors: Sequence[CandidateBuild], *, requested: bool
-    ) -> CategoryCandidates | None:
-        """Build `identity` from the contributors at its base that have its restrictions."""
-        values = {tag_id: (operator, value) for tag_id, operator, value in identity.restriction_values}
-        items = [
-            (candidate, selected)
-            for candidate in contributors
-            if (
-                selected := matching_restrictions(
-                    {tag.id: tag for tag in candidate.restrictions}, identity.restriction_ids, values
+        for bracket in pool.brackets_of(target):
+            if decisive:
+                rivals = [build for build in bracket.builds if build.candidate.build_id != build_id]
+                if other is not None and (at_size := self._at_size(other, bracket.base)) is not None:
+                    rivals.append(at_size)
+                found = map(
+                    bracket.members,
+                    decisive_combinations(
+                        restriction_choice_groups(target, limits), rivals, max_size=self.category_limit
+                    ),
                 )
-            )
-            is not None
-        ]
-        return self._make_category(items, identity.edition, requested=requested) if items else None
+            else:
+                found = bracket.categories(limits, max_size=self.category_limit, entrants=(target,))
+            categories.update((members.identity, self._make_category(members, requested=False)) for members in found)
+            for identity in pool.requested:
+                if identity.without_restrictions() != bracket.base:
+                    continue
+                category = self.category(pool, identity)
+                if category and any(candidate.build_id == build_id for candidate in category.candidates):
+                    categories[identity] = category
+        return dict(sorted(categories.items()))
 
-    def _make_category(
-        self,
-        items: Sequence[tuple[CandidateBuild, tuple[CandidateTag, ...]]],
-        edition: Edition,
-        *,
-        requested: bool,
-    ) -> CategoryCandidates:
-        first, restrictions = items[0]
-        identity = category_identity(first, edition, restrictions)
+    @staticmethod
+    def _at_size(build: CandidateBuild, base: CategoryIdentity) -> CandidateBuild | None:
+        if build.formulas is not None:
+            return family_at_category(build, base)
+        return build if category_identity(build, base.edition) == base else None
+
+    def category(self, pool: ScopePool, identity: CategoryIdentity) -> CategoryCandidates | None:
+        """Build one exact category as a requested one, or None if no build qualifies."""
+        members = pool.bracket(identity.without_restrictions()).category(identity)
+        return None if members is None else self._make_category(members, requested=True)
+
+    def _make_category(self, members: CategoryMembers, *, requested: bool) -> CategoryCandidates:
+        first, restrictions = members.builds[0], members.restrictions
+        identity, edition = members.identity, members.identity.edition
         tags = tuple(sorted((*first.types, *restrictions), key=lambda tag: (tag.kind, tag.id)))
         dimensions: tuple[int, ...] = ()
         wiring = tuple(tag.title_tag() for tag in restrictions if tag.restriction_type == "wiring-placement")
@@ -423,37 +255,7 @@ class RecordPlanner:
             identity=identity,
             tags=tags,
             category_text=category_text,
-            candidates=tuple(item[0].candidate for item in items),
+            candidates=tuple(build.candidate for build in members.builds),
             dimensions=dimensions,
             requested=requested,
         )
-
-
-def category_identity(
-    source: CandidateBuild, edition: Edition, restrictions: Sequence[CandidateTag] = ()
-) -> CategoryIdentity:
-    """The category `source` competes in with `restrictions` chosen from its own."""
-    pattern_ids = tuple(sorted(tag.id for tag in source.types))
-    if source.kind in (BuildKind.ENTRANCE, BuildKind.UTILITY):
-        shape = PatternShape(pattern_ids, source.door_opening)
-    elif source.door is not None:
-        shape = DoorShape(source.door.size, source.door.orientation, pattern_ids)
-    elif source.extender is not None:
-        extender = source.extender
-        shape = ExtenderShape(
-            extender.length,
-            extender.orientation,
-            pattern_ids,
-            # Untyped extenders keep their legacy type name, or Regular, in the identity.
-            () if pattern_ids else tuple(name for name in extender.types if isinstance(name, str)) or ("Regular",),
-        )
-    else:
-        build_id = source.candidate.build_id
-        raise DataIntegrityError(
-            md_tr(
-                t"records-candidate-no-typed = Candidate {build_id!s} has no typed category facts.",
-            )
-        )
-    return CategoryIdentity(
-        shape, tuple(sorted(tag.id for tag in restrictions)), restriction_values(restrictions), edition
-    )

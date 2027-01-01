@@ -1,10 +1,11 @@
 """Computed titles of one category, before they are published."""
 
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from typing import Self, override
 
-from squid.core.records.application.candidates import CandidateBuild, CandidateTag
+from squid.core.records.application.candidates import CandidateTag
+from squid.core.records.application.computation.brackets import CategoryMembers
 from squid.core.records.domain import Candidate, FormattedTitle, Ranking, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_comparison import DoorComparison
@@ -35,10 +36,6 @@ class CategoryCandidates:
         return (RecordCriterion.SMALLEST,) if self.per_tile else record_criteria(self.identity.kind)
 
 
-type CategoryMembers = Sequence[tuple[CandidateBuild, tuple[CandidateTag, ...]]]
-"""The builds in one category, each with the restrictions it qualifies with."""
-
-
 class CategoryTable(Mapping[CategoryIdentity, CategoryCandidates]):
     """A scope's categories, each built from its members when first read.
 
@@ -63,7 +60,7 @@ class CategoryTable(Mapping[CategoryIdentity, CategoryCandidates]):
         """The builds in `identity`, without building it."""
         if (built := self._built.get(identity)) is not None:
             return (candidate.build_id for candidate in built.candidates)
-        return (source.candidate.build_id for source, _ in self._members[identity])
+        return (build.candidate.build_id for build in self._members[identity].builds)
 
     @override
     def __getitem__(self, identity: CategoryIdentity) -> CategoryCandidates:

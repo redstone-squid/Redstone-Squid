@@ -90,6 +90,8 @@ causes an individual catalogue record to exist.
    All-time is one more release group. It lists the categories to rank: every
    category the changes can affect in any release group, ranked in every release group.
    Correcting a Java door from 3×3 to 4×4 affects both openings.
+   Categories come from [brackets](../squid/core/records/application/computation/brackets.py): the builds that
+   compete at one size, or across all sizes for multi-size records, before restrictions narrow them.
 3. The computation ranks each release group once and
    [merges identical outcomes across releases](../squid/core/records/application/computation/release_history.py)
    into each record's timeline.
