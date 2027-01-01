@@ -145,11 +145,11 @@ class SmallestRegionAnalysis:
 
 @dataclass(frozen=True, slots=True)
 class RegionLimits:
-    candidates: int = 32
+    candidates: int = 256
     domain_pieces: int = 128
     period: int = 128
     regions: int = 4096
-    arithmetic_steps: int = 50_000
+    arithmetic_steps: int = 200_000
 
 
 DEFAULT_REGION_LIMITS = RegionLimits()

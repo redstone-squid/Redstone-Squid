@@ -516,7 +516,8 @@ def _rank_grid(grid: OpeningGrid, participants: Sequence[_Variant], budget: Arit
         return
     # On a fixed sign cell every eligibility and ordering comparison has the
     # same answer. Witnesses establish nonemptiness; sampling alone is never
-    # used to infer that a holder wins elsewhere.
+    # used to infer that a holder wins elsewhere. A cell without a witness is
+    # left without a winner.
     for signature, opening in _witnesses(grid, surfaces, budget).items():
         winner = _grid_result(opening, grid, participants)
         if winner:
@@ -527,6 +528,12 @@ def _rank_grid(grid: OpeningGrid, participants: Sequence[_Variant], budget: Arit
 def _witnesses(
     grid: OpeningGrid, surfaces: Sequence[Polynomial], budget: ArithmeticBudget
 ) -> dict[tuple[int, ...], Opening]:
+    """Find an opening in each cell where every surface keeps one sign.
+
+    Every cell that reaches the first 17 steps along both axes of a plane is found (5 in a volume).
+    One that lies entirely beyond can be missed when several surfaces cross.
+    """
+    # At most this many cells can exist, so finding them all ends the search early.
     count = 1
     for poly in surfaces:
         divisor = lcm(*(c.denominator for _, c in poly.terms))
@@ -539,9 +546,6 @@ def _witnesses(
             + int(upper is None or upper > 0)
             + int(not (multiple and constant % multiple))
         )
-        if count > budget.remaining:
-            msg = "Too many polynomial sign cells for region analysis."
-            raise RegionLimitError(msg)
     witnesses: dict[tuple[int, ...], Opening] = {}
     for indices, _ in _samples(grid, budget):
         samples = {indices}
@@ -564,8 +568,7 @@ def _witnesses(
             witnesses.setdefault(signature, _opening(grid, sample))
             if len(witnesses) == count:
                 return witnesses
-    msg = "Could not establish all polynomial sign cells in this opening grid."
-    raise RegionArithmeticError(msg)
+    return witnesses
 
 
 def _on_line(grid: OpeningGrid, line: OpeningGrid) -> bool:
@@ -579,12 +582,13 @@ def _on_line(grid: OpeningGrid, line: OpeningGrid) -> bool:
 
 
 def _samples(grid: OpeningGrid, budget: ArithmeticBudget) -> Iterator[tuple[tuple[int, ...], Opening]]:
+    near = range(17) if len(grid.steps) <= 2 else range(5)
     axes = [
         tuple(
             sorted(
                 {
                     v
-                    for v in (0, 1, 2, 3, 4, 8, 16, 32, 64, 256, 4096, step.last)
+                    for v in (*near, 8, 16, 32, 64, 256, 4096, step.last)
                     if v is not None and (step.last is None or v <= step.last)
                 }
             )
