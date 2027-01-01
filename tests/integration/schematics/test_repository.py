@@ -26,7 +26,7 @@ from squid.core.schematics.application.duplicates import DuplicateScope
 from squid.core.schematics.application.jobs import SchematicJobService, VideoListFilters
 from squid.core.schematics.application.preview_storage import SchematicPreviewStorage
 from squid.core.schematics.application.storage import SchematicStorageService
-from squid.core.schematics.domain.doors.detection import ControlUse, DoorCycle
+from squid.core.schematics.domain.doors.detection import DoorCycle
 from squid.core.schematics.domain.models import (
     ANALYSIS_SCHEMA_VERSION,
     FingerprintPreset,
@@ -34,6 +34,7 @@ from squid.core.schematics.domain.models import (
     SchematicLicense,
     SchematicVisibility,
 )
+from squid.core.schematics.domain.simulation import ControlUse
 from squid.core.schematics.models import SchematicJob
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER

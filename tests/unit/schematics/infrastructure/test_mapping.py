@@ -5,7 +5,8 @@ from collections.abc import Callable
 import pytest
 
 from squid.core.errors import DataIntegrityError
-from squid.core.schematics.domain.doors.detection import ControlUse, DoorCycle
+from squid.core.schematics.domain.doors.detection import DoorCycle
+from squid.core.schematics.domain.simulation import ControlUse
 from squid.core.schematics.infrastructure.mapping import door_cycle_to_json, to_row_values, to_stored_schematic
 from squid.core.schematics.models import BuildSchematic
 

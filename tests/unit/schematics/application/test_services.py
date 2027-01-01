@@ -25,13 +25,14 @@ from squid.core.schematics.application import (
     SkippedRender,
 )
 from squid.core.schematics.application.duplicates import DuplicateDetectionPolicy
-from squid.core.schematics.domain.doors.detection import ControlUse, DoorCycle, DoorDetection
+from squid.core.schematics.domain.doors.detection import DoorCycle, DoorDetection
 from squid.core.schematics.domain.models import (
     SchematicFormat,
     SchematicLicense,
     SchematicLimits,
     SchematicVisibility,
 )
+from squid.core.schematics.domain.simulation import ControlUse
 from squid.core.schematics.domain.values import VerifiedResourcePack
 from squid.core.schematics.errors import (
     DecompressionBudgetExceededError,

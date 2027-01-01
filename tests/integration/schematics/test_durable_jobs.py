@@ -20,8 +20,9 @@ from squid.core.persistence.base import Base
 from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.jobs import ClaimedSchematicJob, SchematicJobService
 from squid.core.schematics.application.video import VideoRenderRequest
-from squid.core.schematics.domain.doors.detection import ControlUse, DoorCycle, DoorDetection
+from squid.core.schematics.domain.doors.detection import DoorCycle, DoorDetection
 from squid.core.schematics.domain.models import AutostackLattice, FingerprintPreset, SchematicFormat, SchematicLimits
+from squid.core.schematics.domain.simulation import ControlUse
 from squid.core.schematics.domain.values import VerifiedResourcePack
 from squid.core.schematics.errors import InvalidSchematicError
 from squid.core.schematics.infrastructure import wire

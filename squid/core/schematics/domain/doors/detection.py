@@ -8,6 +8,7 @@ from typing import Literal
 
 from squid.core.schematics.domain.doors.hallway import AXES, Hallway, Point, Seal, World, closing_panels, hallways
 from squid.core.schematics.domain.doors.patterns import PatternMatch, matches
+from squid.core.schematics.domain.simulation import ControlUse, Movement
 from squid.core.schematics.domain.values import Vector3
 
 MAX_WORLD_VOLUME = 250_000
@@ -99,23 +100,6 @@ class DoorCandidate:
             disputed_blocks=tuple(sorted(disputed)),
             framed=framed,
         )
-
-
-@dataclass(frozen=True, slots=True)
-class ControlUse:
-    """One press of a lever or button, `tick` game ticks after the schematic is loaded."""
-
-    tick: int
-    position: Vector3
-
-
-@dataclass(frozen=True, slots=True)
-class Movement:
-    """A block that a piston moved. `landed` counts game ticks from the control's use."""
-
-    source: Vector3
-    target: Vector3
-    landed: int
 
 
 @dataclass(frozen=True, slots=True)

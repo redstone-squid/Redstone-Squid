@@ -13,8 +13,8 @@ import anyio
 import pytest
 
 from squid.config import SchematicConfig
-from squid.core.schematics.domain.doors.detection import ControlUse
 from squid.core.schematics.domain.models import FingerprintPreset, SchematicFormat, SchematicLimits
+from squid.core.schematics.domain.simulation import ControlUse
 from squid.core.schematics.errors import (
     AmbiguousSimulationInputError,
     InvalidSchematicError,

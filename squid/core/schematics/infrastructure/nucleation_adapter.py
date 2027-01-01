@@ -29,10 +29,8 @@ from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.video import VideoRenderRequest
 from squid.core.schematics.domain.doors.detection import (
     MAX_WORLD_VOLUME,
-    ControlUse,
     DoorCycle,
     DoorDetection,
-    Movement,
     detect_cycle,
 )
 from squid.core.schematics.domain.formats import sniff_schematic_format
@@ -52,6 +50,7 @@ from squid.core.schematics.domain.models import (
     Vector3,
     VersionLossEntry,
 )
+from squid.core.schematics.domain.simulation import ControlUse, Movement
 from squid.core.schematics.domain.values import VerifiedResourcePack
 from squid.core.schematics.errors import (
     AmbiguousSimulationInputError,
@@ -265,37 +264,80 @@ def _render_config(request: RenderRequest) -> Any:
     return config
 
 
-def _tick_simulation(schematic: nucleation.Schematic, origin: Vector3) -> nucleation.TickSimulation:
-    try:
-        return nucleation.TickSimulation.from_schematic(
-            schematic,
-            nucleation.TickSettleMode.InWorld,
-            *origin,
-            "",
-        )
-    except Exception as exc:
-        detail = _optional_engine_evidence(nucleation.TickSimulation.last_error_detail, "tick error")
-        msg = detail or str(exc) or "The tick engine could not load this schematic."
-        raise InvalidSchematicError(
-            context={"engine_error": msg},
-            developer_action="Inspect the schematic worker logs for the native tick-engine rejection.",
-        ) from exc
+class _SchematicRun:
+    """A schematic running in the tick engine, addressed by the positions in its file.
 
+    The engine counts positions from the schematic's lowest corner, including for regions with
+    negative coordinates. That corner is also where the build stands in the simulated world,
+    because redstone dust updates its neighbours in an order that depends on position.
+    """
 
-def _world_snapshot(simulation: nucleation.TickSimulation, origin: Vector3) -> dict[Vector3, str]:
-    """Translate simulation-local block positions back into the uploaded schematic."""
-    ox, oy, oz = origin
-    rows = _engine_json(simulation.world_snapshot_json(), _SNAPSHOT_WIRE, "simulation snapshot")
-    return {(row.pos[0] + ox, row.pos[1] + oy, row.pos[2] + oz): row.state for row in rows}
+    def __init__(self, schematic: nucleation.Schematic, origin: Vector3) -> None:
+        self._origin = origin
+        try:
+            self._simulation = nucleation.TickSimulation.from_schematic(
+                schematic, nucleation.TickSettleMode.InWorld, *origin, ""
+            )
+        except Exception as exc:
+            detail = _optional_engine_evidence(nucleation.TickSimulation.last_error_detail, "tick error")
+            msg = detail or str(exc) or "The tick engine could not load this schematic."
+            raise InvalidSchematicError(
+                context={"engine_error": msg},
+                developer_action="Inspect the schematic worker logs for the native tick-engine rejection.",
+            ) from exc
+
+    @property
+    def tick(self) -> int:
+        return self._simulation.tick_count()
+
+    @property
+    def met_unsupported_contact(self) -> bool:
+        """Whether a retracting piston touched an entity, which the engine does not model."""
+        return self._simulation.piston_retract_contacts() > 0
+
+    def local(self, position: Vector3) -> Vector3:
+        """Count a file position from the schematic's lowest corner, as the engine does."""
+        ox, oy, oz = self._origin
+        return position[0] - ox, position[1] - oy, position[2] - oz
+
+    def in_file(self, local: Vector3) -> Vector3:
+        ox, oy, oz = self._origin
+        return local[0] + ox, local[1] + oy, local[2] + oz
+
+    def snapshot(self) -> dict[Vector3, str]:
+        """The state of every block except air."""
+        rows = _engine_json(self._simulation.world_snapshot_json(), _SNAPSHOT_WIRE, "simulation snapshot")
+        return {self.in_file(row.pos): row.state for row in rows}
+
+    def rest(self, budget: int) -> bool:
+        """Run until nothing is scheduled, returning whether that took at most `budget` ticks."""
+        return self._simulation.run_until_quiescent(budget)
+
+    def use(self, position: Vector3) -> ControlUse:
+        """Right-click a lever or button."""
+        use = ControlUse(self.tick, position)
+        self._simulation.use_block(*self.local(position))
+        return use
+
+    def record_until_rest(self, budget: int) -> list[Movement] | None:
+        """Run until nothing is scheduled, returning every piston movement, or None if it outlasts the budget."""
+        started = self.tick
+        landed: dict[tuple[Vector3, Vector3, int], int] = {}
+        for _ in range(budget):
+            self._simulation.step()
+            for block in _engine_json(self._simulation.moving_blocks_json(), _MOVING_WIRE, "moving blocks"):
+                # A piston that reverses early places its blocks before they were due to land.
+                landed[block.source, block.target, block.started] = min(block.lands, self.tick) - started
+            if self._simulation.is_quiescent():
+                return [
+                    Movement(self.in_file(source), self.in_file(target), ticks)
+                    for (source, target, _), ticks in landed.items()
+                ]
+        return None
 
 
 def detect_door(data: bytes, *, source_format: SchematicFormat, control: Vector3 | None = None) -> DoorDetection:
     """Operate one control twice to observe the two settled layouts of a door.
-
-    Native snapshots contain only non-air states. GameTest import subtracts the
-    schematic minimum on every axis, including for negative-coordinate regions.
-    Restore that offset before reporting any geometry. The origin supplied to
-    the engine controls world-position hashing.
 
     Each use gets a bounded settling interval. An unresolved control or an
     unfinished transition leaves the original static analysis available.
@@ -305,39 +347,34 @@ def detect_door(data: bytes, *, source_format: SchematicFormat, control: Vector3
     ox, oy, oz, xmax, ymax, zmax = bounds
     if (xmax - ox + 1) * (ymax - oy + 1) * (zmax - oz + 1) > MAX_WORLD_VOLUME:
         return DoorDetection(reason="Schematic exceeds the hallway search volume.")
-    origin = ox, oy, oz
-    simulation = _tick_simulation(schematic, origin)
-    budget = _SETTLE_TICKS
-    if not simulation.run_until_quiescent(budget):
+    run = _SchematicRun(schematic, (ox, oy, oz))
+    if not run.rest(_SETTLE_TICKS):
         return DoorDetection(reason="The starting state did not settle.")
-    initial = _world_snapshot(simulation, origin)
+    initial = run.snapshot()
     controls = [
-        _SnapshotBlock(pos=(x - ox, y - oy, z - oz), state=s)
-        for (x, y, z), s in initial.items()
-        if s.partition("[")[0].endswith((":lever", "_button"))
+        _SnapshotBlock(pos=run.local(position), state=state)
+        for position, state in initial.items()
+        if state.partition("[")[0].endswith((":lever", "_button"))
     ]
     if not controls:
         return DoorDetection(reason="No supported door control was found.")
-    chosen = None if control is None else (control[0] - ox, control[1] - oy, control[2] - oz)
     try:
-        local = _resolve_simulation_input(schematic, controls, chosen)
+        chosen = _resolve_simulation_input(schematic, controls, None if control is None else run.local(control))
     except AmbiguousSimulationInputError:
         if control is not None:
             raise
         return DoorDetection(reason="Several possible door controls were found.")
-    position = (local[0] + ox, local[1] + oy, local[2] + oz)
     uses: list[ControlUse] = []
     movements: list[list[Movement]] = []
     endpoints: list[dict[Vector3, str]] = []
     for _ in range(2):
-        uses.append(ControlUse(simulation.tick_count(), position))
-        simulation.use_block(*local)
-        moved = _movements_until_settled(simulation, origin, budget)
+        uses.append(run.use(run.in_file(chosen)))
+        moved = run.record_until_rest(_SETTLE_TICKS)
         if moved is None:
             return DoorDetection(reason="The input cycle did not settle.")
         movements.append(moved)
-        endpoints.append(_world_snapshot(simulation, origin))
-    if simulation.piston_retract_contacts():
+        endpoints.append(run.snapshot())
+    if run.met_unsupported_contact:
         return DoorDetection(reason="The engine reported unsupported piston/entity contacts.")
     actuated, returned = endpoints
     if initial == actuated:
@@ -367,31 +404,6 @@ def detect_door(data: bytes, *, source_format: SchematicFormat, control: Vector3
     if audit.missing_total or not all(movements) or not repeats:
         return door
     return replace(door, cycle=DoorCycle.measure((uses[0], uses[1]), (movements[0], movements[1]), door.candidates))
-
-
-def _movements_until_settled(
-    simulation: nucleation.TickSimulation, origin: Vector3, budget: int
-) -> list[Movement] | None:
-    """Run until the circuit rests, returning every piston movement, or None if it outlasts the budget."""
-    ox, oy, oz = origin
-    started = simulation.tick_count()
-    landed: dict[tuple[Vector3, Vector3, int], int] = {}
-    for _ in range(budget):
-        simulation.step()
-        tick = simulation.tick_count()
-        for block in _engine_json(simulation.moving_blocks_json(), _MOVING_WIRE, "moving blocks"):
-            # A piston that reverses early places its blocks before they were due to land.
-            landed[block.source, block.target, block.started] = min(block.lands, tick) - started
-        if simulation.is_quiescent():
-            return [
-                Movement(
-                    (source[0] + ox, source[1] + oy, source[2] + oz),
-                    (target[0] + ox, target[1] + oy, target[2] + oz),
-                    ticks,
-                )
-                for (source, target, _), ticks in landed.items()
-            ]
-    return None
 
 
 def autostack(data: bytes, *, lattice: AutostackLattice, counts: tuple[int, ...]) -> bytes:
