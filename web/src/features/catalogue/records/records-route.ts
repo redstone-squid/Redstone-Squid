@@ -1,5 +1,5 @@
 import {
-  BUILD_KINDS,
+  RANKED_KINDS,
   catalogueFilterQuery,
   filterFields,
   readCatalogueFilters,
@@ -43,7 +43,7 @@ const openingRecord = defineDynamicRoute(
 );
 const multiSizeRecord = defineDynamicRoute("/records/:edition/spans/:id");
 const recordReport = defineDynamicRoute("/records/:edition/:id/report");
-export const RECORD_KINDS = ["all", ...BUILD_KINDS] as const;
+export const RECORD_KINDS = ["all", ...RANKED_KINDS] as const;
 type RecordsKind = (typeof RECORD_KINDS)[number];
 const changes = defineDynamicRoute("/records/:edition/changes", {
   kind: oneOf(RECORD_KINDS),

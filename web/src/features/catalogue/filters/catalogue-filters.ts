@@ -19,12 +19,25 @@ export const BUILD_KINDS = [
   "door",
   "entrance",
   "extender",
+  "flying_machine",
   "utility",
 ] as const satisfies readonly BuildKind[];
 
-/** The tab for `kind`, or null when it has none. */
+/** The kinds that have records, in tab order. */
+export const RANKED_KINDS = [
+  "door",
+  "entrance",
+  "extender",
+  "utility",
+] as const satisfies readonly BuildKind[];
+
+/** The builds page's tab for `kind`, or null when it has none. */
 export const kindTab = (kind: BuildKind | null) =>
   BUILD_KINDS.find((each) => each === kind) ?? null;
+
+/** The records page's tab for `kind`, or null when it has none. */
+export const recordKindTab = (kind: BuildKind | null) =>
+  RANKED_KINDS.find((each) => each === kind) ?? null;
 
 /** Door types in choice order. */
 export const DOOR_TYPES = ["Door", "Skydoor", "Trapdoor"] as const;
@@ -72,7 +85,7 @@ export function measurementsFor(kind: BuildKind | "all") {
       ? [...ENTRANCE_SPEED, ...EXTENDER_SPEED]
       : kind === "extender"
         ? EXTENDER_SPEED
-        : kind === "utility"
+        : kind === "utility" || kind === "flying_machine"
           ? []
           : ENTRANCE_SPEED;
   return { size: kind === "extender" ? EXTENDER_SIZE : SIZE, speed };

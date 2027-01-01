@@ -1,4 +1,4 @@
-import { kindTab } from "@/features/catalogue/filters/catalogue-filters";
+import { recordKindTab } from "@/features/catalogue/filters/catalogue-filters";
 import type { CategorySearch, RecordRelease } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import { buildKindLabel, doorOrientationLabel } from "@/locales/vocabulary.gen";
@@ -9,7 +9,7 @@ import { recordsRoute, restrictionQuery } from "@/features/catalogue/records/rec
 
 // Every dimension of the category becomes a filter the visitor can remove.
 const categoryQuery = (search: CategorySearch) => ({
-  kind: kindTab(search.category),
+  kind: recordKindTab(search.category),
   opening: search.opening ?? undefined,
   door_type: search.door_orientation == null ? undefined : lowercase(search.door_orientation),
   direction: search.extender_direction == null ? undefined : lowercase(search.extender_direction),

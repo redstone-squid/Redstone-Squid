@@ -12,6 +12,7 @@ import {
 } from "@/features/catalogue/builds/builds-route";
 import {
   kindTab,
+  recordKindTab,
   ATTACHMENTS,
   MEASUREMENTS,
   type Bound,
@@ -128,7 +129,7 @@ export function listingHref(filter: ListingFilter): string {
         sort: buildSort(filter),
       },
     });
-  const kind = kindTab(filter.kind) ?? "all";
+  const kind = recordKindTab(filter.kind) ?? "all";
   const series = kind !== "all" && filter.view === "series";
   const criteria = CRITERION_COLUMNS.filter((criterion) =>
     filter.record_criteria.includes(criterion),
