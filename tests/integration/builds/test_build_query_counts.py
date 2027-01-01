@@ -21,10 +21,10 @@ from tests.support.releases import declared
 
 # Keep the budget independent of page size; fixture data exercises related creator and version loads.
 # Category columns load in one extra query per category on the page; the fixtures use only `OtherBuild`.
-# Compatible releases, compatibility reports and the release catalogue that collapses releases
+# Entries in other catalogues, compatible releases, compatibility reports and the release catalogue that collapses releases
 # into ranges each load in one query for the whole page; the catalogue is a fingerprint check
 # once the process holds a copy, which `_seed` arranges.
-_EXPECTED_PAGE_QUERIES = 12
+_EXPECTED_PAGE_QUERIES = 13
 
 
 async def _seed(session_factory: async_sessionmaker[AsyncSession], count: int) -> tuple[int, list[int]]:

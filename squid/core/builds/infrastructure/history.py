@@ -302,7 +302,7 @@ class BuildHistoryQueries:
             )
         fields |= {name: cast(JsonValue, sorted(map(str, values))) for name, values in names.items()}
         doors = snapshot.get("doors")
-        return fields | {
+        details: dict[str, JsonValue] = {
             "door_expansion": doors.get("expansion") if isinstance(doors, dict) else None,
             "completion_date": build.get("completion_time"),
             "completion_evidence": build.get("completion_evidence"),
@@ -320,6 +320,7 @@ class BuildHistoryQueries:
             ],
             "media": build.get("retained_media_ids"),
         }
+        return fields | details
 
     async def list_history(
         self, build_id: int, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20

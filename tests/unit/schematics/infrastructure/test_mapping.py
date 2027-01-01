@@ -89,6 +89,7 @@ def test_valid_persisted_json_is_decoded_without_coercion() -> None:
     assert decoded.analysis.metrics.signs[0].text == "open"
     assert decoded.analysis.lattice is not None
     assert decoded.analysis.lattice.mode == "1d"
+    assert decoded.door_cycle is not None
     assert decoded.door_cycle == DoorCycle((ControlUse(0, (1, 2, 3)),), opening_time=6)
 
     assert to_row_values(decoded.analysis)["lattice"] == lattice()

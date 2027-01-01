@@ -199,7 +199,7 @@ async def _official_rows(session: AsyncSession) -> Sequence[TagDefinition]:
 
 
 async def export_official_tags(session: AsyncSession) -> list[OfficialTag]:
-    """Read the database's official tags as declarations, without traits or expansion kinds."""
+    """Read the database's official tags as declarations, without block rules, traits or expansion kinds."""
     rows = await _official_rows(session)
     keys = {row.id: row.stable_key for row in rows}
     relations: dict[tuple[int, str], list[str]] = {}

@@ -919,7 +919,7 @@ OFFICIAL_TAGS = OfficialTags(
             blocks=Forbids(STICKY_PISTONS),
             rules_anchor="/rules#2.1.6-component-restrictions",
             opposite=("Sticky Pistons",),
-            aliases=("push only", "no sticky piston blocks"),
+            aliases=("no sticky piston blocks", "push only"),
             translations=(("zh-CN", "仅推动"),),
         ),
         OfficialTag(
