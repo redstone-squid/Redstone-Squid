@@ -409,7 +409,7 @@ class BuildTagVocabulary(Protocol):
     """Validate inferred names against recognized build metadata."""
 
     async def validate_restrictions(
-        self, restrictions: list[str], type: RestrictionTypeLiteral
+        self, restrictions: list[str], type: RestrictionTypeLiteral, kind: BuildKind | None = None
     ) -> tuple[list[str], list[str]]: ...
 
     async def validate_door_types(self, door_types: list[str]) -> tuple[list[str], list[str]]: ...
@@ -614,7 +614,9 @@ class BuildInferenceService:
         )
         for values, restriction_type, destination in restriction_fields:
             if values:
-                validations[destination] = partial(self._tags.validate_restrictions, values, restriction_type)
+                validations[destination] = partial(
+                    self._tags.validate_restrictions, values, restriction_type, inferred.category
+                )
 
         if inferred.door_type:
             validations["patterns"] = partial(self._tags.validate_door_types, inferred.door_type)

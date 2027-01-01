@@ -210,7 +210,7 @@ class SchematicSubmissionInference:
                             "patterns", patterns, "All candidate hallway interpretations share these patterns."
                         )
                     )
-        if supported := ComponentEvidence.measure(metrics).supported:
+        if supported := ComponentEvidence.measure(metrics, draft.snapshot.category).supported:
             options = await self._forms.options("approved_restrictions", draft.snapshot.category, locale=None)
             approved = {choice.value for choice in options.options}
             if keys := [key for key in supported if key in approved]:

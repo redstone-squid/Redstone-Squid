@@ -18,6 +18,7 @@ from squid.core.builds.application import (
 )
 from squid.core.builds.domain import DoorSpec, RestrictionTypeLiteral
 from squid.core.builds.domain.credits import CreditKind, CreditRole, ProviderIdentity, read_creditee
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.form import SubmissionOrigin, build_submission_manifest
 from squid.core.submissions.application.prefill import project_submission
 from squid.core.versions.domain import MinecraftVersion, VersionEntry
@@ -80,7 +81,7 @@ class FakeTags:
         return '{"component": ["No Observers"]}'
 
     async def validate_restrictions(
-        self, restrictions: list[str], type: RestrictionTypeLiteral
+        self, restrictions: list[str], type: RestrictionTypeLiteral, kind: BuildKind | None = None
     ) -> tuple[list[str], list[str]]:
         return [value for value in restrictions if value != "Mystery"], [
             value for value in restrictions if value == "Mystery"

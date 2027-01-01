@@ -78,7 +78,7 @@ class DraftEvidence:
                     if key in keys and (tag := OFFICIAL_TAGS.get(key))
                 )
         if measurements:
-            for key, block in ComponentEvidence.measure(measurements).conflicts.items():
+            for key, block in ComponentEvidence.measure(measurements, draft.snapshot.category).conflicts.items():
                 if key in keys and (tag := OFFICIAL_TAGS.get(key)):
                     conflicts.append((tag.name, block))
         return cls(measurements, matches, tuple(conflicts))

@@ -10,7 +10,53 @@ empty when the rules only name the restriction or the tier's criteria are missin
 """
 
 from squid.core.tags.domain import PatternGroup, RecordOperator, TagSemanticKind
+from squid.core.tags.domain.blocks import Forbids, NoEntities, OnlyWiring
 from squid.core.tags.domain.official import Expansion, OfficialFamily, OfficialTag, OfficialTags, Trait
+
+SLIME = frozenset({"slime_block"})
+HONEY = frozenset({"honey_block"})
+STICKY_PISTONS = frozenset({"sticky_piston"})
+GRAVITY = frozenset(
+    {
+        "sand",
+        "red_sand",
+        "gravel",
+        "suspicious_sand",
+        "suspicious_gravel",
+        "dragon_egg",
+        "anvil",
+        "chipped_anvil",
+        "damaged_anvil",
+        "scaffolding",
+        "pointed_dripstone",
+        *(
+            f"{colour}_concrete_powder"
+            for colour in [
+                "white",
+                "orange",
+                "magenta",
+                "light_blue",
+                "yellow",
+                "lime",
+                "pink",
+                "gray",
+                "light_gray",
+                "cyan",
+                "purple",
+                "blue",
+                "brown",
+                "green",
+                "red",
+                "black",
+            ]
+        ),
+    }
+)
+HOPPERS = frozenset({"hopper", "dropper"})
+CAULDRONS = frozenset({"cauldron", "water_cauldron", "lava_cauldron", "powder_snow_cauldron"})
+COMPARATOR = frozenset({"comparator"})
+TORCH_AND_DUST = frozenset({"redstone_wire", "redstone_torch", "redstone_wall_torch"})
+REDSTONE_BLOCK = frozenset({"redstone_block"})
 
 SEAMLESS = OfficialFamily(
     key="seamless",
@@ -778,6 +824,7 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
             description="the use of slime blocks is not permitted.",
+            blocks=Forbids(SLIME),
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=(
                 "no slime",
@@ -800,6 +847,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=3,
             record=RecordOperator.PRESENT,
             applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            blocks=Forbids(HONEY),
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=(
                 "Honey Blockless",
@@ -819,6 +867,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=4,
             record=RecordOperator.PRESENT,
             applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            blocks=Forbids(GRAVITY),
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=("Gravity Blockless", "Gravityblockless", "No Falling Blocks", "no sand", "sand-less", "sandless"),
             translations=(("zh-CN", "无重力方块"),),
@@ -832,6 +881,7 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
             description="No sticky surfaces including sticky pistons, slime blocks and honey blocks.",
+            blocks=Forbids(STICKY_PISTONS | SLIME | HONEY),
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=(
                 "sticky piston-less",
@@ -917,6 +967,7 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
             description="the use of observers is not permitted.",
+            blocks=Forbids(frozenset({"observer"})),
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=(
                 "no observer",
@@ -938,6 +989,7 @@ OFFICIAL_TAGS = OfficialTags(
             rank=13,
             record=RecordOperator.PRESENT,
             applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            blocks=Forbids(frozenset({"note_block"})),
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=(
                 "no note block",
@@ -971,6 +1023,7 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
             description="no use of entities, except block entities, falling block entities and item entities.",
+            blocks=NoEntities(),
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=("0 entities", "0 entity", "entity less", "entity-less", "Entityless", "no entity"),
             translations=(("zh-CN", "无实体"),),
@@ -1019,6 +1072,7 @@ OFFICIAL_TAGS = OfficialTags(
                 "only uses quartz-like blocks, layout (sticky) pistons, hoppers, droppers, and comparators. Any items "
                 "are allowed inside hoppers and droppers."
             ),
+            blocks=OnlyWiring(HOPPERS | COMPARATOR, distinctive=HOPPERS),
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "Zomba"),),
         ),
@@ -1031,6 +1085,7 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
             description="only uses quartz-like blocks, (sticky) pistons, cauldrons, and comparators.",
+            blocks=OnlyWiring(CAULDRONS | COMPARATOR, distinctive=CAULDRONS),
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "Zombi"),),
         ),
@@ -1043,6 +1098,7 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
             description="only uses quartz-like blocks, layout (sticky) pistons, redstone dust, and redstone torches.",
+            blocks=OnlyWiring(TORCH_AND_DUST, distinctive=TORCH_AND_DUST),
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "仅红石火把与红石粉"),),
         ),
@@ -1055,6 +1111,7 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
             description="only uses quartz-like blocks, (sticky) pistons, and redstone blocks.",
+            blocks=OnlyWiring(REDSTONE_BLOCK, distinctive=REDSTONE_BLOCK),
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=("RBO", "Redstone Blocks Only"),
             translations=(("zh-CN", "仅红石块"),),

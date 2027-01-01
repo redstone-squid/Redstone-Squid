@@ -19,6 +19,7 @@ from enum import StrEnum
 from functools import cached_property
 
 from squid.core.errors import ConfigurationError
+from squid.core.tags.domain.blocks import BlockRule
 from squid.core.tags.domain.models import PatternGroup, RecordOperator, TagSemanticKind, TagValueType
 from squid.core.versions.domain import Edition
 
@@ -80,6 +81,7 @@ class OfficialTag:
         family: The family whose tiers this restriction belongs to.
         orientation: Replaces the orientation in titles, as "Hipster" does for a floor hipster
             door. Only a trapdoor also replaces "Skydoor".
+        blocks: The rule that lets a schematic decide the tag, when its blocks alone can.
         archived: A retired tag. Its row stays so builds and links keep resolving.
     """
 
@@ -110,6 +112,7 @@ class OfficialTag:
     traits: frozenset[Trait] = field(default_factory=frozenset)
     expansion: Expansion | None = None
     orientation: str | None = None
+    blocks: BlockRule | None = None
     archived: bool = False
 
     def __post_init__(self) -> None:
@@ -183,16 +186,18 @@ class OfficialTags:
         return None if key is None else self._tags.get(key)
 
     def named(self, name: str) -> OfficialTag | None:
-        """Find a current tag by name or declared alias, ignoring case, spacing and hyphens."""
+        """Find a current tag by name, or else by declared alias, ignoring case, spacing and hyphens."""
         return self._names.get(_name_key(name))
 
     @cached_property
     def _names(self) -> dict[str, OfficialTag]:
         names: dict[str, OfficialTag] = {}
-        for tag in self._tags.values():
-            if not tag.archived:
-                for name in (tag.name, *tag.aliases):
-                    names.setdefault(_name_key(name), tag)
+        current = [tag for tag in self._tags.values() if not tag.archived]
+        for tag in current:
+            names.setdefault(_name_key(tag.name), tag)
+        for tag in current:
+            for alias in tag.aliases:
+                names.setdefault(_name_key(alias), tag)
         return names
 
     def has(self, key: str | None, trait: Trait) -> bool:

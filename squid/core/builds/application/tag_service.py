@@ -78,9 +78,12 @@ class BuildTagService:
             return await uow.build_tags.showcase_definitions(keys)
 
     async def validate_restrictions(
-        self, restrictions: list[str], type: RestrictionTypeLiteral
+        self, restrictions: list[str], type: RestrictionTypeLiteral, kind: BuildKind | None = None
     ) -> tuple[list[str], list[str]]:
-        """Resolve approved names and aliases, retaining unknown or ambiguous input."""
+        """Resolve approved names and aliases, retaining unknown or ambiguous input.
+
+        A name can mean different tags on different kinds of build, so pass `kind` if it is known.
+        """
         expanded: list[str] = []
         for value in restrictions:
             if re.fullmatch(r"(?:non|not)[ -]*loc(?:ational)?\s*/\s*dir(?:ectional)?", value.strip(), re.IGNORECASE):
@@ -89,7 +92,7 @@ class BuildTagService:
             else:
                 expanded.append(value)
         restrictions = expanded
-        resolution = await self.resolve_tags(build_kind=None, restrictions=restrictions, patterns=())
+        resolution = await self.resolve_tags(build_kind=kind, restrictions=restrictions, patterns=())
         return _validated_names(
             restrictions,
             [item.definition for item in resolution.assignments if item.definition.restriction_type == type],
