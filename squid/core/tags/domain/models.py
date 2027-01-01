@@ -29,13 +29,13 @@ class TagLink:
 
 
 class PatternGroup(StrEnum):
-    """Pattern sections in door rules order."""
+    """Pattern sections in listing order: modifiers first, as in titles, then the door rules' order."""
 
+    MODIFIER = "modifier"
     DOOR_BLOCK_ARRANGEMENT = "door_block_arrangement"
     DOOR_BLOCK_COMPOSITION = "door_block_composition"
     HALLWAY_ARRANGEMENT = "hallway_arrangement"
     HALLWAY_COMPOSITION = "hallway_composition"
-    MODIFIER = "modifier"
 
 
 class TagValueType(StrEnum):

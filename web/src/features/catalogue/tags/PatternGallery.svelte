@@ -18,12 +18,16 @@
 
   /**
    * Every pattern as a picture card, in the door rules' sections. Modifiers change another
-   * pattern, so a picture of one alone would mean nothing: they are rows that say what they do.
+   * pattern, so a picture of one alone would mean nothing: they come first, as rows that say what
+   * they do.
    */
   type Props = { patterns: TagSummary[]; q: string };
   let { patterns, q }: Props = $props();
 
   const sections = $derived(patternSections(patterns));
+  const firstPicture = $derived(
+    sections.find((section) => section.group !== "modifier")?.patterns[0],
+  );
   const href = (pattern: TagSummary) => patternRoute({ slug: pattern.slug }).href();
 </script>
 
@@ -34,7 +38,7 @@
     description={m.tagsPatternsDescription()}
     {q}
   />
-  {#each sections as section, index (section.group)}
+  {#each sections as section (section.group)}
     <Section
       title={section.group === "entrance" ? m.tagsEntrances() : patternGroupLabel(section.group)}
     >
@@ -50,10 +54,10 @@
         </List>
       {:else}
         <Layout as="ul" pattern="grid" min="card" gap="md">
-          {#each section.patterns as pattern, position (pattern.id)}
+          {#each section.patterns as pattern (pattern.id)}
             <Card as="li" padding="sm" title={pattern.name} href={href(pattern)}>
               {#snippet media()}
-                <PatternPicture {pattern} priority={index === 0 && position === 0} />
+                <PatternPicture {pattern} priority={pattern === firstPicture} />
               {/snippet}
               <Text size="sm" tone="muted">
                 {pattern.illustration == null && pattern.example != null

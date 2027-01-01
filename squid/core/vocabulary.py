@@ -85,13 +85,13 @@ RESTRICTION_TYPES: Mapping[RestrictionTypeLiteral, Text] = {
 }
 
 PATTERN_GROUPS: Mapping[PatternGroup, Text] = {
+    PatternGroup.MODIFIER: tr(t"vocabulary-pattern-group-modifier = Modifiers"),
     PatternGroup.DOOR_BLOCK_ARRANGEMENT: tr(
         t"vocabulary-pattern-group-door-block-arrangement = Door block arrangement"
     ),
     PatternGroup.DOOR_BLOCK_COMPOSITION: tr(t"vocabulary-pattern-group-door-block-composition = Door block material"),
     PatternGroup.HALLWAY_ARRANGEMENT: tr(t"vocabulary-pattern-group-hallway-arrangement = Hallway shape"),
     PatternGroup.HALLWAY_COMPOSITION: tr(t"vocabulary-pattern-group-hallway-composition = Hallway material"),
-    PatternGroup.MODIFIER: tr(t"vocabulary-pattern-group-modifier = Modifiers"),
 }
 
 RECORD_FACTS: Mapping[RecordFact, Text] = {

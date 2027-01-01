@@ -497,10 +497,10 @@ class TagAssignment(AuditTimestampsMixin, Base, kw_only=True, init=False):
         self.created_at = self.updated_at = Instant.now()
 
     @property
-    def listing_key(self) -> tuple[bool, int, str, int]:
-        """Sorts a build's tags the way they are listed."""
-        order = self.display_order
-        return order is None, order or 0, self.definition.normalized_name, self.definition.id
+    def listing_key(self) -> tuple[bool, int, bool, str, int]:
+        """Sorts a build's tags the way they are listed: pattern modifiers first, as in titles."""
+        order, tag = self.display_order, self.definition
+        return order is None, order or 0, tag.pattern_group != PatternGroup.MODIFIER, tag.normalized_name, tag.id
 
     @property
     def presentation_unit(self) -> UnitDefinition | None:

@@ -4181,9 +4181,9 @@ export type PatternExample = {
 /**
  * PatternGroup
  *
- * Pattern sections in door rules order.
+ * Pattern sections in listing order: modifiers first, as in titles, then the door rules' order.
  */
-export type PatternGroup = 'door_block_arrangement' | 'door_block_composition' | 'hallway_arrangement' | 'hallway_composition' | 'modifier';
+export type PatternGroup = 'modifier' | 'door_block_arrangement' | 'door_block_composition' | 'hallway_arrangement' | 'hallway_composition';
 
 /**
  * PatternIllustration

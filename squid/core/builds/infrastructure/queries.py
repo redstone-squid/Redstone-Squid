@@ -486,6 +486,7 @@ class PostgresBuildQueries:
                     TagDefinition.normalized_name,
                     TagDefinition.title_rank,
                     TagDefinition.semantic_kind,
+                    TagDefinition.pattern_group,
                     TagDefinition.restriction_type,
                     raiseload=True,
                 )

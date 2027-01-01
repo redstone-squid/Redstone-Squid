@@ -52,11 +52,11 @@
       "miscellaneous": "Miscellaneous"
     },
     "pattern_group": {
+      "modifier": "Modifiers",
       "door_block_arrangement": "Door block arrangement",
       "door_block_composition": "Door block material",
       "hallway_arrangement": "Hallway shape",
-      "hallway_composition": "Hallway material",
-      "modifier": "Modifiers"
+      "hallway_composition": "Hallway material"
     },
     "record_fact": {
       "completion_at": "Completion date",
@@ -269,11 +269,11 @@
       "miscellaneous": "其他"
     },
     "pattern_group": {
+      "modifier": "修饰",
       "door_block_arrangement": "门方块排列",
       "door_block_composition": "门方块材质",
       "hallway_arrangement": "走廊形状",
-      "hallway_composition": "走廊材质",
-      "modifier": "修饰"
+      "hallway_composition": "走廊材质"
     },
     "record_fact": {
       "completion_at": "完成日期",

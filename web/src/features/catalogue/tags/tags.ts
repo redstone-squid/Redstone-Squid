@@ -4,8 +4,8 @@ import * as m from "@/locales/messages.gen";
 import { buildKindLabel } from "@/locales/vocabulary.gen";
 
 /**
- * How the pattern and restriction pages arrange tags: the door rules' sections, and restriction
- * families shown as one row of tiers.
+ * How the pattern and restriction pages arrange tags: pattern modifiers first, then the door
+ * rules' sections, and restriction families shown as one row of tiers.
  */
 
 type PatternSection = {
@@ -19,11 +19,11 @@ type RestrictionRow =
 type RestrictionSection = { type: string; rows: RestrictionRow[] };
 
 export const PATTERN_GROUPS = [
+  "modifier",
   "door_block_arrangement",
   "door_block_composition",
   "hallway_arrangement",
   "hallway_composition",
-  "modifier",
 ] as const satisfies PatternGroup[];
 
 // The door rules' order, which the API's restriction types don't carry.

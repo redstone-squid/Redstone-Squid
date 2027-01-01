@@ -87535,14 +87535,14 @@
       "PatternGroup": {
         "type": "string",
         "enum": [
+          "modifier",
           "door_block_arrangement",
           "door_block_composition",
           "hallway_arrangement",
-          "hallway_composition",
-          "modifier"
+          "hallway_composition"
         ],
         "title": "PatternGroup",
-        "description": "Pattern sections in door rules order."
+        "description": "Pattern sections in listing order: modifiers first, as in titles, then the door rules' order."
       },
       "PatternIllustration": {
         "properties": {
