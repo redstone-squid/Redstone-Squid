@@ -1,6 +1,6 @@
 """Compute and name door records that cover many openings, such as the smallest 3 high door at every width."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
@@ -114,17 +114,57 @@ def analyze_spans(sources: Sequence[CandidateBuild]) -> tuple[SpanAnalysis, ...]
     return tuple(analyses)
 
 
+class SpanAnalyses:
+    """Span comparisons kept from one batch to the next.
+
+    Comparing doors over a span is slow, and an edit changes few of the sets of doors compared.
+    Only what the latest batch used is kept. Used by one computation at a time.
+    """
+
+    def __init__(self) -> None:
+        self._facts: dict[object, int] = {}
+        self._kept: dict[tuple[int, ...], tuple[SpanAnalysis, ...]] = {}
+        self._used: dict[tuple[int, ...], tuple[SpanAnalysis, ...]] = {}
+
+    def start_batch(self) -> None:
+        """Forget comparisons the previous batch didn't use."""
+        self._kept, self._used = self._used, {}
+        used = {token for key in self._kept for token in key}
+        self._facts = {facts: token for facts, token in self._facts.items() if token in used}
+
+    def tokens(self, builds: Iterable[CandidateBuild]) -> dict[int, int]:
+        """Number each build by the facts a comparison reads, so that an edited build gets a new number."""
+        fresh = max(self._facts.values(), default=-1) + 1
+        tokens: dict[int, int] = {}
+        for build in builds:
+            token = self._facts.setdefault((build.candidate, build.formulas, build.door_opening), fresh)
+            tokens[build.candidate.build_id] = token
+            fresh += token == fresh
+        return tokens
+
+    def compare(self, sources: Sequence[CandidateBuild], tokens: Mapping[int, int]) -> tuple[SpanAnalysis, ...]:
+        """Return `analyze_spans(sources)`, from an earlier comparison of the same doors when there is one."""
+        key = tuple(tokens[source.candidate.build_id] for source in sources)
+        if (found := self._used.get(key)) is None:
+            found = self._used[key] = self._kept.get(key) or analyze_spans(sources)
+        return found
+
+
 def compute_multi_size_records(
-    pool: ScopePool, version_id: int | None, *, category_limit: int, formatter: TitleFormatter
+    pool: ScopePool,
+    version_id: int | None,
+    analyses: SpanAnalyses,
+    *,
+    category_limit: int,
+    formatter: TitleFormatter,
 ) -> Iterator[ComputedMultiSizeRecord]:
     """Compare doors over every span in each category an expandable door enters.
 
     Results that could not be proven are included, so that publication can keep the last ones that were.
     """
     limits = observed_limits(pool.builds)
+    tokens = analyses.tokens(pool.builds)
     for bracket in pool.brackets_across_sizes():
-        # Different restrictions often leave exactly the same builds.
-        analyzed: dict[tuple[int, ...], tuple[SpanAnalysis, ...]] = {}
         # Every door that describes a span brings its own categories, so the others add none.
         entrants = [build for build in bracket.builds if described_spans(build)]
         for members in bracket.categories(limits, max_size=category_limit, entrants=entrants):
@@ -132,10 +172,7 @@ def compute_multi_size_records(
             query = DoorRecordQuery.comparing(members.identity, version_id)
             if query is None:
                 break
-            ids = tuple(build.candidate.build_id for build in members.builds)
-            if ids not in analyzed:
-                analyzed[ids] = analyze_spans(members.builds)
-            for analysis in analyzed[ids]:
+            for analysis in analyses.compare(members.builds, tokens):
                 yield ComputedMultiSizeRecord.name(
                     analysis, query, version_id, members.builds[0].types, members.restrictions, formatter
                 )

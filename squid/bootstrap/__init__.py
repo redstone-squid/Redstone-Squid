@@ -143,6 +143,7 @@ from squid.core.posts.application import PostService
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.doors.any_opening import OpeningComparison, OpeningRecordService, OpeningSizes
 from squid.core.records.application.doors.queries import DoorRecordQueryService
+from squid.core.records.application.doors.spans import SpanAnalyses
 from squid.core.records.application.preview import CandidateCache
 from squid.core.records.application.queries import RecordListingCache
 from squid.core.reports.application import CatalogueReports
@@ -290,6 +291,10 @@ class Infrastructure:
     @cached_property
     def record_compute_limiter(self) -> anyio.CapacityLimiter:
         return anyio.CapacityLimiter(1)
+
+    @cached_property
+    def span_analyses(self) -> SpanAnalyses:
+        return SpanAnalyses()
 
     @cached_property
     def door_point_lookups(self) -> anyio.CapacityLimiter:

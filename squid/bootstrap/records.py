@@ -20,6 +20,7 @@ class RecordServices:
         return RecordComputationService(
             uow_factory=self.scope.uow_factory,
             compute_limiter=self.scope.infra.record_compute_limiter,
+            span_analyses=self.scope.infra.span_analyses,
             attempts=lambda attempt: self.scope.infra.open(attempt).records.computation,
             actor=self.scope.context.effective,
         )

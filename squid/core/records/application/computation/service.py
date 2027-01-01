@@ -19,7 +19,7 @@ from squid.core.records.application.computation.results import (
     ComputedRecordResult,
 )
 from squid.core.records.application.computation.snapshots import RecordSnapshot
-from squid.core.records.application.doors.spans import compute_multi_size_records
+from squid.core.records.application.doors.spans import SpanAnalyses, compute_multi_size_records
 from squid.core.records.application.inspection import RecordInspection
 from squid.core.records.application.ports import (
     RecomputeLease,
@@ -65,13 +65,16 @@ class RecordComputationService(RecordCalculator):
         category_limit: int = 8,
         compute_limiter: anyio.CapacityLimiter,
         attempts: Callable[[ActingContext], RecordComputationService] | None = None,
+        span_analyses: SpanAnalyses | None = None,
         actor: Actor,
     ) -> None:
+        """`span_analyses` carries comparisons over between services that share `compute_limiter`."""
         self._actor = actor
         self._attempts = attempts or (lambda _attempt: self)
         self._uow_factory = uow_factory
         super().__init__(formatter, category_limit)
         self._compute_limiter = compute_limiter
+        self._span_analyses = span_analyses or SpanAnalyses()
 
     async def rebuild(self, *, kinds: Sequence[BuildKind] = RECORD_KINDS) -> RebuildSummary:
         """Recompute and publish every record of `kinds`, without reporting drift."""
@@ -262,6 +265,8 @@ class RecordComputationService(RecordCalculator):
             keys = plan.keys if plan.keys is not None else ranked | {key for _, key in plan.snapshot.prior.live}
             affected.update((version, key) for version in plan.scopes for key in keys)
             expected.update((version, key) for version in plan.scopes for key in plan.expected_keys or ())
+        if any(plan.multi_size_scopes for plan in plans):
+            self._span_analyses.start_batch()
         record_rebuild_checkpoint("assembling release history")
         return ComputationBatch(
             rules_revision_id=snapshot.rules_revision_id,
@@ -278,6 +283,7 @@ class RecordComputationService(RecordCalculator):
                 for record in compute_multi_size_records(
                     plan.builds.scope(version_id),
                     version_id,
+                    self._span_analyses,
                     category_limit=self.planner.category_limit,
                     formatter=self._formatter,
                 )
