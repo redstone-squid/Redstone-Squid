@@ -207,7 +207,7 @@ class PostgresPreviewReader:
         kind = candidate.kind
         generation = await self._publication.input_generation(kind)
         snapshot = RecordSnapshot(
-            rules_revision_id=await self._settings.active_rules_revision_id(),
+            rules_revision_id=await self._settings.active_rules_revision_id(kind),
             kind=kind,
             # Few builds state every release they work in, so release records would mislead.
             version_ids=(None,),
@@ -244,7 +244,7 @@ class PostgresPreviewReader:
             candidate = await candidates.get(build_id)
             if candidate is not None:
                 snapshot = RecordSnapshot(
-                    rules_revision_id=await self._settings.active_rules_revision_id(),
+                    rules_revision_id=await self._settings.active_rules_revision_id(kind),
                     kind=kind,
                     version_ids=(release_id,),
                     sources=await _competitors(candidate, candidates, cache, generation),

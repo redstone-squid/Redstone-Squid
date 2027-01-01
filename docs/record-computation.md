@@ -29,8 +29,8 @@ those comparisons gives a different record, *smallest fastest*.
    Decide what missing measurements mean and how to break ties. Run
    `just test tests/unit/records/domain/test_ranking.py`.
 3. Check database constraints on stored criteria and [migrate](new-migration.md)
-   them if needed. Bump [RANKING_VERSION](../squid/core/records/infrastructure/settings.py)
-   when existing inputs can yield different results. Activation queues a rebuild.
+   them if needed. When existing inputs can yield different results, bump the
+   [ranking version](#which-rules-produced-a-record) of the kinds affected.
 4. Add the [translated label](../squid/core/vocabulary.py). Run `just generate`
    to update the API and website. Check publication with Docker using
    `just test tests/integration/records/test_public_listing.py`.
@@ -149,11 +149,12 @@ answer different questions:
 | Field | What it identifies | When to change it |
 | --- | --- | --- |
 | `rules_source_digest` | The rules source adopted for the catalogue | When adopting a new source. The original digest is pinned in code, independently of edits to [the rules guide](door-rules.md). |
-| `ranking_version` | The implementation of eligibility and winner selection | When the same builds can produce different results. |
+| `ranking_version` | The implementation of eligibility and winner selection | When the same builds can produce different results. [settings.py](../squid/core/records/infrastructure/settings.py) holds a shared version and optional ones for single kinds. |
 | `title_format_version` | The implementation that names records | When the same category and criterion can produce different catalogue wording. |
 
-Activating a different combination queues a full rebuild for each build kind.
-A build edit advances the input generation under the same rules revision.
+Each build kind has its own active combination. When a release changes it, the worker
+queues a full rebuild of that kind only. A build edit advances the input generation under
+the same rules revision.
 
 ## Publication
 

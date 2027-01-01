@@ -94,7 +94,7 @@ class RecordComputationService(RecordCalculator):
         builds = frozenset() if lease is None else lease.builds
         async with self._uow_factory() as uow:
             await uow.record_candidates.begin_computation()
-            revision = await uow.record_settings.active_rules_revision_id()
+            revision = await uow.record_settings.active_rules_revision_id(kind)
             publication = uow.record_publication
             releases = await publication.catalogue_releases(kind)
             sources = tuple(await uow.record_candidates.list_confirmed(kind))
@@ -319,7 +319,7 @@ class RecordComputationService(RecordCalculator):
         for _ in range(limit):
             async with self._uow_factory() as uow:
                 # New rules and newly catalogued releases queue their recomputes before anything is claimed.
-                await uow.record_settings.active_rules_revision_id()
+                await uow.record_settings.activate_rules()
                 await uow.record_settings.refresh_current_version()
                 lease = await uow.record_queue.claim(limit=_BATCH_SIZE)
                 await uow.commit()

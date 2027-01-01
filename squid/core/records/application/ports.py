@@ -160,9 +160,11 @@ class RecordVersionReader(Protocol):
 
 
 class RecordSettingsRepository(RecordVersionReader, Protocol):
-    """The active rules revision and release aliases."""
+    """Each kind's active rules revision, and release aliases."""
 
-    async def active_rules_revision_id(self) -> int: ...
+    async def activate_rules(self) -> None: ...
+
+    async def active_rules_revision_id(self, kind: BuildKind) -> int: ...
 
     async def set_version_alias(self, edition: Edition, name: str, version_id: int) -> RecordReleaseAlias: ...
 

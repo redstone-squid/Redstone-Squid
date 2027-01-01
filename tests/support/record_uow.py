@@ -84,7 +84,10 @@ class FakeRuns:
         self.completed: tuple[BuildKind, ...] = ()
         self.failed: tuple[BuildKind | None, str] | None = None
 
-    async def active_rules_revision_id(self) -> int:
+    async def activate_rules(self) -> None:
+        pass
+
+    async def active_rules_revision_id(self, kind: BuildKind) -> int:
         return 7
 
     async def catalogue_releases(self, kind: BuildKind) -> dict[int, str]:

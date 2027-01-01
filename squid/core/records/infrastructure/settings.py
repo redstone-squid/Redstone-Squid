@@ -1,6 +1,6 @@
 """Rules revision activation and record release aliases."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from re import fullmatch
 
 from sqlalchemy import exists, func, or_, select, update
@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import NotFoundError, ValidationError
 from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.records.application.read_models import RecordReleaseAlias
@@ -15,65 +16,94 @@ from squid.core.records.domain import RecordVersionShortcut
 from squid.core.records.domain.events import RecordAliasChanged
 from squid.core.records.domain.models import RECORD_KINDS, RecomputeTarget, RecordRelease
 from squid.core.records.infrastructure.queue import PostgresRecordQueue
-from squid.core.records.models import RecordRecomputeQueueItem, RecordVersionAlias, RulesRevision
+from squid.core.records.models import (
+    RecordInputGeneration,
+    RecordRecomputeQueueItem,
+    RecordVersionAlias,
+    RulesRevision,
+)
 from squid.core.records.timeline_models import TimelineCurrent, TimelineOutcome, in_scope
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
 RULES_SOURCE_DIGEST = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26a6ba9ac"
 
-RANKING_VERSION = "21"
+RANKING_VERSION = "20"
+"""Bump to recompute every kind, when ranking code that they share changes."""
+
+KIND_RANKING_VERSIONS: Mapping[BuildKind, str] = {BuildKind.FLYING_MACHINE: "1"}
+"""Add or bump a kind's version to recompute only that kind."""
 
 TITLE_FORMAT_VERSION = "9"
 
 
+def _ranking_version(kind: BuildKind) -> str:
+    own = KIND_RANKING_VERSIONS.get(kind)
+    return RANKING_VERSION if own is None else f"{RANKING_VERSION}.{own}"
+
+
 class PostgresRecordSettings:
-    """The active rules revision and the release aliases records are published at."""
+    """Each kind's active rules revision and the release aliases records are published at."""
 
     def __init__(self, active_session: Callable[[], AsyncSession], queue: PostgresRecordQueue) -> None:
         self._active_session = active_session
         self._queue = queue
 
-    async def active_rules_revision_id(self) -> int:
-        """Return the active rules revision, activating it and queuing full recomputes when needed."""
-        session = self._active_session()
-        current = select(RulesRevision).where(
-            RulesRevision.rules_source_digest == RULES_SOURCE_DIGEST,
-            RulesRevision.ranking_version == RANKING_VERSION,
-            RulesRevision.title_format_version == TITLE_FORMAT_VERSION,
-        )
+    async def activate_rules(self) -> None:
+        """Activate the rules of every kind, queuing a full recompute of each kind whose rules changed."""
+        active = await self._active_rules()
+        for kind in RECORD_KINDS:
+            if kind not in active:
+                await self.active_rules_revision_id(kind)
+
+    async def active_rules_revision_id(self, kind: BuildKind) -> int:
+        """Return the kind's rules revision, activating it and queuing a full recompute if its rules changed."""
+        if (active := (await self._active_rules()).get(kind)) is not None:
+            return active
         # Publications hold this lock until they commit, so take it only to activate. Whoever
         # publishes under the returned revision checks again that it is active.
-        rules_revision = await session.scalar(current)
-        if rules_revision is not None and rules_revision.activated_at is not None:
-            return rules_revision.id
+        session = self._active_session()
         await session.execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended("record-rules-revision-activation", 0)))
         )
-        rules_revision = await session.scalar(current.execution_options(populate_existing=True))
-        if rules_revision is not None and rules_revision.activated_at is not None:
-            return rules_revision.id
-
-        now = Instant.now()
-        if rules_revision is None:
+        if (active := (await self._active_rules()).get(kind)) is not None:
+            return active
+        version = _ranking_version(kind)
+        revision_id = await session.scalar(
+            select(RulesRevision.id).where(
+                RulesRevision.rules_source_digest == RULES_SOURCE_DIGEST,
+                RulesRevision.ranking_version == version,
+                RulesRevision.title_format_version == TITLE_FORMAT_VERSION,
+            )
+        )
+        if revision_id is None:
             rules_revision = RulesRevision(
                 rules_source_digest=RULES_SOURCE_DIGEST,
-                ranking_version=RANKING_VERSION,
+                ranking_version=version,
                 title_format_version=TITLE_FORMAT_VERSION,
-                activated_at=now,
             )
             session.add(rules_revision)
             await session.flush()
-        else:
-            rules_revision.activated_at = now
+            revision_id = rules_revision.id
         await session.execute(
-            update(RulesRevision)
-            .where(RulesRevision.id != rules_revision.id, RulesRevision.activated_at.is_not(None))
-            .values(activated_at=None)
+            update(RecordInputGeneration)
+            .where(RecordInputGeneration.build_kind == kind)
+            .values(rules_revision_id=revision_id)
         )
-        for kind in RECORD_KINDS:
-            await self._queue.enqueue(kind, RecomputeTarget.KIND, "rules_revision_activation")
-        return rules_revision.id
+        await self._queue.enqueue(kind, RecomputeTarget.KIND, "rules_revision_activation")
+        return revision_id
+
+    async def _active_rules(self) -> dict[BuildKind, int]:
+        """Return the active revision of each kind whose rules match this release."""
+        rows = await self._active_session().execute(
+            select(RecordInputGeneration.build_kind, RulesRevision.id, RulesRevision.ranking_version)
+            .join(RulesRevision, RulesRevision.id == RecordInputGeneration.rules_revision_id)
+            .where(
+                RulesRevision.rules_source_digest == RULES_SOURCE_DIGEST,
+                RulesRevision.title_format_version == TITLE_FORMAT_VERSION,
+            )
+        )
+        return {kind: id_ for kind, id_, version in rows if version == _ranking_version(kind)}
 
     async def set_version_alias(self, edition: Edition, name: str, version_id: int) -> RecordReleaseAlias:
         """Assign a custom alias and queue publication if its target changed."""

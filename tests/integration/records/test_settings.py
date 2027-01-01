@@ -50,7 +50,8 @@ async def test_pin_invalidates_every_kind_and_is_not_changed_by_fixed_publicatio
         current_id, other_id = current.id, other.id
 
     async with factory() as uow:
-        revision = await uow.record_settings.active_rules_revision_id()
+        await uow.record_settings.activate_rules()
+        revision = await uow.record_settings.active_rules_revision_id(BuildKind.DOOR)
         await uow.record_settings.refresh_current_version()
         leases = [await uow.record_queue.claim(limit=10)]
         await uow.commit()

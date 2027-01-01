@@ -103,7 +103,8 @@ async def test_publication_renames_quietly_and_reports_holder_changes(
     build_ids = await _doors(sessions, 5)
     records = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     batch = _batch(
-        await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True), build_ids
+        await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(BuildKind.DOOR), commit=True),
+        build_ids,
     )
 
     await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)
@@ -139,7 +140,8 @@ async def test_retirement_and_revival_keep_the_title(
     build_ids = await _doors(sessions, 2)
     records = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     batch = _batch(
-        await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True), build_ids
+        await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(BuildKind.DOOR), commit=True),
+        build_ids,
     )
     await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)
     record_id = await _record_id(sessions)
@@ -183,7 +185,8 @@ async def test_an_older_generation_cannot_replace_a_newer_publication(
     build_ids = await _doors(sessions, 2)
     records = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     batch = _batch(
-        await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True), build_ids
+        await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(BuildKind.DOOR), commit=True),
+        build_ids,
     )
     await transact(records, lambda uow: uow.record_publication.publish(replace(batch, input_generation=5)), commit=True)
 

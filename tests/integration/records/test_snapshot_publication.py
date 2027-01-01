@@ -192,7 +192,7 @@ async def test_source_edit_during_computation_survives_atomic_acknowledgement(
 
     # Isolate the door claim from the other work seeded by rule activation.
     async with factory() as uow:
-        await uow.record_settings.active_rules_revision_id()
+        await uow.record_settings.activate_rules()
         await uow.commit()
     async with sessions.begin() as session:
         await session.execute(

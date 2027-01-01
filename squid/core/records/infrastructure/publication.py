@@ -38,7 +38,6 @@ from squid.core.records.models import (
     RecordTitle,
     RecordTitleTag,
     RecordVersionAlias,
-    RulesRevision,
 )
 from squid.core.records.models import RecordDrift as RecordDriftRow
 from squid.core.records.timeline_models import Record, RecordCategory, TimelineCurrent, TimelineOutcome
@@ -226,8 +225,9 @@ class PostgresRecordPublication:
             select(func.pg_advisory_xact_lock_shared(func.hashtextextended("record-rules-revision-activation", 0)))
         )
         active_revision = await session.scalar(
-            select(RulesRevision.id).where(
-                RulesRevision.id == batch.rules_revision_id, RulesRevision.activated_at.is_not(None)
+            select(RecordInputGeneration.rules_revision_id).where(
+                RecordInputGeneration.build_kind == batch.kind,
+                RecordInputGeneration.rules_revision_id == batch.rules_revision_id,
             )
         )
         if active_revision is None:

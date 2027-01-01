@@ -105,6 +105,7 @@ class RulesRevision(Base, kw_only=True):
     """Manually advanced when eligibility or ranking changes."""
     title_format_version: Mapped[str] = mapped_column(Text, nullable=False)
     """Manually advanced when catalogue title generation changes."""
+    # Only the release before `RecordInputGeneration.rules_revision_id` uses this. Drop it in a later release.
     activated_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
     created_at: Mapped[Instant] = mapped_column(
         InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now
@@ -272,6 +273,12 @@ class RecordInputGeneration(Base, kw_only=True):
     build_kind: Mapped[BuildKind] = mapped_column(StrEnumText(BuildKind), primary_key=True)
     frontier_baselined: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     generation: Mapped[int] = mapped_column(BigInteger, nullable=False, default=1, server_default=text("1"))
+    rules_revision_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("rules_revisions.id", name="record_input_generations_rules_revision_id_fkey", ondelete="RESTRICT"),
+        default=None,
+        comment="The rules that the kind's records are published under.",
+    )
 
 
 class ComputationRun(Base, kw_only=True):

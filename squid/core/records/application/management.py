@@ -163,7 +163,7 @@ class RecordService:
         category = self._computation.planner.category(pool, identity)
         if category is None:
             raise NoMatchingRecordCategoryError(kind=identity.kind.value, category=repr(identity))
-        rules_revision_id = await uow.record_settings.active_rules_revision_id()
+        rules_revision_id = await uow.record_settings.active_rules_revision_id(identity.kind)
         queued = await uow.record_publication.save_requested_category(
             rules_revision_id, identity, self._computation.format_record_titles(category)
         )
