@@ -10,14 +10,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from squid.core.builds.domain import DOOR_ORIENTATIONS, EXTENDER_DIRECTIONS
+from squid.core.catalogue.domain.titles import TitleSection, TitleToken
 from squid.core.records.application.read_models import RecordVariant, RecordVariants
 from squid.core.records.domain import RecordCriterion
+from squid.core.records.domain.flights import Flight
 from squid.core.records.infrastructure.reads import criterion_tabs, current_rows
 from squid.core.records.timeline_models import Record, RecordCategory, TimelineCurrent
 from squid.core.tags.domain import TagModerationStatus
 from squid.core.tags.models import TagDefinition, TagRelation
 
-_ORIENTATIONS = (*DOOR_ORIENTATIONS, *EXTENDER_DIRECTIONS)
+_ORIENTATIONS = tuple(dict.fromkeys((*DOOR_ORIENTATIONS, *EXTENDER_DIRECTIONS, *Flight)))
 
 
 class _Part(Enum):
@@ -110,7 +112,7 @@ async def record_variants(session: AsyncSession, record_id: int, scope: frozense
             if (size := each.category.door_size or str(each.category.extender_length or ""))
         ),
         orientations=tuple(
-            variant(each, orientation, orientation)
+            variant(each, orientation, TitleToken(orientation, TitleSection.ORIENTATION).label())
             for orientation in _ORIENTATIONS
             for each in changing(_Part.ORIENTATION)
             if each.category.door_type == orientation

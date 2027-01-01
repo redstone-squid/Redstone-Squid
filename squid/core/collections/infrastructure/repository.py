@@ -299,7 +299,14 @@ class PostgresCollectionRepository:
                     case RecordCriterion.SMALLEST | RecordCriterion.FASTEST_SMALLEST:
                         deciding = metrics.get("volume")
                     case RecordCriterion.FASTEST | RecordCriterion.SMALLEST_FASTEST:
-                        deciding = next((m for m in metrics.values() if m.unit == MetricUnit.GAME_TICKS), None)
+                        deciding = next(
+                            (
+                                m
+                                for m in metrics.values()
+                                if m.unit in (MetricUnit.GAME_TICKS, MetricUnit.BLOCKS_PER_SECOND)
+                            ),
+                            None,
+                        )
                 record_cards[key] = CollectionRecord(
                     name,
                     record.category.identity.edition,

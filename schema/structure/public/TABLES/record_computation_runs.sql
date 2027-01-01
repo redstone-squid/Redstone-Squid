@@ -6,7 +6,7 @@ CREATE TABLE public.record_computation_runs (
     completed_at timestamp with time zone DEFAULT now() NOT NULL,
     "full" boolean DEFAULT false NOT NULL,
     input_generation bigint NOT NULL,
-    CONSTRAINT record_computation_runs_build_kind_check CHECK ((build_kind = ANY (ARRAY['door'::text, 'entrance'::text, 'extender'::text, 'utility'::text])))
+    CONSTRAINT record_computation_runs_build_kind_check CHECK ((build_kind = ANY (ARRAY['door'::text, 'extender'::text, 'entrance'::text, 'utility'::text, 'flying_machine'::text])))
 );
 
 COMMENT ON TABLE public.record_computation_runs IS 'One published batch of one build kind; results and drift name the run that wrote them.';

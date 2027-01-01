@@ -35,6 +35,14 @@ those comparisons gives a different record, *smallest fastest*.
    to update the API and website. Check publication with Docker using
    `just test tests/integration/records/test_public_listing.py`.
 
+## Flying machines
+
+A flying machine enters one category for each [Flight](../squid/core/records/domain/flights.py) it
+can do, so a 2-way machine also competes with 1-way ones. Its speed can differ between them: where a
+category needs several directions, the slowest counts. *Smallest* breaks ties by speed and *fastest*
+by volume, because many machines share both. Slimeless, Push-only and No Entities are the only
+restrictions with their own categories.
+
 ## Tileable doors
 
 A tileable door competes with other tileable doors by the volume of one tile, and only for

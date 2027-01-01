@@ -15,9 +15,11 @@ from squid.bot.routes import AppNode, AppRequest
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.builds.domain.models import BuildKind
+from squid.core.catalogue.domain.title_terms import TITLE_TERMS
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application import RecordMissingFacts, RecordNameDiagnostic
-from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape, PatternShape
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape, FlightShape, PatternShape
+from squid.core.records.domain.flights import Flight
 from squid.core.records.domain.models import RECORD_KINDS
 from squid.core.suggestions.domain import Suggestion
 from squid.core.versions.domain import Edition
@@ -285,7 +287,12 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
         if form.orientation in ("Utility", "Entrance") and (not ids or len(ids) != len(patterns)):
             await event.notice(tr(t"records-need-pattern = Enter the pattern IDs for this category."))
             return
-        if form.orientation == "Utility":
+        if form.orientation in Flight.__members__:
+            if size or patterns:
+                await event.notice(tr(t"records-flight-no-size = Leave size and patterns blank for flying machines."))
+                return
+            shape = FlightShape(Flight[form.orientation])
+        elif form.orientation == "Utility":
             if size:
                 await event.notice(tr(t"records-utility-no-size = Leave size blank for utilities."))
                 return
@@ -376,6 +383,11 @@ class _LookupForm(ui.forms.Form[AppRequest]):
                 ("Upward", tr(t"records-form-upward = Upward extender")),
                 ("Downward", tr(t"records-form-downward = Downward extender")),
                 ("Horizontal", tr(t"records-form-horizontal = Horizontal extender")),
+                *(
+                    (flight.name, tr(t"records-form-flight = {direction} flying machine"))
+                    for flight in Flight
+                    for direction in (TITLE_TERMS["orientation"][flight.lower().replace("-", " ")],)
+                ),
             )
         ),
     )

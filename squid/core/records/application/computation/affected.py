@@ -22,7 +22,7 @@ categories that come out unchanged.
 from collections.abc import Collection, Iterable, Iterator
 
 from squid.core.records.application.candidates import CandidateBuild, serialize_category_value
-from squid.core.records.application.computation.brackets import CategoryMembers, ScopePool, category_identity
+from squid.core.records.application.computation.brackets import CategoryMembers, ScopePool, unrestricted_entries
 from squid.core.records.application.computation.snapshots import Limit, LiveGroup
 from squid.core.records.domain.categories import CategoryIdentity, CategoryShape
 from squid.core.versions.domain import Edition
@@ -112,10 +112,10 @@ def unheld_groups(groups: Iterable[LiveGroup], sources: Iterable[CandidateBuild]
             continue
         for edition in source.editions:
             build = source.for_edition(edition)
-            shape, values = category_identity(build, edition).shape, _limits_of(build)
+            entered, values = [base.shape for base in unrestricted_entries(build, edition)], _limits_of(build)
             for scope in scopes:
                 if scope is None or scope in build.version_ids:
-                    shapes.add((edition, scope, shape))
+                    shapes.update((edition, scope, shape) for shape in entered)
                     limits.update((edition, scope, limit) for limit in values)
     return [
         group

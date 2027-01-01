@@ -11,7 +11,7 @@ from squid.core.records.application.computation.brackets import (
     CategoryMembers,
     EditionBuilds,
     ScopePool,
-    category_identity,
+    unrestricted_entries,
 )
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.results import CategoryCandidates
@@ -22,7 +22,7 @@ from squid.core.records.application.restrictions import (
     restriction_choice_groups,
 )
 from squid.core.records.domain import TitleFormatter
-from squid.core.records.domain.categories import CategoryIdentity, PatternShape
+from squid.core.records.domain.categories import CategoryIdentity, FlightShape, PatternShape
 from squid.core.versions.domain import Edition
 
 
@@ -216,7 +216,7 @@ class RecordPlanner:
     def _at_size(build: CandidateBuild, base: CategoryIdentity) -> CandidateBuild | None:
         if build.formulas is not None:
             return family_at_category(build, base)
-        return build if category_identity(build, base.edition) == base else None
+        return unrestricted_entries(build, base.edition).get(base)
 
     def category(self, pool: ScopePool, identity: CategoryIdentity) -> CategoryCandidates | None:
         """Build one exact category as a requested one, or None if no build qualifies."""
@@ -238,6 +238,16 @@ class RecordPlanner:
                 None,
                 size=identity.shape.size,
                 patterns=tuple(tag.title_tag() for tag in first.types),
+                wiring=wiring,
+                animated=animated,
+                components=components,
+                miscellaneous=miscellaneous,
+            )
+        elif isinstance(identity.shape, FlightShape):
+            category_text = self._formatter.format_generic(
+                "Flying Machine",
+                orientation=identity.shape.orientation,
+                patterns=(),
                 wiring=wiring,
                 animated=animated,
                 components=components,

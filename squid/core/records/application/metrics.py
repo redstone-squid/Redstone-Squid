@@ -23,6 +23,7 @@ class MetricUnit(StrEnum):
     BLOCKS = "blocks"
     BLOCKS_PER_TILE = "blocks_per_tile"
     GAME_TICKS = "game_ticks"
+    BLOCKS_PER_SECOND = "blocks_per_second"
     DATE = "date"
     """An ISO 8601 date and time."""
 
@@ -31,12 +32,12 @@ class MetricUnit(StrEnum):
 class RecordMetric:
     """A holder measurement; `display` is rendered in the locale current at construction."""
 
-    value: int | str
+    value: int | float | str
     unit: MetricUnit
     display: str
 
     @classmethod
-    def render(cls, value: int | str, unit: MetricUnit) -> Self:
+    def render(cls, value: int | float | str, unit: MetricUnit) -> Self:
         if isinstance(value, str):
             moment = datetime.fromisoformat(value)
             display = tr(t"records-metric-date = {DATETIME(moment, date_style='medium', time_zone='UTC')}")
@@ -44,12 +45,14 @@ class RecordMetric:
             display = tr(t"records-metric-blocks = {NUMBER(value)} blocks")
         elif unit is MetricUnit.BLOCKS_PER_TILE:
             display = tr(t"records-metric-blocks-per-tile = {NUMBER(value)} blocks per tile")
+        elif unit is MetricUnit.BLOCKS_PER_SECOND:
+            display = tr(t"records-metric-speed = {NUMBER(value, maximum_fraction_digits=2)} b/s")
         else:
-            display = TimeUnit.for_timings([value]).text(value)
+            display = TimeUnit.for_timings([int(value)]).text(int(value))
         return cls(value, unit, display.resolve())
 
 
-def snapshot_values(kind: str, snapshot: Mapping[str, object]) -> Iterator[tuple[str, int | str, MetricUnit]]:
+def snapshot_values(kind: str, snapshot: Mapping[str, object]) -> Iterator[tuple[str, int | float | str, MetricUnit]]:
     """Yield the known measurements in a stored holder snapshot.
 
     Timings are stored as a vector in the kind's timing-method order; unknown
@@ -57,6 +60,8 @@ def snapshot_values(kind: str, snapshot: Mapping[str, object]) -> Iterator[tuple
     """
     if type(volume := snapshot.get("volume")) is int:
         yield "volume", volume, MetricUnit.BLOCKS_PER_TILE if snapshot.get("per_tile") else MetricUnit.BLOCKS
+    if isinstance(speed := snapshot.get("speed"), int | float):
+        yield "speed", speed, MetricUnit.BLOCKS_PER_SECOND
     if isinstance(timing := snapshot.get("timing"), list):
         for method, value in zip(timing_methods(kind), timing, strict=False):
             if type(value) is int:

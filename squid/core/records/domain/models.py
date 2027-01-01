@@ -5,6 +5,7 @@ from collections.abc import Collection
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
+from fractions import Fraction
 
 from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import ValidationError
@@ -41,6 +42,9 @@ class RecordCriterion(StrEnum):
             RecordCriterion.FASTEST_SMALLEST: volume + timing,
             RecordCriterion.SMALLEST_FASTEST: timing + volume,
         }
+        if kind is BuildKind.FLYING_MACHINE:
+            # Many machines share a speed, so size and speed break each other's ties.
+            metrics |= {RecordCriterion.SMALLEST: volume + timing, RecordCriterion.FASTEST: timing + volume}
         return (*metrics[self], RecordFact.COMPLETION_AT)
 
 
@@ -48,7 +52,7 @@ DOOR_SIZE_PATTERN = r"^[1-9][0-9]*x[1-9][0-9]*(x[1-9][0-9]*)?$"
 """A door opening size as record categories spell it, such as `3x3`, or `3x3x2` when deeper than 1."""
 
 
-RECORD_KINDS = tuple(kind for kind in BuildKind if kind not in (BuildKind.OTHER, BuildKind.FLYING_MACHINE))
+RECORD_KINDS = tuple(kind for kind in BuildKind if kind is not BuildKind.OTHER)
 """The kinds of build that the rules define records for."""
 
 
@@ -105,6 +109,8 @@ class TimingMethod(StrEnum):
     EXTENSION = "extension"
     RETRACTION_RESET = "retraction_reset"
     EXTENSION_RESET = "extension_reset"
+    SPEED = "speed"
+    """How fast a flying machine moves, which is a pace rather than a duration."""
 
 
 class RecordFact(StrEnum):
@@ -122,6 +128,7 @@ class RecordFact(StrEnum):
     EXTENSION = "extension"
     RETRACTION_RESET = "retraction_reset"
     EXTENSION_RESET = "extension_reset"
+    SPEED = "speed"
 
 
 DOOR_TIMING_METHODS: tuple[TimingMethod, ...] = (
@@ -147,6 +154,8 @@ def timing_methods(kind: str) -> tuple[TimingMethod, ...]:
         return DOOR_TIMING_METHODS
     if kind == BuildKind.EXTENDER:
         return EXTENDER_TIMING_METHODS
+    if kind == BuildKind.FLYING_MACHINE:
+        return (TimingMethod.SPEED,)
     return ()
 
 
@@ -193,6 +202,8 @@ class Candidate:
     """Width times height for a fixed build whose physical depth is unknown."""
     configuration_id: int | None = None
     """The configuration within its comparison, when a door's configurations compete separately."""
+    pace: Fraction | None = None
+    """A flying machine's game ticks per block in the category it competes in."""
 
     @property
     def entrant_id(self) -> int:

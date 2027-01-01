@@ -22,8 +22,8 @@ needed. Both stay unmeasured.
 
 - `BuildKind.FLYING_MACHINE` keeps its movements in `flying_machine_modes`. Engine results prefill the
   submission form but never change a saved build. Speed adds the blocks moved along each axis, as FMDB
-  does, and diagonal machines will rank separately. An edit keeps the row of an unchanged movement, so
-  that a record can point at it.
+  does. An edit keeps the row of an unchanged movement.
+- [Records](../record-computation.md#flying-machines) rank size and speed in each set of directions.
 - A flying machine must have a schematic, even if only reviewers see it. Its blocks decide three tags:
   Slimeless (no slime or honey), Push-only (no sticky pistons) and No Entities. Every save, new
   schematic and reanalysis corrects them. Blocks that are mid-move hide what they are, so there the
@@ -34,8 +34,8 @@ needed. Both stay unmeasured.
 1. Let a submitter give start steps: use a control, or update or power a block at some tick.
 2. Fly machines in Nucleation too. A flying machine never rests, so its run ends when the blocks
    repeat in another place.
-3. Rank movement modes, not machines. Add speed, block count, push limit and pinhole size. The records page
-   calls No Slime Blocks "Slimeless", so give the two different names where both kinds are listed.
+3. The records page calls No Slime Blocks "Slimeless", so give the two different names where both kinds
+   are listed.
 4. Done on 2027-01-01: FMDB's 256 machines are imported. `scripts/import_fmdb.py` adds new ones when run
    again. FMDB's start steps for 67 of them wait for step 1 to give them a place.
 5. Offer the fork's change to FMDB, then build from upstream.

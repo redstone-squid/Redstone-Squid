@@ -97,6 +97,10 @@ def _resolve_volume(candidates: Iterable[Candidate], criterion: RecordCriterion,
 
 
 def _fastest(contest: RecordContest, methods: Sequence[str]) -> RecordContest:
+    if RecordFact.SPEED in methods:
+        contest.active = [c for c in contest.active if c.pace is not None]
+        contest.keep_best(RecordFact.SPEED, lambda c: c.pace)
+        return contest
     timings = {c.entrant_id: values for c in contest.active if (values := ranked_timings(c, methods)) is not None}
     contest.keep_fastest(timings, methods)
     return contest
@@ -104,6 +108,12 @@ def _fastest(contest: RecordContest, methods: Sequence[str]) -> RecordContest:
 
 def resolve_record(criterion: RecordCriterion, candidates: Iterable[Candidate], methods: Sequence[str]) -> Ranking:
     """Apply a record's comparison order using the kind's timing methods."""
+    if RecordFact.SPEED in methods:
+        # A flying machine's size and speed break each other's ties.
+        if criterion is RecordCriterion.SMALLEST:
+            return resolve_fastest_smallest(candidates, methods)
+        if criterion is RecordCriterion.FASTEST:
+            return resolve_smallest_fastest(candidates, methods)
     match criterion:
         case RecordCriterion.FIRST:
             return resolve_first(candidates)

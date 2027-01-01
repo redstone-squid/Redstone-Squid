@@ -3235,15 +3235,15 @@ export type MetadataSearchResult = {
 export type MetricDelta = {
     metric: string;
     unit: string;
-    candidate: number | string;
-    holder: number | string;
+    candidate: number | number | string;
+    holder: number | number | string;
     difference: number;
 };
 
 /**
  * MetricUnit
  */
-export type MetricUnit = 'blocks' | 'blocks_per_tile' | 'game_ticks' | 'date';
+export type MetricUnit = 'blocks' | 'blocks_per_tile' | 'game_ticks' | 'blocks_per_second' | 'date';
 
 /**
  * MinecraftClientOrigin
@@ -4807,13 +4807,13 @@ export type RecordEditionReleases = {
  *
  * A fact a record comparison reads, as gaps name it; timing facts share TimingMethod values.
  */
-export type RecordFact = 'completion_at' | 'fixed_volume' | 'opening' | 'opening_visible' | 'closing' | 'closing_visible' | 'opening_reset' | 'closing_reset' | 'retraction' | 'extension' | 'retraction_reset' | 'extension_reset';
+export type RecordFact = 'completion_at' | 'fixed_volume' | 'opening' | 'opening_visible' | 'closing' | 'closing_visible' | 'opening_reset' | 'closing_reset' | 'retraction' | 'extension' | 'retraction_reset' | 'extension_reset' | 'speed';
 
 /**
  * RecordFilterInput
  */
 export type RecordFilterInput = {
-    build_kinds?: Array<'door' | 'entrance' | 'extender' | 'utility'>;
+    build_kinds?: Array<'door' | 'entrance' | 'extender' | 'flying_machine' | 'utility'>;
     criteria?: Array<RecordCriterion>;
     version_scopes?: Array<string>;
     /**
@@ -4964,7 +4964,7 @@ export type RecordListSort = 'catalogue' | 'id' | 'recently_changed' | 'title';
  * RecordMetric
  */
 export type RecordMetric = {
-    value: number | string;
+    value: number | number | string;
     unit: MetricUnit;
     display: string;
 };

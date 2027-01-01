@@ -60,7 +60,8 @@
       "retraction": "Retraction time",
       "extension": "Extension time",
       "retraction_reset": "Retraction reset time",
-      "extension_reset": "Extension reset time"
+      "extension_reset": "Extension reset time",
+      "speed": "Speed"
     },
     "build_status": {
       "pending": "Pending",
@@ -266,7 +267,8 @@
       "retraction": "收回时间",
       "extension": "伸出时间",
       "retraction_reset": "收回重置时间",
-      "extension_reset": "伸出重置时间"
+      "extension_reset": "伸出重置时间",
+      "speed": "速度"
     },
     "build_status": {
       "pending": "待审核",

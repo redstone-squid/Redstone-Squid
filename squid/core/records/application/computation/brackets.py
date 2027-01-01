@@ -19,7 +19,14 @@ from squid.core.records.application.restrictions import (
     restriction_combinations,
     restriction_values,
 )
-from squid.core.records.domain.categories import CategoryIdentity, CategoryShape, DoorShape, ExtenderShape, PatternShape
+from squid.core.records.domain.categories import (
+    CategoryIdentity,
+    CategoryShape,
+    DoorShape,
+    ExtenderShape,
+    FlightShape,
+    PatternShape,
+)
 from squid.core.versions.domain import Edition
 from squid_i18n import md_tr
 
@@ -118,8 +125,10 @@ class EditionBuilds:
         """The requested categories at each unrestricted category."""
         for identity in requested:
             self.requested[identity.without_restrictions()].append(identity)
-        self.bases = {b.candidate.build_id: category_identity(b, edition) for b in self.builds if b.formulas is None}
-        """Each fixed build's unrestricted category."""
+        self.entries = {
+            b.candidate.build_id: unrestricted_entries(b, edition) for b in self.builds if b.formulas is None
+        }
+        """Each fixed build's unrestricted categories, as `unrestricted_entries` gives them."""
         self._reached: dict[tuple[int, CategoryIdentity], CandidateBuild | None] = {}
         self._brackets: dict[tuple[CategoryIdentity, tuple[int, ...]], Bracket] = {}
 
@@ -156,7 +165,8 @@ class ScopePool:
         self._families: dict[_DoorKind, list[CandidateBuild]] = defaultdict(list)
         for build in builds:
             if build.formulas is None:
-                self._fixed[edition_builds.bases[build.candidate.build_id]].append(build)
+                for base, entrant in edition_builds.entries[build.candidate.build_id].items():
+                    self._fixed[base].append(entrant)
             elif build.door is not None:
                 self._families[build.door.orientation, tuple(sorted(tag.id for tag in build.types))].append(build)
         self.sizes = self._fixed.keys() | edition_builds.requested.keys()
@@ -198,7 +208,7 @@ class ScopePool:
     def brackets_of(self, build: CandidateBuild) -> Iterator[Bracket]:
         """The bracket at each of `sizes` where `build` competes."""
         if build.formulas is None:
-            yield self.bracket(self._shared.bases[build.candidate.build_id])
+            yield from map(self.bracket, self._shared.entries[build.candidate.build_id])
         elif build.door is not None:
             kind = build.door.orientation, tuple(sorted(tag.id for tag in build.types))
             for base in self._sizes_of.get(kind, ()):
@@ -254,6 +264,21 @@ class ScopePool:
         if (fixed := self._fixed.get(base)) and all(b.per_tile for b in fixed) and base not in self._shared.requested:
             return None
         return self._shared.at_size(family, base)
+
+
+def unrestricted_entries(source: CandidateBuild, edition: Edition) -> dict[CategoryIdentity, CandidateBuild]:
+    """The unrestricted categories a fixed build is in, each with the build as it competes there.
+
+    Only a flying machine is in several: one for each `Flight` it can do, at its speed there.
+    """
+    if source.kind is not BuildKind.FLYING_MACHINE:
+        return {category_identity(source, edition): source}
+    return {
+        CategoryIdentity(FlightShape(flight), edition=edition): replace(
+            source, candidate=replace(source.candidate, pace=pace)
+        )
+        for flight, pace in source.paces
+    }
 
 
 def category_identity(

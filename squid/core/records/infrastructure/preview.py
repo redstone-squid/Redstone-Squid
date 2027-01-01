@@ -21,6 +21,7 @@ from squid.core.builds.domain.door_form import ExpandableDoor, TileableDoor
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import DoorMeasurements
 from squid.core.builds.domain.models import BuildKind
+from squid.core.builds.domain.spec import FlyingMachineSpec
 from squid.core.builds.domain.tags import (
     REGULAR_CATEGORIES,
     REGULAR_PATTERN,
@@ -32,7 +33,7 @@ from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.form import ChoiceOption
 from squid.core.builds.history_models import BuildHistorySnapshot
-from squid.core.builds.models import Build, Door, Entrance, Extender, Utility
+from squid.core.builds.models import Build, Door, Entrance, Extender, FlyingMachine, FlyingMachineMode, Utility
 from squid.core.errors import JSONValue
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.snapshots import RecordSnapshot
@@ -48,9 +49,7 @@ from squid.core.records.domain.categories import DoorShape, ExtenderShape, Patte
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.infrastructure.candidates import (
     PostgresRecordCandidateRepository,
-    door_candidate,
-    extender_candidate,
-    pattern_candidate,
+    candidate_of,
 )
 from squid.core.records.infrastructure.publication import PostgresRecordPublication
 from squid.core.records.infrastructure.settings import PostgresRecordSettings
@@ -154,7 +153,7 @@ class PostgresPreviewReader:
                         build = build.recategorized(category)
                     build.apply_spec(edited.spec)
                     build.record_eligible = edited.record_eligible
-        if not isinstance(build, Entrance | Extender | Utility):
+        if not isinstance(build, Entrance | Extender | FlyingMachine | Utility):
             return RecordPreview(revision, at, (), (), build.catalogue_name if build is not None else None)
         build.id = build_id
         try:
@@ -274,7 +273,7 @@ class PostgresPreviewReader:
                 or_(
                     RecordCategory.door_size.in_(sizes),
                     RecordCategory.extender_length.in_(lengths),
-                    RecordCategory.build_kind == BuildKind.UTILITY,
+                    RecordCategory.build_kind.in_((BuildKind.UTILITY, BuildKind.FLYING_MACHINE)),
                 ),
             )
         )
@@ -299,7 +298,7 @@ async def _competitors(
 
 
 def _candidate(
-    build: Entrance | Extender | Utility,
+    build: Entrance | Extender | FlyingMachine | Utility,
     *,
     versions: frozenset[int],
     definitions: Mapping[str, TagDefinition],
@@ -308,7 +307,6 @@ def _candidate(
     missing: list[str] = []
     if build.unresolved.patterns:
         missing.append("patterns")
-    candidate: CandidateBuild | None = None
     if isinstance(build, Door):
         form = build.form
         # Formulas stand in for one size.
@@ -321,30 +319,25 @@ def _candidate(
                 missing.append(f"{prefix}_width")
             if height is None:
                 missing.append(f"{prefix}_height")
-        if not missing:
-            candidate = door_candidate(
-                build,
-                versions=versions,
-                expansion_tags=definitions,
-            )
     elif isinstance(build, Extender):
         if not build.orientation:
             missing.append("movement_orientation")
         if build.extension_length is None:
             missing.append("extension_length")
-        if not missing:
-            candidate = extender_candidate(build, versions=versions, definitions=definitions)
-    else:
-        if isinstance(build, Entrance):
-            if not build.door_width:
-                missing.append("opening_width")
-            if not build.door_height:
-                missing.append("opening_height")
-        if not missing:
-            candidate = pattern_candidate(build, versions=versions, definitions=definitions)
-            if candidate is None:
-                missing.append("patterns")
-    return candidate if candidate is not None else tuple(missing)
+    elif isinstance(build, FlyingMachine):
+        if not build.modes:
+            missing.append("movement_modes")
+    elif isinstance(build, Entrance):
+        if not build.door_width:
+            missing.append("opening_width")
+        if not build.door_height:
+            missing.append("opening_height")
+    if missing:
+        return tuple(missing)
+    candidate = candidate_of(build, versions=versions, definitions=definitions)
+    if candidate is None:
+        return ("patterns",) if type(build) in (Entrance, Utility) else ()
+    return candidate
 
 
 _TILE = TypeAdapter(DoorMeasurements)
@@ -364,6 +357,9 @@ def _historical_build(
         build = Extender(**details)
     elif details := history.get("entrances"):
         build = Entrance(**details)
+    elif details := history.get("flying_machines"):
+        spec = FlyingMachineSpec.from_answer(details["modes"])
+        build = FlyingMachine(mode_rows=[FlyingMachineMode.from_mode(mode) for mode in spec.modes])
     elif common.get("category") == "Utility":
         build = Utility()
     else:

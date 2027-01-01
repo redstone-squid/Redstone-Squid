@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from itertools import zip_longest
 from typing import cast
 
+from squid.core.builds.application.durations import TICKS_PER_SECOND
 from squid.core.records.application.computation.results import ComputedRecordResult
 from squid.core.records.domain import Candidate, RecordCriterion, reduce_timing_variants
 
@@ -58,6 +59,8 @@ def fixed_metric_snapshot(criterion: RecordCriterion, candidate: Candidate) -> d
     snapshot: dict[str, object] = {"volume": candidate.fixed_volume}
     if criterion is RecordCriterion.FIRST:
         snapshot["completion_at"] = candidate.completion_at.isoformat() if candidate.completion_at is not None else None
+    if candidate.pace is not None:
+        return snapshot | {"speed": float(TICKS_PER_SECOND / candidate.pace)}
     reduction = reduce_timing_variants(candidate.timing_variants)
     snapshot["timing"] = list(reduction.timing.values) if reduction.timing is not None else None
     return snapshot

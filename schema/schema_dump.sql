@@ -802,7 +802,7 @@ BEGIN
             'build', target_build_id::text, CASE WHEN build_deleted THEN 'delete' ELSE 'upsert' END
         );
 
-        IF target_kind IN ('door', 'extender', 'entrance', 'utility') OR previous_kind IN ('door', 'extender', 'entrance', 'utility') THEN
+        IF target_kind IN ('door', 'extender', 'entrance', 'utility', 'flying_machine') OR previous_kind IN ('door', 'extender', 'entrance', 'utility', 'flying_machine') THEN
             -- One item per build and kind; a build moving between kinds affects both. Deleted builds
             -- keep their ID, so the worker can still find the records they leave. As in the
             -- upsert_*_request functions, clearing the claim token keeps an older worker from
@@ -813,7 +813,7 @@ BEGIN
                 '["source_change"]'::jsonb, now(), now()
             FROM (
                 SELECT DISTINCT kind FROM unnest(ARRAY[target_kind, previous_kind]) AS kinds(kind)
-                WHERE kind IN ('door', 'extender', 'entrance', 'utility')
+                WHERE kind IN ('door', 'extender', 'entrance', 'utility', 'flying_machine')
             ) AS affected
             ORDER BY kind
             ON CONFLICT (scope_key) DO UPDATE
@@ -6173,7 +6173,7 @@ CREATE TABLE public.record_computation_runs (
     completed_at timestamp with time zone DEFAULT now() NOT NULL,
     "full" boolean DEFAULT false NOT NULL,
     input_generation bigint NOT NULL,
-    CONSTRAINT record_computation_runs_build_kind_check CHECK ((build_kind = ANY (ARRAY['door'::text, 'entrance'::text, 'extender'::text, 'utility'::text])))
+    CONSTRAINT record_computation_runs_build_kind_check CHECK ((build_kind = ANY (ARRAY['door'::text, 'extender'::text, 'entrance'::text, 'utility'::text, 'flying_machine'::text])))
 );
 
 
@@ -6281,7 +6281,7 @@ CREATE TABLE public.record_input_generations (
     generation bigint DEFAULT 1 NOT NULL,
     frontier_baselined boolean DEFAULT false NOT NULL,
     CONSTRAINT record_input_generations_generation_check CHECK ((generation >= 0)),
-    CONSTRAINT record_input_generations_kind_check CHECK ((build_kind = ANY (ARRAY['door'::text, 'extender'::text, 'entrance'::text, 'utility'::text])))
+    CONSTRAINT record_input_generations_kind_check CHECK ((build_kind = ANY (ARRAY['door'::text, 'extender'::text, 'entrance'::text, 'utility'::text, 'flying_machine'::text])))
 );
 
 
@@ -6328,7 +6328,7 @@ CREATE TABLE public.record_recompute_queue (
     target text DEFAULT 'kind'::text NOT NULL,
     record_id bigint,
     CONSTRAINT record_recompute_queue_attempts_nonnegative CHECK ((attempts >= 0)),
-    CONSTRAINT record_recompute_queue_build_kind_check CHECK ((build_kind = ANY (ARRAY['door'::text, 'entrance'::text, 'extender'::text, 'utility'::text]))),
+    CONSTRAINT record_recompute_queue_build_kind_check CHECK ((build_kind = ANY (ARRAY['door'::text, 'extender'::text, 'entrance'::text, 'utility'::text, 'flying_machine'::text]))),
     CONSTRAINT record_recompute_queue_claim_complete CHECK (((claimed_at IS NULL) = (claim_token IS NULL))),
     CONSTRAINT record_recompute_queue_target_check CHECK (((target = ANY (ARRAY['kind'::text, 'audit'::text, 'build'::text, 'record'::text])) AND ((build_id IS NOT NULL) = (target = 'build'::text)) AND ((record_id IS NOT NULL) = (target = 'record'::text))))
 );

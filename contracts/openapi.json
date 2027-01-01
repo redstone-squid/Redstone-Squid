@@ -82181,6 +82181,9 @@
                 "type": "integer"
               },
               {
+                "type": "number"
+              },
+              {
                 "type": "string"
               }
             ]
@@ -82189,6 +82192,9 @@
             "oneOf": [
               {
                 "type": "integer"
+              },
+              {
+                "type": "number"
               },
               {
                 "type": "string"
@@ -82215,6 +82221,7 @@
           "blocks",
           "blocks_per_tile",
           "game_ticks",
+          "blocks_per_second",
           "date"
         ],
         "title": "MetricUnit"
@@ -87692,7 +87699,8 @@
               "door",
               "entrance",
               "extender",
-              "utility"
+              "utility",
+              "flying_machine"
             ]
           }
         },
@@ -87963,7 +87971,8 @@
           "retraction",
           "extension",
           "retraction_reset",
-          "extension_reset"
+          "extension_reset",
+          "speed"
         ],
         "title": "RecordFact",
         "description": "A fact a record comparison reads, as gaps name it; timing facts share TimingMethod values."
@@ -87977,6 +87986,7 @@
                 "door",
                 "entrance",
                 "extender",
+                "flying_machine",
                 "utility"
               ]
             },
@@ -88458,6 +88468,9 @@
             "oneOf": [
               {
                 "type": "integer"
+              },
+              {
+                "type": "number"
               },
               {
                 "type": "string"

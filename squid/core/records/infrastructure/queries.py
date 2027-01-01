@@ -75,6 +75,7 @@ from squid.core.records.application.read_models import (
 from squid.core.records.application.results import RecordInScope, RecordResult, RecordStatus
 from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.records.domain.flights import Flight
 from squid.core.records.domain.holdings import BuildHoldings
 from squid.core.records.domain.models import RELEASE_KEY, RecordRelease
 from squid.core.records.infrastructure import reads
@@ -346,7 +347,7 @@ class PostgresRecordQueries:
                 key = name
                 if sort is RecordListSort.CATALOGUE:
                     # Locale rules make sorting the whole catalogue about twice as slow.
-                    key = (RecordCategory.catalogue_order + name).collate("C")
+                    key = (RecordCategory.catalogue_order + _flight_order() + name).collate("C")
             case RecordListSort.RECENTLY_CHANGED:
                 key = _changed_at()
             case RecordListSort.ID:
@@ -619,6 +620,7 @@ class PostgresRecordQueries:
         category = RecordCategory
         dimensions = (
             TimelineCurrent.criterion,
+            category.build_kind,
             category.door_type,
             category.orientation,
             category.door_width,
@@ -628,7 +630,7 @@ class PostgresRecordQueries:
         openings: set[tuple[tuple[int, int, int], bool]] = set()
         criteria: set[str] = set()
         orientations: set[str] = set()
-        for criterion, door_type, orientation, w, h, d in await session.execute(
+        for criterion, kind, door_type, orientation, w, h, d in await session.execute(
             selection.current(broad).with_only_columns(*dimensions).group_by(*dimensions)
         ):
             opening = (w, h, d) if w is not None and h is not None and d is not None else None
@@ -642,7 +644,8 @@ class PostgresRecordQueries:
             )
             if matches_opening and matches_orientation:
                 criteria.add(criterion)
-            if matches_opening and matches_criterion:
+            # A flying machine category shares some words with extender directions.
+            if matches_opening and matches_criterion and kind != BuildKind.FLYING_MACHINE:
                 orientations.add(door_type)
             if opening is not None and matches_criterion and matches_orientation:
                 openings.add((opening, flippable))
@@ -1054,7 +1057,9 @@ class _RecordSelection:
         if filters.door_orientations:
             statement = statement.where(category.door_type.in_(filters.door_orientations))
         if filters.extender_directions:
-            statement = statement.where(category.orientation.in_(filters.extender_directions))
+            statement = statement.where(
+                category.build_kind == BuildKind.EXTENDER, category.orientation.in_(filters.extender_directions)
+            )
         return statement
 
     def _tag_kinds(
@@ -1134,6 +1139,12 @@ def _holder_has_tag(tag_id: int) -> ColumnElement[bool]:
         .correlate(TimelineCurrent)
         .exists()
     )
+
+
+def _flight_order() -> ColumnElement[str]:
+    """Where a flying machine category goes among its peers, or nothing for other kinds."""
+    places = [(RecordCategory.orientation == flight.value, str(place)) for place, flight in enumerate(Flight)]
+    return case((RecordCategory.build_kind != BuildKind.FLYING_MACHINE, ""), *places, else_="")
 
 
 def _changed_at() -> ScalarSelect[Instant]:

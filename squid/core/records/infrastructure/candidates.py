@@ -34,11 +34,13 @@ from squid.core.builds.models import (
     Door,
     Entrance,
     Extender,
+    FlyingMachine,
     Utility,
 )
 from squid.core.catalogue.domain import TitleTerm
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.domain import Candidate, DoorCategory, ExtenderCategory, TimingVariant
+from squid.core.records.domain.flights import Flight
 from squid.core.records.models import RecordTagRole
 from squid.core.tags.domain.official import Expansion
 from squid.core.tags.infrastructure.loading import assignment_display_options, definition_display_options
@@ -66,28 +68,7 @@ class PostgresRecordCandidateRepository:
                 ),
             )
             return await self._list_doors(session, statement)
-        if kind is BuildKind.EXTENDER:
-            return await self._list_extenders(session)
-        model = Entrance if kind is BuildKind.ENTRANCE else Utility
-        # The entrances table also holds each door's timing and opening facts.
-        rows = await session.scalars(
-            select(model)
-            .where(_competes(model), model.category == kind)
-            .options(defer(model.embedding), selectinload(model.tags).options(*assignment_display_options()))
-        )
-        builds = tuple(rows.unique())
-        definitions = await self._restriction_definitions(session)
-        versions = await self._version_ids(tuple(build.id for build in builds))
-        return tuple(
-            candidate
-            for build in builds
-            if (
-                candidate := pattern_candidate(
-                    build, versions=versions.get(build.id, frozenset()), definitions=definitions
-                )
-            )
-            is not None
-        )
+        return await self._list_others(session, kind)
 
     async def list_door_competitors(self, door: CandidateBuild) -> Sequence[CandidateBuild]:
         """Load the approved doors that can share a category with `door`, which must have a fixed opening.
@@ -117,41 +98,14 @@ class PostgresRecordCandidateRepository:
 
     async def get(self, build_id: int) -> CandidateBuild | None:
         session = self._active_session()
-        door = await session.scalar(
-            select(Door)
-            .where(Door.id == build_id, _competes(Door))
-            .options(defer(Door.embedding), selectinload(Door.tags).options(*assignment_display_options()))
-        )
-        versions = (await self._version_ids((build_id,))).get(build_id, frozenset())
-        if door is not None:
-            return door_candidate(
-                door,
-                versions=versions,
-                expansion_tags=await self._restriction_definitions(session),
-            )
-        extender = await session.scalar(
-            select(Extender)
-            .where(Extender.id == build_id, _competes(Extender))
-            .options(defer(Extender.embedding), selectinload(Extender.tags).options(*assignment_display_options()))
-        )
-        if extender is not None:
-            return extender_candidate(
-                extender, versions=versions, definitions=await self._restriction_definitions(session)
-            )
-        build = await session.scalar(
-            select(Build)
-            .where(
-                Build.id == build_id,
-                _competes(Build),
-                Build.category.in_((BuildKind.ENTRANCE, BuildKind.UTILITY)),
-            )
-            .options(defer(Build.embedding), selectinload(Build.tags).options(*assignment_display_options()))
-        )
-        return (
-            pattern_candidate(build, versions=versions, definitions=await self._restriction_definitions(session))
-            if isinstance(build, Entrance | Utility)
-            else None
-        )
+        kind = await session.scalar(select(Build.category).where(Build.id == build_id))
+        if kind is None or kind is BuildKind.OTHER:
+            return None
+        if kind is BuildKind.DOOR:
+            found = await self._list_doors(session, select(Door).where(Door.id == build_id))
+        else:
+            found = await self._list_others(session, kind, Build.id == build_id)
+        return next(iter(found), None)
 
     async def list_for_door_opening(
         self, opening: Opening, orientation: str, version_id: int | None = None, *, edition: Edition = "Java"
@@ -269,29 +223,33 @@ class PostgresRecordCandidateRepository:
         )
         return {tag.stable_key: tag for tag in await session.scalars(statement) if _is_record_tag(tag, "restriction")}
 
-    async def _list_extenders(self, session: AsyncSession) -> Sequence[CandidateBuild]:
+    async def _list_others(
+        self, session: AsyncSession, kind: BuildKind, *conditions: ColumnElement[bool]
+    ) -> Sequence[CandidateBuild]:
+        """Load the approved candidates of a kind other than door."""
+        models: dict[BuildKind, type[Build]] = {
+            BuildKind.ENTRANCE: Entrance,
+            BuildKind.EXTENDER: Extender,
+            BuildKind.FLYING_MACHINE: FlyingMachine,
+            BuildKind.UTILITY: Utility,
+        }
+        model = models[kind]
         statement = (
-            select(Extender)
-            .where(
-                _competes(Extender),
-            )
-            .options(defer(Extender.embedding), selectinload(Extender.tags).options(*assignment_display_options()))
+            select(model)
+            # The entrances table also holds each door's timing and opening facts.
+            .where(_competes(model), model.category == kind, *conditions)
+            .options(defer(model.embedding), selectinload(model.tags).options(*assignment_display_options()))
         )
-        extenders = tuple((await session.execute(statement)).unique().scalars())
+        if kind is BuildKind.FLYING_MACHINE:
+            statement = statement.options(selectinload(FlyingMachine.mode_rows))
+        builds = tuple((await session.scalars(statement)).unique())
         definitions = await self._restriction_definitions(session)
-        versions = await self._version_ids(tuple(extender.id for extender in extenders))
-        return tuple(
-            candidate
-            for extender in extenders
-            if (
-                candidate := extender_candidate(
-                    extender,
-                    versions=versions.get(extender.id, frozenset()),
-                    definitions=definitions,
-                )
-            )
-            is not None
+        versions = await self._version_ids(tuple(build.id for build in builds))
+        candidates = (
+            candidate_of(build, versions=versions.get(build.id, frozenset()), definitions=definitions)
+            for build in builds
         )
+        return tuple(candidate for candidate in candidates if candidate is not None)
 
     async def _version_ids(self, build_ids: tuple[int, ...]) -> dict[int, frozenset[int]]:
         # Plain rows: ORM objects for every compatible version cost seconds across the catalogue.
@@ -536,6 +494,52 @@ def extender_candidate(
             types=pattern_names,
         ),
     )
+
+
+_FLIGHT_RESTRICTIONS = frozenset({"no_slime_or_honey", "no_sticky_piston_blocks", "no_entities"})
+"""The restrictions that flying machine records are kept for. All are measured from the schematic."""
+
+
+def flying_machine_candidate(
+    build: FlyingMachine,
+    *,
+    versions: frozenset[int],
+    definitions: Mapping[str, TagDefinition] | None = None,
+) -> CandidateBuild | None:
+    """Compare machines that can fly the same way. Returns None when its movements are unknown."""
+    if not build.modes:
+        return None
+    candidate = Candidate(
+        build.id, completion_at=build.completion_at.to_stdlib() if build.completion_at is not None else None
+    )
+    return CandidateBuild(
+        kind=BuildKind.FLYING_MACHINE,
+        candidate=_with_volume(candidate, build.pictured_size),
+        editions=_editions(build),
+        version_ids=versions,
+        restrictions=tuple(
+            tag for tag in _eligible_restrictions(build, definitions) if tag.stable_key in _FLIGHT_RESTRICTIONS
+        ),
+        types=(),
+        paces=tuple(Flight.paces(build.modes).items()),
+    )
+
+
+def candidate_of(
+    build: Build, *, versions: frozenset[int], definitions: Mapping[str, TagDefinition] | None = None
+) -> CandidateBuild | None:
+    """Project a build of any kind, or return None when it can't enter a category."""
+    match build:
+        case Door():
+            return door_candidate(build, versions=versions, expansion_tags=definitions)
+        case Extender():
+            return extender_candidate(build, versions=versions, definitions=definitions)
+        case FlyingMachine():
+            return flying_machine_candidate(build, versions=versions, definitions=definitions)
+        case Entrance() | Utility():
+            return pattern_candidate(build, versions=versions, definitions=definitions)
+        case _:
+            return None
 
 
 def _candidate_tag(definition: TagDefinition, role: RecordTagRole, *, edition: Edition | None = None) -> CandidateTag:

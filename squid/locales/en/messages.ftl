@@ -1894,6 +1894,14 @@ catalogue-search-help-close = Close help
 
 catalogue-search-muted = Saved. Turn on alerts in { $notifications }.
 
+catalogue-term-2-way-diagonal = 2-way Diagonal
+
+catalogue-term-2-way-horizontal = 2-way Horizontal
+
+catalogue-term-2-way-vertical = 2-way Vertical
+
+catalogue-term-4-way-horizontal = 4-way Horizontal
+
 catalogue-term-bedrock = Bedrock
 
 catalogue-term-clean = Clean
@@ -1903,6 +1911,8 @@ catalogue-term-contained = Contained
 catalogue-term-contained-honey = Contained Honey
 
 catalogue-term-contained-slime = Contained Slime
+
+catalogue-term-diagonal = Diagonal
 
 catalogue-term-downward = Downward
 
@@ -4776,6 +4786,8 @@ record-result-undecided = Undecided
 
 record-rule-fastest = Fastest worst-case timing; earliest completion breaks a tie.
 
+record-rule-fastest-flight = Highest speed, then lowest volume, then earliest completion.
+
 record-rule-fastest-smallest = Lowest volume, then fastest timing, then earliest completion.
 
 record-rule-first = Earliest known completion date.
@@ -4785,6 +4797,8 @@ record-rule-frontier = The frontier shows the best speed-size trade-offs, includ
 record-rule-smallest = Lowest volume; earliest completion breaks a tie.
 
 record-rule-smallest-fastest = Fastest timing, then lowest volume, then earliest completion.
+
+record-rule-smallest-flight = Lowest volume, then highest speed, then earliest completion.
 
 record-search-query-help = Name, keywords, or filters, e.g. kind:door criterion:smallest.
 
@@ -4854,11 +4868,15 @@ records-extender-patterns = Enter either pattern IDs or extender type names.
 
 records-fixed-volume-positive = Fixed volume must be positive.
 
+records-flight-no-size = Leave size and patterns blank for flying machines.
+
 records-form-door = Door
 
 records-form-downward = Downward extender
 
 records-form-entrance = Entrance
+
+records-form-flight = { $direction } flying machine
 
 records-form-horizontal = Horizontal extender
 
@@ -4893,6 +4911,8 @@ records-metric-blocks = { NUMBER($value) } blocks
 records-metric-blocks-per-tile = { NUMBER($value) } blocks per tile
 
 records-metric-date = { DATETIME($moment, dateStyle: "medium") }
+
+records-metric-speed = { NUMBER($value, maximumFractionDigits: 2) } b/s
 
 records-need-pattern = Enter the pattern IDs for this category.
 
@@ -6586,6 +6606,8 @@ vocabulary-record-fact-opening-visible = Visible opening time
 vocabulary-record-fact-retraction = Retraction time
 
 vocabulary-record-fact-retraction-reset = Retraction reset time
+
+vocabulary-record-fact-speed = Speed
 
 vocabulary-record-fact-volume = Volume
 

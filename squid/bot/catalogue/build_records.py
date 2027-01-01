@@ -36,9 +36,14 @@ router = AppRoutes()
 HOLDER_LIMIT = 6
 
 
+def _metric_label(key: str) -> Text:
+    # Speed is not a search field.
+    return RECORD_FACTS[RecordFact.SPEED] if key == "speed" else SEARCH_FIELDS[key]
+
+
 def measurements_text(metrics: Mapping[str, RecordMetric]) -> Text:
     """Name a record's measurements on one line, such as "Volume 48 blocks · Opening time 4 gt"."""
-    return Text.join(" · ", (Text(t"{SEARCH_FIELDS[key]} {metric.display}") for key, metric in metrics.items()))
+    return Text.join(" · ", (Text(t"{_metric_label(key)} {metric.display}") for key, metric in metrics.items()))
 
 
 def history_action(record_id: int, release: RecordRelease | None) -> ui.semantic.Action:
@@ -175,7 +180,7 @@ def _scope(record: PreviewRecord) -> ui.TextLike:
 def _measurements(record: PreviewRecord, deltas: tuple[MetricDelta, ...], *, same: bool) -> Text:
     lines: list[Text] = []
     for delta in deltas:
-        label = SEARCH_FIELDS[delta.metric]
+        label = _metric_label(delta.metric)
         if delta.metric == "completion_at":
             if record.criterion != RecordCriterion.FIRST and record.outcome != "ties_later":
                 continue
@@ -194,7 +199,9 @@ def _measurements(record: PreviewRecord, deltas: tuple[MetricDelta, ...], *, sam
             right = RecordMetric.render(delta.holder, unit).display
             value = left if same else f"{left} / {right}"
             if delta.difference:
-                difference = RecordMetric.render(abs(int(delta.difference)), unit).display
+                difference = RecordMetric.render(
+                    abs(delta.difference if unit is MetricUnit.BLOCKS_PER_SECOND else int(delta.difference)), unit
+                ).display
                 sign = "+" if delta.difference > 0 else "-"
                 value += f" ({sign}{difference})"
         lines.append(Text(t"{label} {value}"))

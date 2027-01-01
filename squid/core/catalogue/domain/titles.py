@@ -121,7 +121,7 @@ class TitleToken:
                 if _key(criterion_term(criterion)) == key:
                     return label.resolve()
         if self.section in {TitleSection.FIXED_NOUN, TitleSection.ORIENTATION}:
-            kind = "extender" if key == "piston extender" else key
+            kind = "extender" if key == "piston extender" else key.replace(" ", "_")
             for build_kind, label in BUILD_KINDS.items():
                 if build_kind == kind:
                     return label.resolve()
@@ -586,6 +586,7 @@ class RulesTitleFormatter:
         noun: str | None,
         *,
         size: str | None = None,
+        orientation: str | None = None,
         wiring: tuple[TitleTerm, ...],
         animated: tuple[TitleTerm, ...],
         patterns: tuple[TitleTerm, ...],
@@ -598,6 +599,7 @@ class RulesTitleFormatter:
             *self._terms(wiring, TitleSection.WIRING, diagnostics),
             *self._terms(animated, TitleSection.ANIMATED, diagnostics),
             *((_fixed_token(size, TitleSection.SIZE),) if size else ()),
+            *((_fixed_token(orientation, TitleSection.ORIENTATION),) if orientation else ()),
             *self._terms(patterns, TitleSection.TYPE, diagnostics),
             *((_fixed_token(noun, TitleSection.FIXED_NOUN),) if noun else ()),
         )

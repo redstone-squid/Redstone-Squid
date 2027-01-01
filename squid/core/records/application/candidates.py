@@ -3,6 +3,7 @@
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal, localcontext
+from fractions import Fraction
 from functools import lru_cache
 
 from squid.core.builds.domain.expansion import ExpansionFormulas
@@ -14,6 +15,7 @@ from squid.core.errors import DataIntegrityError
 from squid.core.i18n import tr
 from squid.core.records.domain import Candidate, DoorCategory, ExtenderCategory
 from squid.core.records.domain.door_comparison import EnteredConfiguration
+from squid.core.records.domain.flights import Flight
 from squid.core.records.domain.models import RecordTagRole
 from squid.core.tags.domain.official import Expansion
 from squid.core.tags.official import OFFICIAL_TAGS
@@ -108,6 +110,8 @@ class CandidateBuild:
     door_opening: tuple[int, int, int] | None = None
     editions: frozenset[Edition] = frozenset({"Java"})
     timing_convention: TimingConvention | None = None
+    paces: tuple[tuple[Flight, Fraction], ...] = ()
+    """A flying machine's pace in each category it enters, as `Flight.paces` gives them."""
 
     @property
     def per_tile(self) -> bool:

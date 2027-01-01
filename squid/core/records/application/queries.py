@@ -117,12 +117,13 @@ class PublicRecordQueryService:
     async def build_categories(self, build_id: int) -> tuple[CategorySearch, ...]:
         """The category the build competes in with all its restrictions, once per edition it has.
 
-        Builds kept out of records, door families, which compete at many sizes, and categories
-        the listings cannot express have none.
+        Builds kept out of records have none, nor do door families, which compete at many sizes,
+        flying machines, which the listings cannot filter by direction, and other categories the
+        listings cannot express.
         """
         async with self._uow_factory() as uow:
             candidate = await uow.record_candidates.get(build_id)
-            if candidate is None or candidate.formulas is not None:
+            if candidate is None or candidate.formulas is not None or candidate.kind is BuildKind.FLYING_MACHINE:
                 return ()
             searches = []
             for edition in sorted(candidate.editions):

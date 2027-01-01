@@ -26,6 +26,11 @@ TITLE_TERMS = {
         "variable": tr(t"catalogue-term-variable = Variable"),
     },
     "orientation": {
+        "2 way diagonal": tr(t"catalogue-term-2-way-diagonal = 2-way Diagonal"),
+        "2 way horizontal": tr(t"catalogue-term-2-way-horizontal = 2-way Horizontal"),
+        "2 way vertical": tr(t"catalogue-term-2-way-vertical = 2-way Vertical"),
+        "4 way horizontal": tr(t"catalogue-term-4-way-horizontal = 4-way Horizontal"),
+        "diagonal": tr(t"catalogue-term-diagonal = Diagonal"),
         "downward": tr(t"catalogue-term-downward = Downward"),
         "horizontal": tr(t"catalogue-term-horizontal = Horizontal"),
         "hipster": tr(t"catalogue-term-hipster = Hipster"),

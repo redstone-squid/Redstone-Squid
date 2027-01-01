@@ -263,7 +263,8 @@ class RecordInputGeneration(Base, kw_only=True):
     __tablename__ = "record_input_generations"
     __table_args__ = (
         CheckConstraint(
-            "build_kind IN ('door', 'extender', 'entrance', 'utility')", name="record_input_generations_kind_check"
+            "build_kind IN ('door', 'extender', 'entrance', 'utility', 'flying_machine')",
+            name="record_input_generations_kind_check",
         ),
         CheckConstraint("generation >= 0", name="record_input_generations_generation_check"),
     )
@@ -279,7 +280,7 @@ class ComputationRun(Base, kw_only=True):
     __tablename__ = "record_computation_runs"
     __table_args__ = (
         CheckConstraint(
-            "build_kind IN ('door', 'entrance', 'extender', 'utility')",
+            "build_kind IN ('door', 'entrance', 'extender', 'utility', 'flying_machine')",
             name="record_computation_runs_build_kind_check",
         ),
         Index("record_computation_runs_started_idx", "started_at"),
@@ -367,7 +368,7 @@ class RecordRecomputeQueueItem(QueueColumns, Base, kw_only=True):
     __tablename__ = "record_recompute_queue"
     __table_args__ = (
         CheckConstraint(
-            "build_kind IN ('door', 'entrance', 'extender', 'utility')",
+            "build_kind IN ('door', 'entrance', 'extender', 'utility', 'flying_machine')",
             name="record_recompute_queue_build_kind_check",
         ),
         CheckConstraint(

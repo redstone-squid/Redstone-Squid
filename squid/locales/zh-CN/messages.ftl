@@ -250,6 +250,8 @@ vocabulary-record-fact-retraction = 收回时间
 vocabulary-record-fact-extension = 伸出时间
 vocabulary-record-fact-retraction-reset = 收回重置时间
 vocabulary-record-fact-extension-reset = 伸出重置时间
+
+vocabulary-record-fact-speed = 速度
 vocabulary-submission-origin-cli = 命令行
 vocabulary-submission-origin-discord = Discord
 vocabulary-submission-origin-fabric = Fabric 模组
@@ -269,6 +271,16 @@ catalogue-term-glass = 玻璃
 catalogue-term-hidden-sand = 隐藏沙
 catalogue-term-hipster = 隐藏式
 catalogue-term-horizontal = 水平
+
+catalogue-term-2-way-diagonal = 双向斜向
+
+catalogue-term-2-way-horizontal = 双向水平
+
+catalogue-term-2-way-vertical = 双向垂直
+
+catalogue-term-4-way-horizontal = 四向水平
+
+catalogue-term-diagonal = 斜向
 catalogue-term-inverted-funnel = 倒漏斗形
 catalogue-term-no-honey = 无蜂蜜块
 catalogue-term-only-wiring-honey = 仅布线用蜂蜜块
@@ -1902,6 +1914,10 @@ record-browser-all = 全部标准
 record-rule-fastest = 比较最慢一项的用时，越短越好。用时相同则先完工者获胜。
 record-rule-fastest-smallest = 先比体积，再比速度。体积越小越好，速度越快越好，仍相同则先完工者获胜。
 record-rule-first = 已知完工日期最早的作品获胜。
+record-rule-fastest-flight = 速度最高的作品获胜。速度相同则体积更小者获胜，再相同则先完工者获胜。
+
+record-rule-smallest-flight = 体积最小的作品获胜。体积相同则速度更高者获胜，再相同则先完工者获胜。
+
 record-rule-smallest = 体积最小的作品获胜。体积相同则先完工者获胜。
 record-rule-smallest-fastest = 先比速度，再比体积。速度越快越好，体积越小越好，仍相同则先完工者获胜。
 record-search-query-help = 名称、关键词或筛选条件，例如 kind:door criterion:smallest。
@@ -1924,6 +1940,10 @@ records-fixed-volume-positive = 固定体积必须大于零。
 records-form-door = 门
 records-form-downward = 向下活塞伸缩器
 records-form-horizontal = 水平活塞伸缩器
+
+records-form-flight = { $direction }飞行器
+
+records-flight-no-size = 飞行器请将尺寸和图案留空。
 records-form-skydoor = 天窗门
 records-form-trapdoor = 地板门
 records-form-upward = 向上活塞伸缩器
@@ -1936,6 +1956,8 @@ records-invalid-opening = 请输入有效的开口尺寸，例如 3x3 或 3x3x2�
 records-kind-orientation = 作品类型和朝向
 records-maintenance-purpose = 修正作品或纪录规则后，请重新计算纪录。当前版本的纪录以目录中各平台的最新版本为准。
 records-maintenance-tools = 重新计算
+records-metric-speed = { NUMBER($value, maximumFractionDigits: 2) } 格/秒
+
 records-metric-blocks = { NUMBER($value) } 方块
 records-metric-date = { DATETIME($moment, dateStyle: "medium") }
 records-no-confirmed-build = 没有已通过的作品符合所选纪录类别。

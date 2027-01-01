@@ -95,6 +95,7 @@ RECORD_FACTS: Mapping[RecordFact, Text] = {
     RecordFact.EXTENSION: tr(t"vocabulary-record-fact-extension = Extension time"),
     RecordFact.RETRACTION_RESET: tr(t"vocabulary-record-fact-retraction-reset = Retraction reset time"),
     RecordFact.EXTENSION_RESET: tr(t"vocabulary-record-fact-extension-reset = Extension reset time"),
+    RecordFact.SPEED: tr(t"vocabulary-record-fact-speed = Speed"),
 }
 
 BUILD_STATUSES: Mapping[BuildStatus, Text] = {

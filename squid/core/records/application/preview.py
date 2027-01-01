@@ -36,8 +36,8 @@ if TYPE_CHECKING:
 class MetricDelta:
     metric: str
     unit: str
-    candidate: int | str
-    holder: int | str
+    candidate: int | float | str
+    holder: int | float | str
     difference: float
 
 
@@ -117,6 +117,7 @@ _FACT_METRICS = {
     RecordFact.RETRACTION: "retraction_time",
     RecordFact.EXTENSION_RESET: "extension_reset_time",
     RecordFact.RETRACTION_RESET: "retraction_reset_time",
+    RecordFact.SPEED: "speed",
 }
 
 
@@ -245,8 +246,9 @@ def preview_record(
     mine = preview_metrics(proposed, build_id)
     # Publication omits candidates lacking the entry metric. An incomplete proposal can still supply it.
     kind = proposed.category.identity.kind
-    primary_time = RecordFact.OPENING if kind in (BuildKind.DOOR, BuildKind.ENTRANCE) else RecordFact.RETRACTION
-    timing_key = "opening_time" if kind in (BuildKind.DOOR, BuildKind.ENTRANCE) else "retraction_time"
+    # Utilities have no timings, and no records that compare them.
+    primary_time = next((RecordFact(method) for method in timing_methods(kind)), RecordFact.OPENING)
+    timing_key = _FACT_METRICS[primary_time]
     omitted: list[RecordFact] = []
     if proposed.criterion == RecordCriterion.FIRST and "completion_at" not in mine:
         omitted.append(RecordFact.COMPLETION_AT)
@@ -308,7 +310,7 @@ def preview_record(
             if metric not in metrics:
                 continue
             previous = metrics[metric][0]
-            if isinstance(value, int) and isinstance(previous, int):
+            if isinstance(value, int | float) and isinstance(previous, int | float):
                 diff = value - previous
             elif isinstance(value, str) and isinstance(previous, str):
                 diff = (datetime.fromisoformat(value) - datetime.fromisoformat(previous)).total_seconds()
@@ -329,7 +331,7 @@ def preview_record(
     )
 
 
-def preview_metrics(result: ComputedRecordResult, build_id: int) -> dict[str, tuple[int | str, str]]:
+def preview_metrics(result: ComputedRecordResult, build_id: int) -> dict[str, tuple[int | float | str, str]]:
     candidate = next(c for c in result.category.candidates if c.build_id == build_id)
     snapshot = metric_snapshot(result, candidate, include_competitor=True)
     # Completion breaks ties even for titles whose published measurement is size or speed.

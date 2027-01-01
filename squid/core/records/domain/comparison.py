@@ -3,6 +3,7 @@
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from fractions import Fraction
 
 from squid.core.records.domain.models import (
     Candidate,
@@ -70,7 +71,7 @@ class RecordContest:
     gaps: list[MissingFact] = field(default_factory=list)
     report_shared_gaps: bool = True
 
-    def keep_best[T: (int, datetime)](self, name: RecordFact, value: Callable[[Candidate], T | None]) -> None:
+    def keep_best[T: (int, datetime, Fraction)](self, name: RecordFact, value: Callable[[Candidate], T | None]) -> None:
         """Keep the candidates with the lowest known value; unknown values lose but leave gaps."""
         known = [(candidate, metric) for candidate in self.active if (metric := value(candidate)) is not None]
         if not known:

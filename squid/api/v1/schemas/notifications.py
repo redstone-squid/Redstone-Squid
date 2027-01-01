@@ -82,7 +82,7 @@ class RecordFilterInput(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    build_kinds: set[Literal["door", "entrance", "extender", "utility"]] = Field(default_factory=set)
+    build_kinds: set[Literal["door", "entrance", "extender", "flying_machine", "utility"]] = Field(default_factory=set)
     criteria: set[RecordCriterion] = Field(default_factory=set)
     version_scopes: set[str] = Field(default_factory=set)
     door_sizes: set[Annotated[str, Field(pattern=DOOR_SIZE_PATTERN, examples=["3x3", "3x3x2"])]] = Field(

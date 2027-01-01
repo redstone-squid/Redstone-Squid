@@ -22,11 +22,9 @@ from squid.core.versions.models import Version
 
 RULES_SOURCE_DIGEST = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26a6ba9ac"
 
-RANKING_VERSION = "19"
+RANKING_VERSION = "20"
 
 TITLE_FORMAT_VERSION = "9"
-
-"""The build kinds that have records."""
 
 
 class PostgresRecordSettings:

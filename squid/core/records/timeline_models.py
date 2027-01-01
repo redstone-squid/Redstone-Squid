@@ -41,7 +41,15 @@ from whenever import Instant
 from squid.core.builds.domain import FLIPPABLE_ORIENTATIONS
 from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC
-from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape, PatternShape
+from squid.core.records.domain.categories import (
+    CategoryIdentity,
+    CategoryShape,
+    DoorShape,
+    ExtenderShape,
+    FlightShape,
+    PatternShape,
+)
+from squid.core.records.domain.flights import Flight
 from squid.core.versions.domain import Edition
 
 
@@ -57,7 +65,8 @@ class RecordListingRevision(Base, kw_only=True):
 class RecordCategory(Base, kw_only=True):
     """One `CategoryIdentity`, stored as columns so listings can filter and sort by them.
 
-    Doors fill the `door_` columns and extenders `extender_length`; both use `orientation`.
+    Doors fill the `door_` columns and extenders `extender_length`; both use `orientation`, and so
+    does a flying machine for its `Flight`.
     Door axes are null for a size without fixed dimensions, such as `variable`.
     """
 
@@ -176,12 +185,14 @@ class RecordCategory(Base, kw_only=True):
     @staticmethod
     def identity_from(row: RecordCategory | Row[*tuple[Any, ...]]) -> CategoryIdentity:
         """Read the identity from a category, or from plain columns when there are too many to load as objects."""
-        shape: DoorShape | ExtenderShape | PatternShape
+        shape: CategoryShape
         if row.build_kind == "utility":
             shape = PatternShape(tuple(row.pattern_ids))
         elif row.build_kind == "entrance":
             assert row.door_width is not None and row.door_height is not None and row.door_depth is not None
             shape = PatternShape(tuple(row.pattern_ids), (row.door_width, row.door_height, row.door_depth))
+        elif row.build_kind == "flying_machine":
+            shape = FlightShape(Flight(row.orientation))
         elif row.door_size is not None:
             shape = DoorShape(row.door_size, row.orientation, tuple(row.pattern_ids))
         else:

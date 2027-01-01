@@ -18,6 +18,7 @@ from squid.core.builds.domain.models import BuildKind
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.filters import SetMatchMode
+from squid.core.records.domain.flights import Flight
 from squid.core.versions.domain import Edition
 
 
@@ -73,7 +74,23 @@ class PatternShape:
         return f"{width}x{height}" + (f"x{depth}" if depth != 1 else "")
 
 
-type CategoryShape = DoorShape | ExtenderShape | PatternShape
+@dataclass(frozen=True, slots=True)
+class FlightShape:
+    """The directions a flying machine must be able to fly in."""
+
+    flight: Flight
+
+    @property
+    def orientation(self) -> str:
+        return self.flight.value
+
+    @property
+    def pattern_ids(self) -> tuple[int, ...]:
+        # Flying machines have no patterns. The storage key uses a non-null list.
+        return ()
+
+
+type CategoryShape = DoorShape | ExtenderShape | PatternShape | FlightShape
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +146,8 @@ class CategoryIdentity:
     def kind(self) -> BuildKind:
         if isinstance(self.shape, PatternShape):
             return self.shape.kind
+        if isinstance(self.shape, FlightShape):
+            return BuildKind.FLYING_MACHINE
         return BuildKind.DOOR if isinstance(self.shape, DoorShape) else BuildKind.EXTENDER
 
     @property
@@ -146,6 +165,8 @@ class CategoryIdentity:
             fields: tuple[object, ...] = (shape.size, shape.orientation, shape.pattern_ids)
         elif isinstance(shape, PatternShape):
             fields = (shape.opening, shape.pattern_ids)
+        elif isinstance(shape, FlightShape):
+            fields = (list(Flight).index(shape.flight),)
         else:
             fields = (
                 shape.length is not None,
@@ -161,10 +182,11 @@ class CategoryIdentity:
 
         `slugs` gives tag IDs their current slugs. The restriction `trapdoor_id` becomes the
         door type. Legacy extender types, unknown lengths, sizes such as `variable` and value
-        limits have no listing filter. Neither has "no pattern", which only builds kept out
-        of records lack.
+        limits have no listing filter. Neither has "no pattern", nor a flying machine's directions.
         """
         shape = self.shape
+        if isinstance(shape, FlightShape):
+            return None
         tag_ids = (*shape.pattern_ids, *self.restriction_ids)
         if self.restriction_values or not shape.pattern_ids or any(tag_id not in slugs for tag_id in tag_ids):
             return None

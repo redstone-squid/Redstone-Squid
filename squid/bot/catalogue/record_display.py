@@ -26,7 +26,7 @@ type BuildOpener = Callable[[int, ui.PressEvent[AppRequest]], Awaitable[None]]
 def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> tuple[Text, ...]:
     """Show the deciding measurement and credit, with one line per holder when there are several."""
     metrics = record.metrics
-    timing = metrics.get("opening_time") or metrics.get("retraction_time")
+    timing = metrics.get("opening_time") or metrics.get("retraction_time") or metrics.get("speed")
     volume = metrics.get("volume")
     measures: dict[str, tuple[RecordMetric | None, ...]] = {
         RecordCriterion.FIRST: (metrics.get("completion_at"),),
@@ -81,7 +81,7 @@ class RecordResults(ui.StatelessComponent[ComponentsV2Target, AppRequest]):
         return ui.section(
             ui.paragraph(self.render_line(self.heading.second_line)) if self.heading.second_line else None,
             ui.note(Text(t"{BUILD_KINDS[self.build_kind]} · {scope}") if self.build_kind else scope),
-            ui.paragraph(_comparison_rule(self.criterion)),
+            ui.paragraph(_comparison_rule(self.criterion, self.build_kind)),
             *self.details,
             *self._holder_controls(),
             title=ui.heading(self.render_line(self.heading.first_line)),
@@ -108,7 +108,11 @@ class RecordResults(ui.StatelessComponent[ComponentsV2Target, AppRequest]):
         )
 
 
-def _comparison_rule(criterion: RecordCriterion) -> ui.TextLike:
+def _comparison_rule(criterion: RecordCriterion, kind: BuildKind | None) -> ui.TextLike:
+    if kind is BuildKind.FLYING_MACHINE:
+        if criterion is RecordCriterion.SMALLEST:
+            return tr(t"record-rule-smallest-flight = Lowest volume, then highest speed, then earliest completion.")
+        return tr(t"record-rule-fastest-flight = Highest speed, then lowest volume, then earliest completion.")
     match criterion:
         case RecordCriterion.FRONTIER:
             return tr(
