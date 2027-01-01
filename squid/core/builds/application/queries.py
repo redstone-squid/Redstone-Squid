@@ -107,6 +107,7 @@ class BuildListSort(StrEnum):
     FASTEST_EXTENSION = "fastest_extension"
     FASTEST_FLIGHT = "fastest_flight"
     SMALLEST_PINHOLE = "smallest_pinhole"
+    FEWEST_PISTONS = "fewest_pistons"
     SMALLEST_VOLUME = "smallest_volume"
     TITLE = "title"
     RELEVANCE = "relevance"

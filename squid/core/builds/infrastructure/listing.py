@@ -53,6 +53,7 @@ from squid.core.builds.models import (
     Door,
     Entrance,
     Extender,
+    FlyingMachine,
     FlyingMachineMode,
 )
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
@@ -318,12 +319,15 @@ def filter_measurements[S: Select[*tuple[Any, ...]]](
     measurements = tuple(bounds for bounds in measurements if bounds[0] not in MOVEMENT_MEASUREMENTS)
     if not measurements:
         return statement
-    columns: dict[str, tuple[SQLColumnExpression[int | None], type[Entrance] | type[Extender] | None]] = {
+    columns: dict[
+        str, tuple[SQLColumnExpression[int | None], type[Entrance] | type[Extender] | type[FlyingMachine] | None]
+    ] = {
         "width": (Build.width, None),
         "height": (Build.height, None),
         "depth": (Build.depth, None),
         "volume": (at_chosen_opening(Build.catalogue_volume_order(), "volume", families), None),
         "length": (Extender.extension_length, Extender),
+        "piston_count": (FlyingMachine.piston_count, FlyingMachine),
         **{
             TIMING_FIELDS[name]: (
                 Build.newest_timing_expression(

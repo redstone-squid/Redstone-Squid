@@ -1,4 +1,4 @@
-"""Restrictions that a schematic's blocks support or contradict."""
+"""What a schematic's blocks say about a build: its restrictions and how many pistons it has."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -17,6 +17,8 @@ class ComponentEvidence:
     supported: tuple[str, ...]
     conflicts: dict[str, str]
     """A block that breaks each contradicted tag."""
+    pistons: int | None = None
+    """Normal and sticky pistons. None when some blocks are unknown, such as one that is mid-move."""
 
     @classmethod
     def measure(
@@ -27,7 +29,7 @@ class ComponentEvidence:
             return cls((), {})
         present: dict[str, str] = {}
         wiring = set[str]()
-        controls = total = heads = bases = 0
+        controls = total = heads = bases = sticky = 0
         complete = True
         for state, count in block_counts.items():
             if count <= 0:
@@ -41,6 +43,8 @@ class ComponentEvidence:
             present.setdefault(name, block)
             if name == "piston":
                 bases += count
+            if name == "sticky_piston":
+                sticky += count
             if name == "piston_head":
                 heads += count
             if name == "moving_piston":
@@ -75,4 +79,4 @@ class ComponentEvidence:
                     continue
             if met and complete:
                 supported.append(tag.key)
-        return cls(tuple(supported), conflicts)
+        return cls(tuple(supported), conflicts, bases + sticky if complete else None)

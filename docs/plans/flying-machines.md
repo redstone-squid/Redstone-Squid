@@ -28,10 +28,12 @@ seconds we allow, and stays unmeasured.
   submission form but never change a saved build. Speed adds the blocks moved along each axis, as FMDB
   does. An edit keeps the row of an unchanged movement.
 - [Records](../record-computation.md#flying-machines) rank size and speed in each set of directions.
-- A flying machine must have a schematic, even if only reviewers see it. Its blocks decide three tags:
-  Slimeless (no slime or honey), Push-only (no sticky pistons) and No Entities. Every save, new
-  schematic and reanalysis corrects them. Blocks that are mid-move hide what they are, so there the
-  person's choice stands. Piston counts and push limits stay filters.
+- A flying machine must have a schematic, even if only reviewers see it. Its blocks decide its
+  piston count and five tags: Slimeless (no slime or honey), Push-only (no sticky pistons), Slimeball-less
+  (neither sticky pistons nor slime), No Redstone Blocks and No Entities. Every save, new schematic and
+  reanalysis corrects them. Blocks that are mid-move hide what they are, so there the
+  person's choice stands. Piston counts and push limits are filters, not
+  restrictions.
 
 ## Next
 

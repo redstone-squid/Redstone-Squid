@@ -313,6 +313,8 @@ class FlyingMachineDetails(BaseModel):
     category: Literal["flying_machine"] = "flying_machine"
     modes: list[MovementModeDetails]
     """Fastest first."""
+    piston_count: int | None
+    """Normal and sticky pistons, counted in the schematic."""
 
 
 type OpeningAxisSample = Annotated[int, Field(ge=1, le=2**31 - 1)] | None
@@ -419,6 +421,7 @@ def _details(build: Build) -> BuildDetails:
             )
         case FlyingMachine():
             return FlyingMachineDetails(
+                piston_count=build.piston_count,
                 modes=[
                     MovementModeDetails(
                         displacement=mode.displacement,
@@ -429,7 +432,7 @@ def _details(build: Build) -> BuildDetails:
                         pinhole_size=mode.pinhole_size,
                     )
                     for mode in build.modes
-                ]
+                ],
             )
         case _:
             return GeneralDetails(category=cast(Literal["utility", "other"], build.category.value))

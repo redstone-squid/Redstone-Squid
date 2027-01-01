@@ -499,7 +499,8 @@ def extender_candidate(
 _FLIGHT_RESTRICTIONS = frozenset({"no_slime_or_honey", "no_sticky_piston_blocks"})
 """The restrictions that flying machine records are kept for, both measured from the schematic.
 
-No Entities is left out because nearly every machine meets it.
+No Entities and No Redstone Blocks are left out because their records would mostly repeat the unrestricted ones,
+and Slimeball-less because too few machines meet it.
 """
 
 

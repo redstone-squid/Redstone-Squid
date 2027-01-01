@@ -83,6 +83,12 @@ docker run --rm --network container:redstone-squid-worker --volumes-from redston
   python -m scripts.import_fmdb /fmdb/fmdb.sqlite3 --execute --submitter ID --attestor ID --limit 5
 ```
 
+## Flying machine measurements
+
+`remeasure_flying_machines.py` corrects the tags and piston count of saved flying machines from their
+stored schematic analysis. Run it in the deployed worker image, as above, after a release that adds such a tag
+or count and has synced its official tags. Repeating it changes nothing.
+
 ## Asset-only repair
 
 `reindex_media_assets.py` reprocesses retained images and videos from checksum-verified

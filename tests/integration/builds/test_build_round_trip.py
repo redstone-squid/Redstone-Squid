@@ -704,6 +704,11 @@ async def test_a_flying_machines_schematic_decides_its_component_tags(
         assert build is not None
         return {tag.definition.display_name: tag.origin for tag in build.tags}
 
+    async def pistons() -> int | None:
+        build = await transact(factory, lambda uow: uow.builds.get(machine.id))
+        assert isinstance(build, FlyingMachine)
+        return build.piston_count
+
     async def require_schematic(removing: tuple[int, ...] = ()) -> None:
         selection = EditFileSelection(remove_schematics=removing)
         async with factory() as uow:
@@ -714,9 +719,12 @@ async def test_a_flying_machines_schematic_decides_its_component_tags(
     assert await tags() == {"Slimeless": "submitted"}
     # A moved block's identity is missing from the counts, so the person's choice stands.
     assert await measured(b"moving", "minecraft:moving_piston") == {"Slimeless": "submitted"}
-    everything = {"Slimeless": "measured", "Push-only": "measured", "No Entities": "measured"}
-    assert await measured(b"plain", "minecraft:piston") == everything
-    assert await measured(b"honey", "minecraft:honey_block") == {"Push-only": "measured", "No Entities": "measured"}
+    assert await pistons() is None
+    sticky_free = dict.fromkeys(("Push-only", "Slimeball-less", "No Redstone Blocks", "No Entities"), "measured")
+    assert await measured(b"plain", "minecraft:piston") == sticky_free | {"Slimeless": "measured"}
+    assert await pistons() == 1
+    assert await measured(b"honey", "minecraft:honey_block") == sticky_free
+    assert await pistons() == 0
 
     # An edit cannot contradict the schematic either way.
     loaded = await transact(factory, lambda uow: uow.builds.get(machine.id))
@@ -724,19 +732,25 @@ async def test_a_flying_machines_schematic_decides_its_component_tags(
     edited = loaded.copy_for_edit()
     edited.component_restrictions = ["Slimeless"]
     await _resolve_and_save(migrated_session_factory, factory, edited)
-    assert await tags() == {"Push-only": "measured", "No Entities": "measured"}
+    assert await tags() == sticky_free
 
     # So does a file that a later release reads differently.
     reread = make_analysis(
         sha256=hashlib.sha256(b"honey").hexdigest(),
-        block_count=1,
-        block_counts={"minecraft:sticky_piston": 1},
+        block_count=3,
+        block_counts={
+            "minecraft:sticky_piston[extended=true]": 1,
+            "minecraft:piston_head[type=sticky]": 1,
+            "minecraft:redstone_block": 1,
+        },
         analyzer_version="later",
     )
     async with factory() as uow:
         assert await uow.schematic_metadata.replace_analysis(reread, ()) == 1
         await uow.commit()
     assert await tags() == {"Slimeless": "measured", "No Entities": "measured"}
+    # An extended piston counts once.
+    assert await pistons() == 1
 
     async with factory() as uow:
         attached = tuple(row.id for row in await uow.schematic_metadata.list_for_build(machine.id))

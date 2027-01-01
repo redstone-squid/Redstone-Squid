@@ -1,13 +1,15 @@
-"""Tags that a build's schematic decides, for the kinds of build that must have one."""
+"""Tags and the piston count that a build's schematic decides, for the kinds of build that must have one."""
 
-from sqlalchemy import delete, select, update
+from typing import cast
+
+from sqlalchemy import Table, delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.builds.domain.models import SCHEMATIC_REQUIRED
 from squid.core.builds.history import BuildEditContext
 from squid.core.builds.infrastructure.edit_scope import build_edit_scope
-from squid.core.builds.models import Build
+from squid.core.builds.models import Build, FlyingMachine
 from squid.core.schematics.domain.components import ComponentEvidence
 from squid.core.schematics.models import BuildSchematic
 from squid.core.tags.domain import TagAuthority
@@ -26,7 +28,7 @@ class MeasuredTags:
         self._session = session
 
     async def refresh(self, build_id: int) -> None:
-        """Correct the tags within the caller's edit scope."""
+        """Correct the tags and piston count within the caller's edit scope."""
         session = self._session
         row = (
             await session.execute(
@@ -41,6 +43,12 @@ class MeasuredTags:
             return
         kind, block_counts, block_count, entity_count = row
         evidence = ComponentEvidence.measure(block_counts, block_count, entity_count, kind)
+        machines = cast(Table, FlyingMachine.__table__)
+        await session.execute(
+            update(machines)
+            .where(machines.c.build_id == build_id, machines.c.piston_count.is_distinct_from(evidence.pistons))
+            .values(piston_count=evidence.pistons)
+        )
         measured = [tag.key for tag in OFFICIAL_TAGS if tag.blocks is not None and kind in tag.applies_to]
         definitions = {
             definition.stable_key: definition

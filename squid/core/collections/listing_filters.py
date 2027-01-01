@@ -39,6 +39,7 @@ Measurement = Literal[
     "speed",
     "push_limit",
     "pinhole_size",
+    "piston_count",
 ]
 Slugs = Annotated[tuple[Annotated[str, StringConstraints(min_length=1, max_length=200)], ...], Field(max_length=50)]
 Bound = Annotated[int | float, Field(ge=0, le=2**31 - 1)]
@@ -47,7 +48,7 @@ RowId = Annotated[int, Field(ge=1, le=2**31 - 1)]
 
 
 class MeasurementRange(BaseModel):
-    """Inclusive bounds in blocks, game ticks or, for a speed, blocks per second."""
+    """Inclusive bounds in blocks, pistons, game ticks or, for a speed, blocks per second."""
 
     model_config = ConfigDict(frozen=True, json_schema_serialization_defaults_required=True)
 

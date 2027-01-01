@@ -4725,7 +4725,8 @@ ALTER SEQUENCE public.flying_machine_modes_id_seq OWNED BY public.flying_machine
 --
 
 CREATE TABLE public.flying_machines (
-    build_id bigint NOT NULL
+    build_id bigint NOT NULL,
+    piston_count integer
 );
 
 
@@ -4734,6 +4735,13 @@ CREATE TABLE public.flying_machines (
 --
 
 COMMENT ON TABLE public.flying_machines IS 'A machine that keeps moving by itself.';
+
+
+--
+-- Name: COLUMN flying_machines.piston_count; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.flying_machines.piston_count IS 'Normal and sticky pistons in the primary schematic. Null when its blocks are not all known.';
 
 
 --

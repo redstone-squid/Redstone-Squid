@@ -61,6 +61,8 @@ async def test_a_two_way_machine_also_holds_one_way_records(
         ]
         for other in others:
             other.record_eligible = False
+        others[0].piston_count, others[1].piston_count = 12, 3
+        two_way.piston_count = 2
         session.add_all(others)
         await session.flush()
         flown = {build.id: build.modes for build in (two_way, bigger, fastest, *others)}
@@ -130,6 +132,20 @@ async def test_a_two_way_machine_also_holds_one_way_records(
         )
         # The two-way machine needs 4 open cells to come back, more than the other's 3. Unmeasured ones are last.
         assert [build.id for build in pinholes.items] == [others[1].id, two_way_id, others[0].id]
+
+        counted = await uow.build_queries.list_page(
+            statuses=frozenset({BuildStatus.APPROVED}),
+            filters=BuildListFilters(measurements=(("piston_count", 3, None),)),
+            sort=BuildListSort.FEWEST_PISTONS,
+            page_size=50,
+        )
+        assert [build.id for build in counted.items] == [others[1].id, others[0].id]
+        few = RecordListFilters(measurements=(("piston_count", None, 2),))
+        assert {
+            listed.record.holder_build_ids
+            for listed in (await uow.record_queries.list_published_records(filters=few, page_size=50)).items
+            if listed.record.criterion is not RecordCriterion.FRONTIER
+        } == {(two_way_id,)}
 
         horizontal, two_way_only = Flight.HORIZONTAL, Flight.HORIZONTAL_2_WAY
         fast = RecordListFilters(measurements=(("speed", 2, None),))

@@ -1058,6 +1058,7 @@ export function buildDetailScenarios(): Record<"door" | "extender" | "flyingMach
           push_limit: 12,
           pinhole_size: 18,
         })),
+        piston_count: 4,
       },
     },
   };

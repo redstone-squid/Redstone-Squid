@@ -514,7 +514,7 @@ export type BuildLinks = {
  * listed keep. Builds without the measurement come last.
  *
  */
-export type BuildListSort = 'id' | 'newest' | 'oldest' | 'updated' | 'fastest_open' | 'fastest_close' | 'longest_extension' | 'fastest_extension' | 'fastest_flight' | 'smallest_pinhole' | 'smallest_volume' | 'title' | 'relevance';
+export type BuildListSort = 'id' | 'newest' | 'oldest' | 'updated' | 'fastest_open' | 'fastest_close' | 'longest_extension' | 'fastest_extension' | 'fastest_flight' | 'smallest_pinhole' | 'fewest_pistons' | 'smallest_volume' | 'title' | 'relevance';
 
 /**
  * BuildMedia
@@ -2677,6 +2677,7 @@ export type FlyingMachineChanges = {
 export type FlyingMachineDetails = {
     category?: 'flying_machine';
     modes: Array<MovementModeDetails>;
+    piston_count: number | null;
 };
 
 /**
@@ -3192,13 +3193,13 @@ export type MeasurementChange = {
 /**
  * MeasurementRange
  *
- * Inclusive bounds in blocks, game ticks or, for a speed, blocks per second.
+ * Inclusive bounds in blocks, pistons, game ticks or, for a speed, blocks per second.
  */
 export type MeasurementRange = {
     /**
      * Measurement
      */
-    measurement: 'width' | 'height' | 'depth' | 'volume' | 'length' | 'opening_time' | 'closing_time' | 'visible_opening_time' | 'visible_closing_time' | 'opening_reset_time' | 'closing_reset_time' | 'extension_time' | 'retraction_time' | 'extension_reset_time' | 'retraction_reset_time' | 'speed' | 'push_limit' | 'pinhole_size';
+    measurement: 'width' | 'height' | 'depth' | 'volume' | 'length' | 'opening_time' | 'closing_time' | 'visible_opening_time' | 'visible_closing_time' | 'opening_reset_time' | 'closing_reset_time' | 'extension_time' | 'retraction_time' | 'extension_reset_time' | 'retraction_reset_time' | 'speed' | 'push_limit' | 'pinhole_size' | 'piston_count';
     /**
      * Min
      */
@@ -10294,6 +10295,14 @@ export type BuildsExportData = {
          * Inclusive bound in blocks.
          */
         pinhole_size_max?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_min?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: 'me' | null;
@@ -11123,6 +11132,14 @@ export type BuildsOpeningsData = {
          * Inclusive bound in blocks.
          */
         pinhole_size_max?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_min?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_max?: number | null;
     };
     url: '/v1/builds/openings';
 };
@@ -11354,6 +11371,14 @@ export type BuildsCreatorsData = {
          * Inclusive bound in blocks.
          */
         pinhole_size_max?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_min?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_max?: number | null;
     };
     url: '/v1/builds/creators';
 };
@@ -11588,6 +11613,14 @@ export type BuildsChoicesData = {
          * Inclusive bound in blocks.
          */
         pinhole_size_max?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_min?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: 'me' | null;
@@ -11866,6 +11899,14 @@ export type BuildsListData = {
          * Inclusive bound in blocks.
          */
         pinhole_size_max?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_min?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: 'me' | null;
@@ -16274,6 +16315,14 @@ export type RecordsExportData = {
          * Inclusive bound in blocks.
          */
         pinhole_size_max?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_min?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         status?: Array<RecordStatus> | null;
         /**
@@ -16754,6 +16803,14 @@ export type RecordsListData = {
          * Inclusive bound in blocks.
          */
         pinhole_size_max?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_min?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         q?: string;
         status?: Array<RecordStatus> | null;
@@ -17053,6 +17110,14 @@ export type RecordsChoicesData = {
          * Inclusive bound in blocks.
          */
         pinhole_size_max?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_min?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
     };
     url: '/v1/records/choices';
@@ -17281,6 +17346,14 @@ export type RecordsChangesData = {
          * Inclusive bound in blocks.
          */
         pinhole_size_max?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_min?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         /**
          * Maximum number of changes to return.
@@ -17642,6 +17715,14 @@ export type RecordsOpeningsListData = {
          * Inclusive bound in blocks.
          */
         pinhole_size_max?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_min?: number | null;
+        /**
+         * Inclusive bound on normal and sticky pistons. Only flying machines have a count.
+         */
+        piston_count_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
     };
     url: '/v1/records/openings';

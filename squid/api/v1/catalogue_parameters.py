@@ -10,6 +10,12 @@ from squid.core.filters import MeasurementBounds
 from squid.core.schematics.domain.flight import Flight
 
 BlockBound = Annotated[int | None, QueryParameter(ge=0, description="Inclusive bound in blocks.")]
+PistonBound = Annotated[
+    int | None,
+    QueryParameter(
+        ge=0, description="Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+    ),
+]
 VolumeBound = Annotated[int | None, QueryParameter(ge=0, description="Inclusive volume bound in cubic blocks.")]
 LenientParam = Annotated[
     bool, QueryParameter(description="Read a q the grammar rejects as plain words instead of failing.")
@@ -70,6 +76,8 @@ def measurement_bounds(
     push_limit_max: BlockBound = None,
     pinhole_size_min: BlockBound = None,
     pinhole_size_max: BlockBound = None,
+    piston_count_min: PistonBound = None,
+    piston_count_max: PistonBound = None,
 ) -> MeasurementBounds:
     bounds = (
         ("width", width_min, width_max),
@@ -90,5 +98,6 @@ def measurement_bounds(
         ("speed", speed_min, speed_max),
         ("push_limit", push_limit_min, push_limit_max),
         ("pinhole_size", pinhole_size_min, pinhole_size_max),
+        ("piston_count", piston_count_min, piston_count_max),
     )
     return tuple((name, low, high) for name, low, high in bounds if low is not None or high is not None)

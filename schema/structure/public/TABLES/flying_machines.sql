@@ -1,8 +1,11 @@
 CREATE TABLE public.flying_machines (
-    build_id bigint NOT NULL
+    build_id bigint NOT NULL,
+    piston_count integer
 );
 
 COMMENT ON TABLE public.flying_machines IS 'A machine that keeps moving by itself.';
+
+COMMENT ON COLUMN public.flying_machines.piston_count IS 'Normal and sticky pistons in the primary schematic. Null when its blocks are not all known.';
 
 ALTER TABLE ONLY public.flying_machines
     ADD CONSTRAINT flying_machines_pkey PRIMARY KEY (build_id);

@@ -1117,6 +1117,15 @@ def _build_order(sort: BuildListSort, filters: BuildListFilters) -> KeysetOrder:
         case BuildListSort.SMALLEST_PINHOLE:
             pinhole = best_movement("pinhole_size", filters.flight, filters.measurements)
             return KeysetOrder(sort, pinhole, Build.id, descending=False)
+        case BuildListSort.FEWEST_PISTONS:
+            pistons = (
+                select(FlyingMachine.piston_count)
+                .select_from(FlyingMachine.__table__)
+                .where(FlyingMachine.build_id == Build.id)
+                .correlate(Build)
+                .scalar_subquery()
+            )
+            return KeysetOrder(sort, pistons, Build.id, descending=False)
         case BuildListSort.SMALLEST_VOLUME:
             volume = at_chosen_opening(Build.catalogue_volume_order(), "volume", families)
             return KeysetOrder(sort, volume, Build.id, descending=False)

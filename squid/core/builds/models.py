@@ -1137,6 +1137,8 @@ class FlyingMachine(Build, kw_only=True):
         init=False,
         compare=False,
     )
+    piston_count: Mapped[int | None] = mapped_column(Integer, default=None, init=False, compare=False)
+    """Normal and sticky pistons in the primary schematic. Null when its blocks are not all known."""
     mode_rows: Mapped[list[FlyingMachineMode]] = relationship(
         default_factory=list,
         lazy="raise_on_sql",
@@ -1174,6 +1176,7 @@ class FlyingMachine(Build, kw_only=True):
         copied = super().copy_for_edit(source_messages=source_messages)
         assert isinstance(copied, FlyingMachine)
         copied.mode_rows = [FlyingMachineMode.from_mode(row.to_mode(), id=row.id) for row in self.mode_rows]
+        copied.piston_count = self.piston_count
         return copied
 
     @override

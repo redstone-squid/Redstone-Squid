@@ -11190,6 +11190,46 @@
             "allowReserved": false
           },
           {
+            "name": "piston_count_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "piston_count_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "status",
             "in": "query",
             "schema": {
@@ -14910,6 +14950,46 @@
             "deprecated": false,
             "allowEmptyValue": false,
             "allowReserved": false
+          },
+          {
+            "name": "piston_count_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "piston_count_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
           }
         ],
         "responses": {
@@ -16193,6 +16273,46 @@
             "deprecated": false,
             "allowEmptyValue": false,
             "allowReserved": false
+          },
+          {
+            "name": "piston_count_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "piston_count_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
           }
         ],
         "responses": {
@@ -17472,6 +17592,46 @@
               "description": "Inclusive bound in blocks."
             },
             "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "piston_count_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "piston_count_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -18989,6 +19149,46 @@
               "description": "Inclusive bound in blocks."
             },
             "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "piston_count_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "piston_count_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -37566,6 +37766,46 @@
             "allowReserved": false
           },
           {
+            "name": "piston_count_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "piston_count_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "criterion",
             "in": "query",
             "schema": {
@@ -39730,6 +39970,46 @@
             "allowReserved": false
           },
           {
+            "name": "piston_count_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "piston_count_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "criterion",
             "in": "query",
             "schema": {
@@ -41288,6 +41568,46 @@
             "allowReserved": false
           },
           {
+            "name": "piston_count_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "piston_count_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "criterion",
             "in": "query",
             "schema": {
@@ -42510,6 +42830,46 @@
               "description": "Inclusive bound in blocks."
             },
             "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "piston_count_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "piston_count_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -44257,6 +44617,46 @@
               "description": "Inclusive bound in blocks."
             },
             "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "piston_count_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "piston_count_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count."
+            },
+            "description": "Inclusive bound on normal and sticky pistons. Only flying machines have a count.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -73582,6 +73982,7 @@
           "fastest_extension",
           "fastest_flight",
           "smallest_pinhole",
+          "fewest_pistons",
           "smallest_volume",
           "title",
           "relevance"
@@ -74535,7 +74936,7 @@
             "items": {
               "$ref": "#/components/schemas/MeasurementRange"
             },
-            "maxItems": 18,
+            "maxItems": 19,
             "title": "Measurements",
             "type": "array"
           },
@@ -81704,11 +82105,22 @@
               "$ref": "#/components/schemas/MovementModeDetails"
             },
             "type": "array"
+          },
+          "piston_count": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
-          "modes"
+          "modes",
+          "piston_count"
         ],
         "title": "FlyingMachineDetails"
       },
@@ -83621,7 +84033,7 @@
         "title": "MeasurementChange"
       },
       "MeasurementRange": {
-        "description": "Inclusive bounds in blocks, game ticks or, for a speed, blocks per second.",
+        "description": "Inclusive bounds in blocks, pistons, game ticks or, for a speed, blocks per second.",
         "properties": {
           "measurement": {
             "enum": [
@@ -83642,7 +84054,8 @@
               "retraction_reset_time",
               "speed",
               "push_limit",
-              "pinhole_size"
+              "pinhole_size",
+              "piston_count"
             ],
             "title": "Measurement",
             "type": "string"
@@ -91060,7 +91473,7 @@
             "items": {
               "$ref": "#/components/schemas/MeasurementRange"
             },
-            "maxItems": 18,
+            "maxItems": 19,
             "title": "Measurements",
             "type": "array"
           },
