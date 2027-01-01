@@ -16,10 +16,18 @@
     src?: string | null;
     name: string;
     alt?: string;
+    priority?: boolean;
     size?: "sm" | "md" | "lg";
     class?: string;
   };
-  let { src = null, name, alt = "", size = "md", class: className }: Props = $props();
+  let {
+    src = null,
+    name,
+    alt = "",
+    size = "md",
+    priority = false,
+    class: className,
+  }: Props = $props();
   const sizes = { sm: "size-6 text-xs", md: "size-10 text-sm", lg: "size-20 text-2xl" };
   const pixels = { sm: 24, md: 40, lg: 80 };
   const initials = $derived(
@@ -55,8 +63,8 @@
       alt=""
       width={pixels[size]}
       height={pixels[size]}
-      loading="lazy"
-      decoding="async"
+      loading={priority ? "eager" : "lazy"}
+      decoding={priority ? "sync" : "async"}
       referrerpolicy="no-referrer"
       data-fallback
       {@attach hideWhenBroken}

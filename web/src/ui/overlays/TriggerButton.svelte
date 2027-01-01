@@ -67,8 +67,8 @@
     {iconEnd}
     aria-label={trigger.name}
     {...rest}
-    >{#if trigger.avatar}<Avatar {...trigger.avatar} size="sm" />{/if}<span class="truncate"
-      >{trigger.label}</span
+    >{#if trigger.avatar}<Avatar {...trigger.avatar} size="sm" priority />{/if}<span
+      class="truncate">{trigger.label}</span
     ></Button
   >
 {/if}
