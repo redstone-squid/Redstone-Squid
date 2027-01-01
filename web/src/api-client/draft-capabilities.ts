@@ -9,6 +9,5 @@ export const WEB_CAPABILITIES = [
   "link_list",
   "release_claims",
   "door_expansion",
-  "movement_modes",
   "build",
 ];
