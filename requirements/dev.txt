@@ -792,11 +792,11 @@ nodejs-wheel-binaries==24.19.0 \
     --hash=sha256:db217eef8cab8551667863379b08db4d9067403f6cbbe87481eb40edceb8aa9b \
     --hash=sha256:e12cbfd69089504e42fb14194ce734a9dcf3eb38c820ca63dd511d36fb964e9c
     # via basedpyright
-nucleation==0.12.2 \
-    --hash=sha256:32d12c9ce02a7d6525a8cd51817b896738741abce347ee483c0a3e3536e69ed5 \
-    --hash=sha256:42628494b4217588bd856096fe43fac485e067090dc86a1bd79cf3a9f6f60978 \
-    --hash=sha256:70f3dc0c6801543b82d5ba093aa1a6e82930ebf24ab1a1e946411c070b2b5e68 \
-    --hash=sha256:e2bf1afbdec53f9823ef0d9f0717f326685ecf27be123cebcf6e9d6699f6a76a
+nucleation==0.22.0 \
+    --hash=sha256:098b815a76f41ebbf1a526b09ff9cb5a50be3eb3289f331b4d390710937eccbf \
+    --hash=sha256:0e5eeb68c3617c4879f379fe6b5f836e564ed8cc1bafab6a2a3b6397c1441b71 \
+    --hash=sha256:1090e6dd64ef85d987b84cebb6a85940dfc3bf0f65c8a05134e2b54232a9352b \
+    --hash=sha256:4a3ca0bfec972f8fa21d6d648a13007fe87660aa146a6198ca6560ca1a48f09a
     # via redstone-squid
 openai==3.59.0 \
     --hash=sha256:e4e57d5c28bed6efe6483c9f61ba59be13fa16edde4b771cdaf5c7ca70bc9ff1 \

@@ -353,6 +353,9 @@ def detect_door(data: bytes, *, source_format: SchematicFormat, control: Vector3
             continue
         if _json_object(facts, "block geometry").get("full_cube") is True:
             full_names.add(name)
+    # These facts describe a retracted piston. An extended one is not full, and counting
+    # either as a wall turns gaps in the machinery into hallways.
+    full_names -= {"minecraft:piston", "minecraft:sticky_piston"}
     full_states = {state for state in states if state.partition("[")[0] in full_names}
     door = detect_cycle(initial, actuated, returned, full_states)
     audit = _engine_json(
@@ -405,8 +408,8 @@ def autostack(data: bytes, *, lattice: AutostackLattice, counts: tuple[int, ...]
 
 
 _INPUT_BLOCK_NAMES = ("lever", "_button")
-_SETTLE_TICKS = 200
-"""How long a circuit may run before the simulation gives up on it."""
+_SETTLE_TICKS = 1200
+"""How long a circuit may run before the simulation gives up on it. Slow doors take over 400 ticks to open."""
 
 
 def _resolve_simulation_input(
@@ -507,7 +510,7 @@ def _load(
 def _restore_legacy_blocks(schematic: nucleation.Schematic, cells: Mapping[LegacyBlock, Sequence[int]]) -> None:
     """Replace the blocks the engine guessed for a pre-1.13 file, and update its containers and signs.
 
-    Nucleation 0.12.2 reads repeaters, comparators, observers, droppers and every other ID missing from
+    Nucleation 0.22.0 reads repeaters, comparators, observers, droppers and every other ID missing from
     its importer's short list as stone, and drops most orientations. Its version converter does know every
     numeric ID, but only applies them to falling blocks, so convert one falling block for each distinct ID.
     https://github.com/Schem-at/Nucleation/issues/83

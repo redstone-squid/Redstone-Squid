@@ -1405,13 +1405,13 @@ wheels = [
 
 [[package]]
 name = "nucleation"
-version = "0.12.2"
+version = "0.22.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/27/b2/f99960b3a32e41f8f4083e702cd5df6f630ee530961a8bfe5deee9132f31/nucleation-0.12.2.tar.gz", hash = "sha256:e2bf1afbdec53f9823ef0d9f0717f326685ecf27be123cebcf6e9d6699f6a76a", size = 3033060, upload-time = "2026-11-13T14:35:20.523Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/46/18/07bcc251096eeebddb9e01fdcf10bfca82f3220d5f28ef2dd468108e5856/nucleation-0.22.0.tar.gz", hash = "sha256:098b815a76f41ebbf1a526b09ff9cb5a50be3eb3289f331b4d390710937eccbf", size = 4432352, upload-time = "2026-12-22T03:14:03.357Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7b/2b/80a84df38a08b5fb7a9c0ad3b692b82a047225903df584d9df468db8ab0c/nucleation-0.12.2-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:42628494b4217588bd856096fe43fac485e067090dc86a1bd79cf3a9f6f60978", size = 14547421, upload-time = "2026-11-13T14:35:13.859Z" },
-    { url = "https://files.pythonhosted.org/packages/43/cf/7eb0f3a19215b912bceaa56c4262106f161c6ef4ada53452dede17784147/nucleation-0.12.2-cp312-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:32d12c9ce02a7d6525a8cd51817b896738741abce347ee483c0a3e3536e69ed5", size = 17454070, upload-time = "2026-11-13T14:35:16.175Z" },
-    { url = "https://files.pythonhosted.org/packages/d8/33/69862f47819479d468d153acfa7439e6b030ba446af4c13123c50e93d221/nucleation-0.12.2-cp312-abi3-win_amd64.whl", hash = "sha256:70f3dc0c6801543b82d5ba093aa1a6e82930ebf24ab1a1e946411c070b2b5e68", size = 12330711, upload-time = "2026-11-13T14:35:18.783Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/f3/b8f4b33bd311a08d0a0a2a1a5ab7e1a594b28f312917d494070b628c87e3/nucleation-0.22.0-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:0e5eeb68c3617c4879f379fe6b5f836e564ed8cc1bafab6a2a3b6397c1441b71", size = 14567018, upload-time = "2026-12-22T03:13:56.151Z" },
+    { url = "https://files.pythonhosted.org/packages/6c/41/63948a8ae47944cdbe4198cf38157918b981677dc2b755c6d7af4eed9539/nucleation-0.22.0-cp312-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:4a3ca0bfec972f8fa21d6d648a13007fe87660aa146a6198ca6560ca1a48f09a", size = 16808634, upload-time = "2026-12-22T03:13:58.703Z" },
+    { url = "https://files.pythonhosted.org/packages/ab/f3/53f480c6372ccd53912b4f0be11a285df160d5065d676194f67592f5e720/nucleation-0.22.0-cp312-abi3-win_amd64.whl", hash = "sha256:1090e6dd64ef85d987b84cebb6a85940dfc3bf0f65c8a05134e2b54232a9352b", size = 11813222, upload-time = "2026-12-22T03:14:01.225Z" },
 ]
 
 [[package]]
@@ -2341,7 +2341,7 @@ requires-dist = [
     { name = "litestar", specifier = ">=2.24,<3" },
     { name = "mcstatus", specifier = ">=15,<16" },
     { name = "multidict", specifier = "<7" },
-    { name = "nucleation", marker = "extra == 'schematics'", specifier = "==0.12.2" },
+    { name = "nucleation", marker = "extra == 'schematics'", specifier = "==0.22.0" },
     { name = "openai", specifier = ">=1.58.1" },
     { name = "opentelemetry-exporter-otlp-proto-http", marker = "extra == 'observability'", specifier = ">=1.44,<2" },
     { name = "opentelemetry-instrumentation-aiohttp-client", marker = "extra == 'observability'", specifier = ">=0.65b0,<1" },
