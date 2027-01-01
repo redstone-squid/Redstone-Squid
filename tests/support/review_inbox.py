@@ -79,6 +79,7 @@ def review_inbox() -> ReviewInbox:
         for position, door in enumerate(doors, start=1)
     ]
     moderation = AsyncMock(spec=BuildModeration)
+    moderation.attachments = AsyncMock()
     moderation.inbox.side_effect = lambda queue, offset: Inbox(
         queue, tuple(items[offset : offset + PAGE_SIZE]), len(items), offset
     )

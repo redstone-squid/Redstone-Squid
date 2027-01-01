@@ -2374,6 +2374,13 @@ CREATE TABLE public.attachments (
 
 
 --
+-- Name: TABLE attachments; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.attachments IS 'An original file shared by every draft or build referencing its source UUID.';
+
+
+--
 -- Name: build_compatible_versions; Type: TABLE; Schema: public; Owner: -
 --
 

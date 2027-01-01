@@ -25,6 +25,8 @@ def upgrade() -> None:
         )
     """)
     op.execute("""
+        COMMENT ON TABLE attachments IS 'An original file shared by every draft or build referencing its source UUID.';
+
         ALTER TABLE media_uploads ADD COLUMN attachment_id uuid,
             ADD CONSTRAINT media_uploads_attachment_id_fkey FOREIGN KEY (attachment_id, source_sha256)
             REFERENCES attachments (id, sha256)

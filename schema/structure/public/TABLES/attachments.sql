@@ -12,6 +12,8 @@ CREATE TABLE public.attachments (
     CONSTRAINT attachments_size_positive CHECK ((byte_size > 0))
 );
 
+COMMENT ON TABLE public.attachments IS 'An original file shared by every draft or build referencing its source UUID.';
+
 ALTER TABLE ONLY public.attachments
     ADD CONSTRAINT attachments_id_sha256_key UNIQUE (id, sha256);
 
