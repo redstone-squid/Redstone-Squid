@@ -91,6 +91,14 @@ class MovementMode:
 
 
 @dataclass(frozen=True, slots=True)
+class FlightStart:
+    """A way to start a flying machine and, if an engine has tried it, where the machine goes."""
+
+    launch: Launch
+    displacement: Vector3 | None
+
+
+@dataclass(frozen=True, slots=True)
 class EngineFlight:
     """What one engine saw. `modes` is empty if the machine didn't fly in that engine."""
 

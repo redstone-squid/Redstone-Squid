@@ -3,12 +3,16 @@
   import type { BuildDetail, CreditRole } from "@/generated/types.gen";
   import { formatFileSize, formatList, formatPartialDate } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
+  import { launchHeading, launchSteps } from "@/locales/launches";
   import { movementText } from "@/locales/movements";
   import { creditRoleLabel, schematicLicenseLabel } from "@/locales/vocabulary.gen";
+  import BulletList from "@/ui/content/BulletList.svelte";
   import Link from "@/ui/content/Link.svelte";
+  import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
   import FileRow from "@/ui/data/FileRow.svelte";
   import List from "@/ui/data/List.svelte";
+  import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import { buildSize } from "./presentation";
   import { galleryItem } from "./media";
@@ -16,12 +20,13 @@
 
   /**
    * A build's specifications (a door of one size's doorway, patterns, completion, credits beyond its creators,
-   * restrictions) and its downloads, each a section shown only when it has something.
+   * restrictions), how to start a flying machine, and its downloads, each a section shown only when it has something.
    * `schematicUrl` is the absolute address of the build's schematic, if people may download it.
    */
   let { build, schematicUrl }: { build: BuildDetail; schematicUrl?: string } = $props();
   const schematic = $derived(build.schematics?.primary);
   const details = $derived(build.details);
+  const starts = $derived(build.schematics?.starts ?? []);
 
   const modes = $derived("modes" in details ? details.modes : []);
 
@@ -125,6 +130,24 @@
 {#if specifications.length > 0}
   <Section title={m.buildSpecifications()}>
     <DescriptionList layout="grid" items={specifications} />
+  </Section>
+{/if}
+{#if starts.length > 0}
+  <Section title={m.buildLaunchTitle()} description={m.buildLaunchHint()}>
+    {#each starts as start, index (index)}
+      {@const steps = launchSteps(start.launch)}
+      <Layout pattern="stack" gap="2xs">
+        {#if starts.length > 1}
+          <Text weight="semibold">{launchHeading(start) ?? m.buildLaunchWay({ n: index + 1 })}</Text
+          >
+        {/if}
+        {#if steps.length === 1}
+          <Text size="sm">{steps[0]}</Text>
+        {:else}
+          <BulletList ordered items={steps} />
+        {/if}
+      </Layout>
+    {/each}
   </Section>
 {/if}
 {#if schematic != null || downloads.length > 0 || videos.length > 0}

@@ -10,6 +10,7 @@ from squid.core.schematics.application.attachments import SchematicSharing, Stor
 from squid.core.schematics.application.video import VideoInteraction, VideoRenderRequest
 from squid.core.schematics.application.video_service import VideoStatus
 from squid.core.schematics.domain import SchematicDimensions
+from squid.core.schematics.domain.flight import Launch
 from squid.core.schematics.domain.models import SchematicLicense
 from squid.core.schematics.domain.values import Vector3
 
@@ -66,6 +67,8 @@ class SchematicSharingSummary(BaseModel):
     """Whether the caller may publish it: they supplied it or published it last."""
     download_url: str | None
     """Set while anyone can download the file."""
+    launches: tuple[Launch, ...]
+    """How to start it if it is a flying machine, as a person wrote it."""
 
     @classmethod
     def of(cls, schematic: StoredSchematic, account_id: int | None, download_url: str) -> Self:
@@ -79,6 +82,7 @@ class SchematicSharingSummary(BaseModel):
             license=schematic.publication.license,
             can_license=schematic.may_license(account_id),
             download_url=download_url if schematic.publication.is_public_downloadable else None,
+            launches=schematic.launches,
         )
 
 

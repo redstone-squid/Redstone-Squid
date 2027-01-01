@@ -19,7 +19,7 @@ from squid.core.accounts.domain.profiles import PublicCreatorProfile
 from squid.core.auth.application.viewer import SessionCounts, SessionUser
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.domain.models import BuildKind
-from squid.core.builds.models import Build, Entrance
+from squid.core.builds.models import Build, Entrance, FlyingMachine
 from squid.core.catalogue.domain.baseline import ExpectedRestriction, baseline_search_option
 from squid.core.collections.saved_filters import SavedFilterDetail
 from squid.core.conversations.domain import ConversationTimeline
@@ -235,6 +235,9 @@ class BrowserViews:
                 timing_disputed=cycle is not None
                 and isinstance(build, Entrance)
                 and build.pictured.disputed_by(cycle.opening_time, cycle.closing_time),
+                starts=featured.starts(build.modes)
+                if featured is not None and isinstance(build, FlyingMachine)
+                else (),
             ),
         )
         if self.account_id is not None:

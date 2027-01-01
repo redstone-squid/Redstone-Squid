@@ -77,7 +77,7 @@ export class DraftSession {
   /** The list of the draft's files, once it is mounted. */
   attachments = $state.raw<{
     selection(): AttachmentSelection;
-    finishRemovals(): Promise<boolean>;
+    finishFileChanges(): Promise<boolean>;
   }>();
   /**
    * The detail fields that are open; the others show as their toggle button alone. One with a

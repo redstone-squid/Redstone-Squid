@@ -443,6 +443,9 @@ function draftAttachmentScenarios(): Record<
           sha256: null,
           byte_size: 2048,
           state: "ready",
+          primary: false,
+          discarded: false,
+          launches: [],
         },
       ],
       media: {
@@ -955,6 +958,7 @@ export function draftEditorScenarios() {
             sharing: "public" as const,
             license: "cc0_1_0" as const,
             can_license: true,
+            launches: [],
             download_url: "#draft-editor",
           },
           {
@@ -965,6 +969,7 @@ export function draftEditorScenarios() {
             sharing: "reviewers" as const,
             license: null,
             can_license: false,
+            launches: [],
             download_url: null,
           },
         ],

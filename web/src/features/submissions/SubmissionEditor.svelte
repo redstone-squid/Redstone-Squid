@@ -213,7 +213,7 @@
             values={session.values}
             {sync}
             disabled={session.readonly}
-            onchanging={() => actions.finishRemovals()}
+            onchanging={() => actions.finishFileChanges()}
           />
         {/if}
       </Layout>
@@ -255,6 +255,7 @@
                 {changes}
                 adding={(session.additions?.schematics.length ?? 0) > 0}
                 owner
+                flies={draft.category === "flying_machine"}
                 disabled={session.readonly}
               />
               <DraftAttachments
@@ -263,6 +264,7 @@
                 onpublished={(id) => changes.toggleMedia(id)}
                 {baseUrl}
                 draftId={session.draftId}
+                flies={draft.category === "flying_machine"}
                 save={() => sync.save()}
                 editable={!session.readonly}
                 schematics={files.schematics}

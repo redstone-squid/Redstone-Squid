@@ -196,6 +196,8 @@ class SchematicSubmissionInference:
                 )
             )
         detections, patterns = self.detect(analysis)
+        if draft.snapshot.category == "flying_machine" and analysis.flight is not None and not analysis.flight.modes:
+            detections = (*detections, SchematicDetection("movement_modes", reason=analysis.flight.reason))
         if draft.snapshot.category == "door":
             candidates.extend(
                 SchematicFieldSuggestion(item.field_id, item.value, item.reason)

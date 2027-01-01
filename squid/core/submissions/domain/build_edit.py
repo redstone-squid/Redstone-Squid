@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from squid.core.errors import JSONValue
+from squid.core.schematics.domain.flight import Launch
 from squid.core.submissions.domain.finalization import SchematicRightsPolicy, SubmissionSchematicVisibility
 
 
@@ -22,6 +23,14 @@ class SchematicSharingChange:
 
 
 @dataclass(frozen=True, slots=True)
+class SchematicLaunchChange:
+    """Every way to start a flying machine the build already has, replacing those given before."""
+
+    schematic_id: int
+    launches: tuple[Launch, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class EditFileSelection:
     """Published attachments to remove, sharing changes for kept schematics, and the
     distribution grant for newly uploaded ones."""
@@ -32,6 +41,7 @@ class EditFileSelection:
         SubmissionSchematicVisibility.REVIEWER_ONLY, None, rights_attested=False
     )
     sharing: tuple[SchematicSharingChange, ...] = ()
+    launches: tuple[SchematicLaunchChange, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

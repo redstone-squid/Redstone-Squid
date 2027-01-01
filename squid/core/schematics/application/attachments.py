@@ -8,13 +8,14 @@ from whenever import Instant
 from squid.core.errors import DataIntegrityError
 from squid.core.i18n import tr
 from squid.core.schematics.domain.doors.detection import DoorCycle
-from squid.core.schematics.domain.flight import EngineFlight, Launch
+from squid.core.schematics.domain.flight import EngineFlight, FlightStart, Launch, MovementMode
 from squid.core.schematics.domain.models import (
     SchematicAnalysis,
     SchematicFormat,
     SchematicLicense,
     SchematicVisibility,
 )
+from squid.core.schematics.domain.values import Vector3
 
 
 class SchematicSharing(StrEnum):
@@ -96,6 +97,27 @@ class StoredSchematic:
     """Account that supplied the file, or None for legacy rows and deleted accounts."""
     attached_at: Instant | None = None
     """When the file was attached to the build, or None before the attachment is stored."""
+
+    def starts(self, modes: tuple[MovementMode, ...]) -> tuple[FlightStart, ...]:
+        """How to start a machine that flies in `modes`.
+
+        These are the launches a person wrote. If nobody has written any, they are the ones an engine found,
+        one for each of `modes` that an engine saw.
+        """
+        seen = [
+            (launch, mode.displacement)
+            for mode in modes
+            for flight in self.flights
+            for run, launch in zip(flight.modes, flight.launches, strict=False)
+            if (run.displacement, run.cycle_time) == (mode.displacement, mode.cycle_time)
+        ]
+        if self.launches:
+            goes = dict(seen)
+            return tuple(FlightStart(launch, goes.get(launch)) for launch in self.launches)
+        found: dict[Vector3, Launch] = {}
+        for launch, displacement in seen:
+            found.setdefault(displacement, launch)
+        return tuple(FlightStart(launch, displacement) for displacement, launch in found.items())
 
     def may_license(self, account_id: int | None) -> bool:
         """Whether this account may publish the file under a license: it supplied the file or

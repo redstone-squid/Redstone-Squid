@@ -62603,7 +62603,7 @@
               }
             },
             "content": {
-              "": {
+              "application/json": {
                 "schema": {
                   "items": {
                     "$ref": "#/components/schemas/DraftSchematicResponse"
@@ -62759,7 +62759,7 @@
               }
             },
             "content": {
-              "": {
+              "application/json": {
                 "schema": {
                   "items": {
                     "$ref": "#/components/schemas/DraftSchematicResponse"
@@ -62889,6 +62889,156 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AttachSchematicRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DraftSchematicResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": [],
+            "CsrfToken": []
+          },
+          {
+            "DeviceSession": []
+          },
+          {
+            "MinecraftPlayer": []
+          }
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
+    "/v1/submissions/drafts/{draft_id}/schematics/{upload_id}/launches": {
+      "put": {
+        "tags": [
+          "submissions"
+        ],
+        "summary": "SetSchematicLaunches",
+        "description": "Say how to start a flying machine. Its file is then measured again, started that way.",
+        "operationId": "submission_schematic_launches",
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "upload_id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "maxLength": 255,
+              "minLength": 1,
+              "pattern": "^[\\x21-\\x7e]+$",
+              "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409."
+            },
+            "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.",
+            "required": false,
+            "deprecated": false
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchematicLaunchesRequest"
               }
             }
           },
@@ -73601,6 +73751,13 @@
           "timing_disputed": {
             "type": "boolean",
             "default": false
+          },
+          "starts": {
+            "items": {
+              "$ref": "#/components/schemas/FlightStart"
+            },
+            "type": "array",
+            "default": []
           }
         },
         "type": "object",
@@ -79006,19 +79163,26 @@
             "$ref": "#/components/schemas/DraftSchematicState"
           },
           "primary": {
-            "type": "boolean",
-            "default": false
+            "type": "boolean"
           },
           "discarded": {
-            "type": "boolean",
-            "default": false
+            "type": "boolean"
+          },
+          "launches": {
+            "items": {
+              "$ref": "#/components/schemas/Launch"
+            },
+            "type": "array"
           }
         },
         "type": "object",
         "required": [
           "byte_size",
+          "discarded",
           "filename",
           "id",
+          "launches",
+          "primary",
           "sha256",
           "state"
         ],
@@ -79367,6 +79531,13 @@
           "sharing": {
             "items": {
               "$ref": "#/components/schemas/SchematicSharingChange"
+            },
+            "type": "array",
+            "default": []
+          },
+          "launches": {
+            "items": {
+              "$ref": "#/components/schemas/SchematicLaunchChange"
             },
             "type": "array",
             "default": []
@@ -81473,6 +81644,40 @@
         "title": "Flight",
         "description": "What a machine must be able to do to enter a category, in listing order and as titles word it.\n\nA machine enters every category it qualifies for, so a 2-way machine also competes with 1-way ones.\n"
       },
+      "FlightStart": {
+        "properties": {
+          "launch": {
+            "$ref": "#/components/schemas/Launch"
+          },
+          "displacement": {
+            "oneOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "displacement",
+          "launch"
+        ],
+        "title": "FlightStart"
+      },
       "FlyingMachineChanges": {
         "properties": {
           "modes": {
@@ -83203,6 +83408,66 @@
             "type": "object"
           }
         ]
+      },
+      "Launch": {
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/LaunchStep"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "steps"
+        ],
+        "title": "Launch"
+      },
+      "LaunchStep": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "update",
+              "power"
+            ]
+          },
+          "tick": {
+            "type": "integer"
+          },
+          "position": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "duration": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "position",
+          "tick"
+        ],
+        "title": "LaunchStep"
       },
       "LinkAuthorization": {
         "properties": {
@@ -93390,6 +93655,41 @@
         "title": "SchematicFormat",
         "description": "A schematic container format this application can read."
       },
+      "SchematicLaunchChange": {
+        "properties": {
+          "schematic_id": {
+            "type": "integer"
+          },
+          "launches": {
+            "items": {
+              "$ref": "#/components/schemas/Launch"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "launches",
+          "schematic_id"
+        ],
+        "title": "SchematicLaunchChange"
+      },
+      "SchematicLaunchesRequest": {
+        "properties": {
+          "launches": {
+            "items": {
+              "$ref": "#/components/schemas/Launch"
+            },
+            "type": "array",
+            "maxItems": 32
+          }
+        },
+        "type": "object",
+        "required": [
+          "launches"
+        ],
+        "title": "SchematicLaunchesRequest"
+      },
       "SchematicLicense": {
         "type": "string",
         "enum": [
@@ -93625,6 +93925,12 @@
                 "type": "null"
               }
             ]
+          },
+          "launches": {
+            "items": {
+              "$ref": "#/components/schemas/Launch"
+            },
+            "type": "array"
           }
         },
         "type": "object",
@@ -93634,6 +93940,7 @@
           "download_url",
           "format",
           "id",
+          "launches",
           "license",
           "primary",
           "sharing"

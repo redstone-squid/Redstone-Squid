@@ -1,38 +1,65 @@
 """Private schematic intake and explicit per-draft file selection."""
 
-from typing import Annotated
+from typing import Annotated, Self, override
 from uuid import UUID
 
 from litestar import Request, Response, Router, delete, get, post, put
 from litestar.di import NamedDependency, Provide
-from litestar.dto import DataclassDTO, DTOConfig
 from litestar.params import FromPath, JSONBody, QueryParameter, SkipValidation
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from squid.api.attachment_edits import AttachmentEdit, attachment_edit_request
 from squid.api.contract import DEVICE, MINECRAFT, WEB, WEB_WRITE, contract, transport_only
 from squid.api.dependencies import Application, get_schematics
 from squid.api.idempotency import edit_operation_id, reserve_edit_request, reserve_idempotent_request
 from squid.api.request_body import streams_own_body
+from squid.api.v1.schemas import FromDomain
 from squid.api.v1.submissions import SubmissionContext, authenticated_submission_context, get_submission_edits
 from squid.core.errors import ValidationError
+from squid.core.schematics.domain.flight import MAX_LAUNCHES, Launch
 from squid.core.submissions.application.attachment_edits import AttachmentValues, FileMembership
 from squid.core.submissions.application.schematic_inference import SchematicSubmissionSuggestions
 from squid.core.submissions.application.schematics import DraftSchematicService, SchematicLookalike
-from squid.core.submissions.domain.schematics import DraftSchematic
+from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchematicState
 
 
-class DraftSchematicDTO(DataclassDTO[DraftSchematic]):
+class DraftSchematicResponse(FromDomain[DraftSchematic]):
     """Expose source metadata without private storage paths."""
 
-    __schema_name__ = "DraftSchematicResponse"
-    config = DTOConfig(include={"id", "filename", "sha256", "byte_size", "state", "primary", "discarded"})
+    id: UUID
+    filename: str
+    sha256: str | None
+    byte_size: int | None
+    state: DraftSchematicState
+    primary: bool
+    discarded: bool
+    launches: tuple[Launch, ...]
+
+    @classmethod
+    @override
+    def from_domain(cls, schematic: DraftSchematic, /) -> Self:
+        return cls(
+            id=schematic.id,
+            filename=schematic.filename,
+            sha256=schematic.sha256,
+            byte_size=schematic.byte_size,
+            state=schematic.state,
+            primary=schematic.primary,
+            discarded=schematic.discarded,
+            launches=schematic.launches,
+        )
 
 
 class AttachSchematicRequest(BaseModel):
     """Reference a file already supplied to another draft owned by the same account."""
 
     source_draft_id: UUID
+
+
+class SchematicLaunchesRequest(BaseModel):
+    """Every way to start a flying machine, replacing those given before."""
+
+    launches: list[Launch] = Field(max_length=MAX_LAUNCHES)
 
 
 def schematic_service(application: Application) -> DraftSchematicService:
@@ -63,9 +90,9 @@ def _check_size(size: int, maximum: int) -> None:
 )
 async def list_schematics(
     draft_id: FromPath[UUID], context: SubmissionContext, schematics: Schematics
-) -> list[DraftSchematic]:
+) -> list[DraftSchematicResponse]:
     """List retained sources, including failures and explicit discards."""
-    return list(await schematics.list(draft_id))
+    return [DraftSchematicResponse.from_domain(source) for source in await schematics.list(draft_id)]
 
 
 @get(
@@ -73,7 +100,6 @@ async def list_schematics(
     operation_id="submission_schematic_suggestions",
     security=[WEB, DEVICE, MINECRAFT],
     opt=_READ,
-    return_dto=None,
     dependencies={
         "context": Provide(authenticated_submission_context),
         "schematics": Provide(schematic_service, sync_to_thread=False),
@@ -91,7 +117,6 @@ async def schematic_suggestions(
     operation_id="submission_schematic_lookalikes",
     security=[WEB, DEVICE, MINECRAFT],
     opt=_READ,
-    return_dto=None,
     dependencies={
         "context": Provide(authenticated_submission_context),
         "schematics": Provide(schematic_service, sync_to_thread=False),
@@ -129,7 +154,7 @@ async def upload_schematic(
     context: SubmissionContext,
     schematics: Schematics,
     filename: Annotated[str, QueryParameter(min_length=1, max_length=255)],
-) -> DraftSchematic:
+) -> DraftSchematicResponse:
     """Upload or retry one stable source ID while keeping its bytes private."""
     await schematics.reserve(draft_id, filename=filename, upload_id=upload_id)
     data = bytearray()
@@ -141,7 +166,7 @@ async def upload_schematic(
     except Exception:
         await schematics.fail(draft_id, upload_id)
         raise
-    return source
+    return DraftSchematicResponse.from_domain(source)
 
 
 @post(
@@ -167,7 +192,7 @@ async def select_primary(
     edit: AttachmentEdit,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
-) -> Response[list[DraftSchematic]]:
+) -> Response[list[DraftSchematicResponse]]:
     """Explicitly select the primary schematic for this draft."""
     response_headers: dict[str, str] = {}
     response_headers["ETag"] = await edit.save(AttachmentValues(primary=upload_id, select_primary=True))
@@ -199,7 +224,7 @@ async def discard_schematic(
     edit: AttachmentEdit,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
-) -> Response[list[DraftSchematic]]:
+) -> Response[list[DraftSchematicResponse]]:
     """Discard one draft reference; other candidates keep their source."""
     response_headers: dict[str, str] = {}
     response_headers["ETag"] = await edit.save(
@@ -230,14 +255,39 @@ async def attach_schematic(
     schematics: Schematics,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
-) -> list[DraftSchematic]:
+) -> list[DraftSchematicResponse]:
     """Assign an already supplied file to another candidate without another upload."""
     await schematics.attach(data.source_draft_id, draft_id, upload_id)
     return await list_schematics.fn(draft_id, context, schematics)
 
 
+@put(
+    "/{upload_id:uuid}/launches",
+    operation_id="submission_schematic_launches",
+    security=[WEB_WRITE, DEVICE, MINECRAFT],
+    opt=_WRITE,
+    status_code=200,
+    dependencies={
+        "_reservation": Provide(reserve_idempotent_request),
+        "context": Provide(authenticated_submission_context),
+        "schematics": Provide(schematic_service, sync_to_thread=False),
+    },
+)
+async def set_schematic_launches(
+    draft_id: FromPath[UUID],
+    upload_id: FromPath[UUID],
+    data: JSONBody[SchematicLaunchesRequest],
+    context: SubmissionContext,
+    schematics: Schematics,
+    *,
+    _reservation: NamedDependency[SkipValidation[None]],
+) -> list[DraftSchematicResponse]:
+    """Say how to start a flying machine. Its file is then measured again, started that way."""
+    await schematics.set_launches(draft_id, upload_id, tuple(data.launches))
+    return await list_schematics.fn(draft_id, context, schematics)
+
+
 router = Router(
-    return_dto=DraftSchematicDTO,
     dependencies={"schematics": Provide(get_schematics, sync_to_thread=False)},
     path="/submissions/drafts/{draft_id:uuid}/schematics",
     tags=["submissions"],
@@ -249,5 +299,6 @@ router = Router(
         select_primary,
         discard_schematic,
         attach_schematic,
+        set_schematic_launches,
     ],
 )

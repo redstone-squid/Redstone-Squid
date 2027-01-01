@@ -2,6 +2,7 @@
   import * as m from "@/locales/messages-submissions.gen";
   import SubmissionRecords from "@/features/catalogue/records/SubmissionRecords.svelte";
   import DraftList from "@/features/submissions/DraftList.svelte";
+  import LaunchesField from "@/features/submissions/LaunchesField.svelte";
   import MovementsField from "@/features/submissions/MovementsField.svelte";
   import FinalizationProgress from "@/features/submissions/FinalizationProgress.svelte";
   import { draftSummaries, previewScenarios } from "@/workbench/submission-fixtures";
@@ -9,6 +10,7 @@
   import SubmissionNominations from "@/features/catalogue/creators/SubmissionNominations.svelte";
   import SubmissionList from "@/features/submissions/SubmissionList.svelte";
   import { nominationFixtures, submissionSummaries } from "@/workbench/account-fixtures";
+  import type { Launch } from "@/generated/types.gen";
   import type { FieldValue } from "@/features/submissions/draft-form";
   import { buildKindLabel } from "@/locales/vocabulary.gen";
   import Story from "./Story.svelte";
@@ -21,6 +23,9 @@
     { displacement: [0, 0, 1], cycle_time: 10, push_limit: 12, pinhole_size: 18 },
   ]);
   let movementError = $state<string>();
+  let launches = $state<Launch[]>([
+    { steps: [{ action: "power", tick: 0, position: [0, 2, 1], duration: 2 }] },
+  ]);
 </script>
 
 <Story name="DraftList" source="features/submissions/DraftList.svelte">
@@ -44,6 +49,10 @@
     }}
     onerror={(message) => (movementError = message)}
   />
+</Story>
+
+<Story name="LaunchesField" source="features/submissions/LaunchesField.svelte">
+  <LaunchesField value={launches} onedit={(next) => (launches = next ?? launches)} />
 </Story>
 
 <Story name="FinalizationProgress" source="features/submissions/FinalizationProgress.svelte">

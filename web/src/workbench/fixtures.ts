@@ -998,6 +998,25 @@ export function buildDetailScenarios(): Record<"door" | "extender" | "flyingMach
           url: "https://flying-machine-db.vercel.app/?id=2005",
         },
       ],
+      schematics: {
+        count: 0,
+        primary: null,
+        starts: [
+          {
+            displacement: [1, 0, 0],
+            launch: {
+              steps: [
+                { action: "power", tick: 0, position: [0, 2, 1], duration: 2 },
+                { action: "update", tick: 4, position: [3, 0, 1] },
+              ],
+            },
+          },
+          {
+            displacement: [-1, 0, 0],
+            launch: { steps: [{ action: "update", tick: 0, position: [5, 0, 1] }] },
+          },
+        ],
+      },
       details: {
         category: "flying_machine",
         modes: ([1, -1] as const).map((step) => ({

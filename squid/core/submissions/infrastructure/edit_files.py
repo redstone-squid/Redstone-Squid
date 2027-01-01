@@ -13,6 +13,7 @@ from squid.core.errors import AuthorizationError, ValidationError
 from squid.core.media.domain import MediaLimits
 from squid.core.media.infrastructure.repository import PostgresMediaJobRepository
 from squid.core.schematics.application.attachments import SchematicPublication
+from squid.core.schematics.domain.flight import MAX_LAUNCHES
 from squid.core.schematics.domain.models import SchematicLicense, SchematicVisibility
 from squid.core.schematics.infrastructure.mapping import launches_from_json
 from squid.core.schematics.infrastructure.preview_publisher import PostgresSchematicPreviewRepository
@@ -64,9 +65,9 @@ class BuildFileEditor:
             or len(primary) != (1 if rows else 0)
         ):
             raise DraftArtifactsChangedError
-        if not (media or rows or selection.remove_schematics or selection.remove_media or selection.sharing):
+        if not (media or rows or selection != EditFileSelection(schematic_policy=selection.schematic_policy)):
             return None
-        await self._check_sharing(build_id, selection, author_account_id)
+        await self._check_changes(build_id, selection, author_account_id)
         current = await self.current_media(build_id)
         available = set(
             await session.scalars(
@@ -95,12 +96,16 @@ class BuildFileEditor:
             draft_id, media, tuple(source.id for source, _ in rows), primary[0] if primary else None, selection
         )
 
-    async def _check_sharing(self, build_id: int, selection: EditFileSelection, author_account_id: int) -> None:
+    async def _check_changes(self, build_id: int, selection: EditFileSelection, author_account_id: int) -> None:
         repository = PostgresSchematicRepository(self._active_session)
         attachments = {row.id: row for row in await repository.list_for_build(build_id)}
-        ids = [change.schematic_id for change in selection.sharing]
-        if len(set(ids)) != len(ids) or set(ids) - attachments.keys() or set(ids) & set(selection.remove_schematics):
-            msg = "Choose each of this build's schematics at most once."
+        for changes in (selection.sharing, selection.launches):
+            ids = {change.schematic_id for change in changes}
+            if len(ids) != len(changes) or ids - attachments.keys() or ids & set(selection.remove_schematics):
+                msg = "Choose each of this build's schematics at most once."
+                raise ValidationError(msg)
+        if any(len(change.launches) > MAX_LAUNCHES for change in selection.launches):
+            msg = f"A flying machine can have at most {MAX_LAUNCHES} launches."
             raise ValidationError(msg)
         for change in selection.sharing:
             row = attachments[change.schematic_id]
@@ -150,6 +155,9 @@ class BuildFileEditor:
                 .where(BuildSchematic.id == change.schematic_id, BuildSchematic.build_id == build.id)
                 .values(**values)
             )
+        repository = PostgresSchematicRepository(self._active_session)
+        for launched in files.selection.launches:
+            await repository.set_launches(build.id, launched.schematic_id, launched.launches)
         if lost_primary and files.primary is None:
             # The oldest schematic takes over, a public one before one only reviewers see.
             public = BuildSchematic.visibility.in_(
@@ -178,7 +186,6 @@ class BuildFileEditor:
         ).all()
         if len(sources) != len(files.schematics):
             raise DraftArtifactsChangedError
-        repository = PostgresSchematicRepository(self._active_session)
         for source in sorted(sources, key=lambda source: source.id == files.primary):
             if source.sha256 is None or source.analysis is None or source.state is not DraftSchematicState.READY:
                 raise DraftArtifactsChangedError

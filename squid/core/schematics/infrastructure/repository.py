@@ -135,6 +135,30 @@ class PostgresSchematicRepository:
         await session.flush()
         return schematic_id
 
+    async def set_launches(self, build_id: int, schematic_id: int, launches: tuple[Launch, ...]) -> None:
+        """Replace an attachment's launches and drop the flights measured with the old ones.
+
+        The file counts as outdated until `squid.worker.reanalyze` flies it again.
+        """
+        session = self._active_session()
+        written = launches_to_json(launches)
+        changed = await session.scalar(
+            update(BuildSchematic)
+            .where(
+                BuildSchematic.id == schematic_id,
+                BuildSchematic.build_id == build_id,
+                BuildSchematic.launches != written,
+            )
+            .values(launches=written, analysis_schema_version=0)
+            .returning(BuildSchematic.id)
+        )
+        if changed is not None:
+            await session.execute(
+                delete(SchematicSimulation).where(
+                    SchematicSimulation.schematic_id == changed, SchematicSimulation.kind == "flight"
+                )
+            )
+
     async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]:
         rows = await self._active_session().execute(
             select(

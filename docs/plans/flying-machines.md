@@ -35,9 +35,9 @@ seconds we allow, and stays unmeasured.
 
 ## Next
 
-1. Let people write launches in the submission form and when editing a build, and show them on its page.
-   A build's launches can only come from its draft or the import so far. An edit must replace the
-   flight results measured with the old ones.
+1. Measure a build again by itself when an edit changes its launches. The edit drops the old flight
+   results, and only `python -m squid.worker.reanalyze` measures new ones. Show reviewers the proposed
+   launches too: a submission lists no file changes. Picking blocks in the 3D view would beat typing positions.
 2. Fly machines in Nucleation too. A flying machine never rests, so its run ends when the blocks
    repeat in another place.
 3. The records page calls No Slime Blocks "Slimeless", so give the two different names where both kinds

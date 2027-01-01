@@ -263,7 +263,7 @@
               {values}
               {sync}
               disabled={readonly}
-              onchanging={() => draftActions.finishRemovals()}
+              onchanging={() => draftActions.finishFileChanges()}
             />
           {/if}
           {#if draft.origin !== "web"}<Badge>{submissionOriginLabel(draft.origin)}</Badge>{/if}
@@ -481,7 +481,13 @@
               </InfoTip>
             {/snippet}
             {#if changes}
-              <EditSchematics {changes} adding={newSchematics} {owner} disabled={readonly} />
+              <EditSchematics
+                {changes}
+                adding={newSchematics}
+                {owner}
+                flies={draft.category === "flying_machine"}
+                disabled={readonly}
+              />
             {/if}
             <DraftAttachments
               bind:this={session.attachments}
@@ -489,6 +495,7 @@
               onpublished={togglePublished}
               {baseUrl}
               {draftId}
+              flies={draft.category === "flying_machine"}
               save={() => sync.save()}
               editable={!readonly}
               schematics={files.schematics}

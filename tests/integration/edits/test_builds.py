@@ -84,6 +84,7 @@ from squid.core.records.application.preview import CandidateCache
 from squid.core.schematics.application import IngestedSchematic, SchematicPreviewService
 from squid.core.schematics.application.services import SchematicService
 from squid.core.schematics.application.storage import SchematicStorageService
+from squid.core.schematics.domain.flight import Launch, LaunchStep
 from squid.core.schematics.domain.models import SchematicFormat
 from squid.core.schematics.errors import SchematicNotFoundError
 from squid.core.settings.domain.runtime import RuntimeSettings
@@ -95,7 +96,7 @@ from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.drafts import SubmissionDraftService
 from squid.core.submissions.application.reviews import ReviewReason, ReviewView, SubmissionChange
 from squid.core.submissions.domain import DraftChange, DraftChangeKey, DraftStatus, FieldOperation, FieldOperationKind
-from squid.core.submissions.domain.build_edit import EditFileSelection
+from squid.core.submissions.domain.build_edit import EditFileSelection, SchematicLaunchChange
 from squid.core.submissions.domain.finalization import (
     SchematicRightsPolicy,
     SubmissionSchematicLicense,
@@ -1185,7 +1186,8 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
         if with_media
         else SchematicRightsPolicy(SubmissionSchematicVisibility.PUBLIC_VIEW, None, rights_attested=True)
     )
-    for removing in (False, True):
+    launch = Launch((LaunchStep("update", 0, (1, 0, 2)),))
+    for step in ("add", "launch", "remove"):
         base = draft.edit_source
         assert base is not None
         result = await editor.finish(draft.snapshot.id, "en", files=selection)
@@ -1194,12 +1196,12 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
         assert vote is not None
         assert isinstance(vote.target, BuildEditVoteTarget)
         attachments = await schematics.list_public_for_build(build.id)
-        assert bool(attachments) == removing
+        assert bool(attachments) == (step != "add")
         assert await schematics.public_overview(build.id) == (
             len(attachments),
             next((item for item in attachments if item.is_primary), None),
         )
-        assert bool(await media.outputs(build.id)) == (with_media and removing)
+        assert bool(await media.outputs(build.id)) == (with_media and step != "add")
         async with factory() as uow:
             assert source.id not in await uow.draft_schematics.cleanup_candidates(limit=20)
         assert await builds(actor=WorkerActor(worker_name="events.core.vote_session.closed")).apply_reviewed_edit(
@@ -1208,12 +1210,17 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
         revised = await builds(actor=owner).get(build.id)
         assert revised is not None
         assert revised.revision > base.revision
-        if not removing:
+        if step != "remove":
             (published,) = await schematics.list_public_for_build(build.id)
+            assert published.launches == ((launch,) if step == "launch" else ())
             assert (await schematics.public_view(build.id, published.id)) == b"schematic bytes"
             draft = await editor.create(build.id, "other", caps, "en")
-            selection = EditFileSelection(
-                remove_schematics=(published.id,), remove_media=(uploaded.id,) if with_media else ()
+            selection = (
+                EditFileSelection(launches=(SchematicLaunchChange(published.id, (launch,)),))
+                if step == "add"
+                else EditFileSelection(
+                    remove_schematics=(published.id,), remove_media=(uploaded.id,) if with_media else ()
+                )
             )
             if with_media:
                 (item,) = await media.outputs(build.id, upload_id=uploaded.id)

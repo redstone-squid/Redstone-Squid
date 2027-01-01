@@ -413,6 +413,7 @@ describe("DraftEditor", () => {
       sharing,
       license: sharing === "public" ? ("cc0_1_0" as const) : null,
       can_license: canLicense,
+      launches: [],
       download_url: sharing === "public" ? `/schematics/${id}` : null,
     });
     render(DraftEditor, {
@@ -1084,6 +1085,8 @@ describe("DraftAttachments states", () => {
     byte_size: 1,
     state,
     primary,
+    discarded: false,
+    launches: [],
   });
 
   it("shows each file's state and lets the main schematic be chosen", async () => {
@@ -1143,6 +1146,69 @@ describe("DraftAttachments states", () => {
     );
     expect(await screen.findByRole("alert")).toHaveTextContent("within the size limit");
   });
+});
+
+it("asks how to start a machine that didn't fly, and saves the steps once they are left", async () => {
+  const limits = {
+    max_image_bytes: 10,
+    max_video_bytes: 10,
+    max_source_bytes: 10,
+    max_schematic_bytes: 10,
+    max_images: 2,
+    max_videos: 1,
+    max_output_bytes: 10,
+  };
+  const machine = {
+    id: "a",
+    filename: "a.schem",
+    sha256: null,
+    byte_size: 1,
+    state: "ready" as const,
+    primary: true,
+    discarded: false,
+    launches: [],
+  };
+  let sent: unknown;
+  server.use(
+    http.put(`${drafts}/schematics/a/launches`, async ({ request }) => {
+      sent = await request.json();
+      return HttpResponse.json([]);
+    }),
+    http.get(`${drafts}/schematics`, () => HttpResponse.json([machine])),
+    http.get(`${drafts}/media`, () => HttpResponse.json({ media: [], limits })),
+    http.get(`${drafts}/schematics/a/suggestions`, () =>
+      HttpResponse.json({
+        upload_id: "a",
+        state: "ready",
+        draft_revision: 1,
+        detections: [{ field_id: "movement_modes", status: "not_detected" }],
+      }),
+    ),
+  );
+  render(DraftAttachments, {
+    baseUrl,
+    draftId: "story-draft",
+    flies: true,
+    schematics: [machine],
+    media: { limits, media: [] },
+    describe: () => null,
+    onapply: () => undefined,
+  });
+  expect(await screen.findByText("We couldn't make this machine fly")).toBeVisible();
+  const user = userEvent.setup();
+  await user.type(screen.getByRole("textbox", { name: "Y" }), "2");
+  await user.selectOptions(screen.getByRole("combobox"), "Power it");
+  await user.tab({ shift: true });
+  await user.click(document.body);
+  expect(screen.getByText(/A powered block needs a duration/)).toBeVisible();
+  expect(sent).toBeUndefined();
+  await user.type(screen.getByRole("textbox", { name: /Stays powered for/ }), "4");
+  await user.click(document.body);
+  await vi.waitFor(() =>
+    expect(sent).toEqual({
+      launches: [{ steps: [{ action: "power", tick: 0, position: [0, 2, 0], duration: 4 }] }],
+    }),
+  );
 });
 
 it("saves each kind of tag from the one picker to its own answer", async () => {

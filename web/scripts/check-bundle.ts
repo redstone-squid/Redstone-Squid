@@ -24,7 +24,7 @@ const workbenchBudgets: Record<string, typeof workbenchBudget> = {
   search: { initialKiB: 255, completeKiB: 255 },
   review: { initialKiB: 225, completeKiB: 225 },
   // Draft fields bring the form controls with them.
-  submissions: { initialKiB: 190, completeKiB: 215 },
+  submissions: { initialKiB: 220, completeKiB: 220 },
 };
 
 // Each workflow includes all of its independently hydrated islands. Keep this
@@ -79,8 +79,8 @@ const budgets: EntryBudget[] = [
   {
     entries: ["src/workbench/stories/SubmissionReviewPreview.svelte"],
     label: "Design workbench: submission review preview",
-    initialKiB: 235,
-    completeKiB: 278,
+    initialKiB: 270,
+    completeKiB: 320,
   },
   {
     // Loads only when a visitor opens a schematic in 3D. Nucleation's WebAssembly (about 1 MB
@@ -338,7 +338,7 @@ const budgets: EntryBudget[] = [
     entries: ["src/features/catalogue/records/PendingRecords.svelte"],
     label: "Submission records",
     ...interactiveBudget,
-    initialKiB: 98,
+    initialKiB: 112,
   },
   {
     entries: ["src/features/catalogue/review/FileSorter.svelte"],
@@ -365,7 +365,7 @@ const budgets: EntryBudget[] = [
     entries: ["src/workbench/DraftTrial.svelte"],
     label: "Svelte draft trial",
     ...interactiveBudget,
-    initialKiB: 116,
+    initialKiB: 133,
   },
 ];
 const clientDirectory = path.resolve("dist/client");

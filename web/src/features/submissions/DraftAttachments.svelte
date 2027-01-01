@@ -14,6 +14,7 @@
     submissionMediaList,
     submissionMediaUpload,
     submissionSchematicDiscard,
+    submissionSchematicLaunches,
     submissionSchematicList,
     submissionSchematicLookalikes,
     submissionSchematicPrimary,
@@ -23,6 +24,7 @@
   import type {
     DraftMediaListResponse,
     DraftSchematicResponse,
+    Launch,
     SchematicFieldSuggestion,
     SchematicLookalike,
     SchematicSubmissionSuggestions,
@@ -32,11 +34,13 @@
   import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
+  import Disclosure from "@/ui/data/Disclosure.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import type { MediaItem, MediaLabels, MediaStatus } from "@/ui/patterns/media";
   import MediaUploader from "@/ui/patterns/MediaUploader.svelte";
   import type { AttachmentSelection } from "./draft-actions.svelte";
+  import LaunchesField from "./LaunchesField.svelte";
   import { mediaSource } from "./draft-form";
 
   /**
@@ -46,13 +50,15 @@
    * waits a few seconds so it can be undone. Once a schematic added here is read, its
    * measurements go to `onmeasured`. Those that `describe` still finds missing or different are
    * offered, to use with `onapply`. Public builds it resembles are listed, in case it is a new
-   * version of one. Each upload first calls `save`, which an unsaved draft needs
+   * version of one. When the build `flies`, the submitter can say how to start it, and is asked to
+   * if the server couldn't; leaving those fields saves them and measures the schematic again. Each upload first calls `save`, which an unsaved draft needs
    * to exist before it can hold files. `onfiles` is called when the draft gains or loses a
    * schematic, another becomes the main one, or an image or video is ready.
    */
   type Props = {
     baseUrl: string;
     draftId: string;
+    flies?: boolean;
     save?: () => Promise<void>;
     published?: MediaItem[];
     onpublished?: (id: string) => void;
@@ -67,6 +73,7 @@
   let {
     baseUrl,
     draftId,
+    flies = false,
     save,
     published = [],
     onpublished,
@@ -155,7 +162,7 @@
         id: item.id,
         name: item.filename,
         status: live(SCHEMATIC_STATUS[item.state], item.id),
-        primary: item.primary ?? false,
+        primary: item.primary,
         // Only bytes that never arrived can be sent again, and only by the page holding the file.
         retryable: item.state === "failed" && local.has(item.id),
         error:
@@ -208,26 +215,67 @@
   );
   /** The files the draft would be submitted with, and whether the server has caught up with them. */
   export function selection(): AttachmentSelection {
-    const unsent = removing.size > 0 || pendingFor(true).length > 0 || pendingFor(false).length > 0;
+    const unsent =
+      launches != null ||
+      removing.size > 0 ||
+      pendingFor(true).length > 0 ||
+      pendingFor(false).length > 0;
     return {
       media: mediaItems.filter((item) => item.status !== "removed").map((item) => item.name),
       schematics: schematicItems
         .filter((item) => item.status !== "removed")
         .map((item) => item.name),
       unsent,
+      problem: launches === null ? m.draftLaunchInvalid() : undefined,
       unsettled:
         unsent || [...mediaItems, ...schematicItems].some((item) => item.status !== "ready"),
     };
   }
 
   /**
-   * Send the removals still open to undo, so a submission leaves their files out. Returns
-   * whether there were any.
+   * Send the removals still open to undo, so a submission leaves their files out, and unsent ways
+   * to start the machine. Returns whether there were any.
    */
-  export async function finishRemovals(): Promise<boolean> {
+  export async function finishFileChanges(): Promise<boolean> {
     const waiting = removing.keys().toArray();
-    await Promise.all(waiting.map(sendRemoval));
-    return waiting.length > 0;
+    const launching = launches != null;
+    await Promise.all([...waiting.map(sendRemoval), saveLaunches()]);
+    return waiting.length > 0 || launching;
+  }
+
+  /** The main schematic, even while it is measured again. */
+  const main = $derived(
+    schematics.find(
+      (item) =>
+        item.primary && !item.discarded && (item.state === "ready" || item.state === "pending"),
+    ),
+  );
+  /** Ways to start the main schematic that aren't saved yet, or null while one isn't valid. */
+  let launches = $state<Launch[] | null>();
+  /** The server couldn't make the main schematic fly, as of its last measurement. */
+  let stuck = $state(false);
+
+  async function saveLaunches(): Promise<void> {
+    const sent = launches;
+    if (sent == null || main === undefined) return;
+    const { id } = main;
+    if (!isEqual(sent, main.launches)) {
+      await api.mutate(
+        (headers) =>
+          submissionSchematicLaunches({
+            client: api.client,
+            headers,
+            path: { ...path, upload_id: id },
+            body: { launches: sent },
+          }),
+        { idempotencyKey: crypto.randomUUID() },
+      );
+      // Its new measurements should fill the answers, as a new file's do.
+      measured = undefined;
+      await refresh();
+      onfiles?.();
+    }
+    if (launches === sent) launches = undefined;
   }
 
   // The ID alone, because every reload replaces the list's objects.
@@ -304,6 +352,7 @@
 
   // A schematic read before this visit may have had its measurements undone or cleared.
   const openedWith = untrack(() => primaryId);
+  let measured = openedWith;
   // Ask for the main schematic's measurements whenever a different one becomes ready.
   $effect(() => {
     const id = primaryId;
@@ -319,7 +368,8 @@
       .then((result) => {
         if (controller.signal.aborted) return;
         analysis = result;
-        if (id !== openedWith) onmeasured?.(result.suggestions ?? []);
+        stuck = (result.detections ?? []).some((item) => item.field_id === "movement_modes");
+        if (id !== measured) onmeasured?.(result.suggestions ?? []);
       })
       .catch(() => undefined);
     return () => controller.abort();
@@ -532,6 +582,31 @@
   />
   {#if editable && hasBedrock}
     <Notice tone="warning" role="status">{m.draftSchematicBedrock()}</Notice>
+  {/if}
+  {#if flies && editable && main}
+    <div
+      onfocusout={(event) => {
+        if (
+          event.relatedTarget instanceof Node &&
+          event.currentTarget.contains(event.relatedTarget)
+        )
+          return;
+        saveLaunches().catch((caught: unknown) => (error = errorMessage(ApiError.from(caught))));
+      }}
+    >
+      <Layout pattern="stack">
+        {#if stuck}
+          <Notice tone="warning" role="status" title={m.draftLaunchStuck()}>
+            {m.draftLaunchStuckHint()}
+          </Notice>
+        {/if}
+        <Disclosure summary={m.buildLaunchTitle()} open={stuck}>
+          {#key main.id}
+            <LaunchesField value={launches ?? main.launches} onedit={(next) => (launches = next)} />
+          {/key}
+        </Disclosure>
+      </Layout>
+    </div>
   {/if}
   {#if lookalikes.length > 0}
     <Notice title={m.draftLookalikes()} role="status">

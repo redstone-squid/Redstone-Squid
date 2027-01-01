@@ -20,6 +20,8 @@ export type AttachmentSelection = {
   schematics: string[];
   /** The server lacks a change shown here: an upload in flight or failed, or a removal that can be undone. */
   unsent: boolean;
+  /** Why an unsent change can't be sent. */
+  problem?: string;
   /** A change is unsent, or a file is still processing or unreadable. */
   unsettled: boolean;
 };
@@ -31,7 +33,7 @@ type Options = {
   changes?: EditChanges;
   /** The draft's files, once their list is mounted. */
   attachments: () =>
-    { selection(): AttachmentSelection; finishRemovals(): Promise<boolean> } | undefined;
+    { selection(): AttachmentSelection; finishFileChanges(): Promise<boolean> } | undefined;
   /** Whether an answer still stops the draft from being submitted. */
   blocked: () => boolean;
   /** Called when a submission ends without leaving the page. */
@@ -69,10 +71,10 @@ export class DraftActions {
     this.issues = this.issues.filter((issue) => issue.field_id !== fieldId);
   }
 
-  /** Remove the files that can still be undone, which submitting or reloading would bring back. */
-  async finishRemovals(): Promise<void> {
+  /** Send removals that can still be undone and unsent launches, which submitting or reloading would lose. */
+  async finishFileChanges(): Promise<void> {
     // Without a removed file the draft may need other answers.
-    if ((await this.#options.attachments()?.finishRemovals()) === true)
+    if ((await this.#options.attachments()?.finishFileChanges()) === true)
       await this.#options.sync.refresh();
   }
 
@@ -111,12 +113,16 @@ export class DraftActions {
       this.failure = m.draftSubmitUnsaved();
       return false;
     }
-    await this.finishRemovals();
+    await this.finishFileChanges();
     if (blocked()) {
       this.stops += 1;
       return false;
     }
     const files = this.#options.attachments()?.selection();
+    if (files?.problem !== undefined) {
+      this.failure = files.problem;
+      return false;
+    }
     // The server waits for a new build's files to process, but only knows the ones it has.
     if ((changes ? files?.unsettled : files?.unsent) === true) {
       this.failure = m.draftFilesPending();
@@ -170,7 +176,7 @@ export class DraftActions {
         this.failure = m.draftCategoryUnsaved();
         return;
       }
-      await this.finishRemovals();
+      await this.finishFileChanges();
       await api.mutate(
         (headers) =>
           submissionDraftRebase({

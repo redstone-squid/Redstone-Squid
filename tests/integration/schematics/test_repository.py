@@ -27,7 +27,14 @@ from squid.core.schematics.application.jobs import SchematicJobService, VideoLis
 from squid.core.schematics.application.preview_storage import SchematicPreviewStorage
 from squid.core.schematics.application.storage import SchematicStorageService
 from squid.core.schematics.domain.doors.detection import DoorCycle
-from squid.core.schematics.domain.flight import EngineFlight, FlightDetection, Launch, LaunchStep, MovementMode
+from squid.core.schematics.domain.flight import (
+    EngineFlight,
+    FlightDetection,
+    FlightStart,
+    Launch,
+    LaunchStep,
+    MovementMode,
+)
 from squid.core.schematics.domain.models import (
     ANALYSIS_SCHEMA_VERSION,
     FingerprintPreset,
@@ -365,6 +372,7 @@ async def test_simulation_results_and_launches_survive_an_analysis_that_cannot_m
     assert stored.door_cycle == cycle
     assert stored.flights == flights
     assert stored.launches == (launch,)
+    assert stored.starts(flight.modes) == (FlightStart(launch, (0, 0, -1)),)
     # Another build of the file has no launches, so neither result may replace the other.
     await worker.record_analysis(2, digest, make_analysis(), primary=True)
     outdated = await worker.outdated_files("later")

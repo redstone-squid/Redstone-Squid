@@ -3,6 +3,8 @@
   import CheckField from "@/ui/forms/CheckField.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
   import type { EditChanges } from "./edit-changes.svelte";
+  import Disclosure from "@/ui/data/Disclosure.svelte";
+  import LaunchesField from "./LaunchesField.svelte";
   import SchematicSharingField from "./SchematicSharingField.svelte";
 
   /**
@@ -14,9 +16,11 @@
     /** Whether the edit adds a schematic. */
     adding: boolean;
     owner: boolean;
+    /** Whether the build is a flying machine, which may need to be told how to start. */
+    flies: boolean;
     disabled: boolean;
   };
-  let { changes, adding, owner, disabled }: Props = $props();
+  let { changes, adding, owner, flies, disabled }: Props = $props();
   const { visibilityField, licenseField, rightsField } = $derived(changes);
 </script>
 
@@ -30,6 +34,18 @@
     {disabled}
     bind:plan={() => changes.plan(item.id), (plan) => changes.setPlan(item.id, plan)}
   />
+  {#if flies && owner && changes.plan(item.id).action !== "remove"}
+    <Disclosure
+      summary={m.draftLaunchOf({ name: m.draftSchematicNumber({ id: item.id }) })}
+      open={item.launches.length > 0}
+    >
+      <LaunchesField
+        {disabled}
+        value={changes.launches(item)}
+        onedit={(launches) => changes.setLaunches(item.id, launches)}
+      />
+    </Disclosure>
+  {/if}
 {/each}
 {#if !owner}
   {#if adding || changes.schematics.length > 0}

@@ -1,7 +1,10 @@
+import { isEqual } from "es-toolkit";
 import { SvelteMap } from "svelte/reactivity";
 import type {
   EditFileSelection,
   FormFieldResponse,
+  Launch,
+  SchematicLaunchChange,
   SchematicRightsPolicy,
   SchematicSharing,
   SchematicSharingChange,
@@ -10,6 +13,7 @@ import type {
   SubmissionSchematicVisibility,
 } from "@/generated/types.gen";
 import { formatList } from "@/locales/format";
+import { launchSteps } from "@/locales/launches";
 import * as m from "@/locales/messages.gen";
 import { schematicLicenseLabel } from "@/locales/vocabulary.gen";
 import type { AttachmentSelection } from "./draft-actions.svelte";
@@ -25,6 +29,11 @@ export type SharingPlan = {
 
 const KEEP: SharingPlan = { action: "keep", license: null, attested: false };
 
+const launchesText = (launches: Launch[]) =>
+  launches.length === 0
+    ? null
+    : launches.map((launch) => launchSteps(launch).join("; ")).join("\n");
+
 const sharingLabel = (sharing: SchematicSharing, license: SubmissionSchematicLicense | null) =>
   sharing === "view"
     ? m.draftSchematicView()
@@ -39,6 +48,8 @@ type KeptChanges = {
   license: SubmissionSchematicLicense | null;
   attested: boolean;
   plans: [number, SharingPlan][];
+  /** Absent from changes kept by an older page. */
+  launches?: [number, Launch[] | null][];
 };
 
 const storageKey = (draftId: string) => `squid:draft-changes:${draftId}`;
@@ -79,6 +90,8 @@ export class EditChanges {
   readonly #edit: EditTarget;
   readonly #baseUrl: string;
   readonly #plans = new SvelteMap<number, SharingPlan>();
+  /** Ways to start published schematics, or null while one isn't valid. */
+  readonly #launches = new SvelteMap<number, Launch[] | null>();
 
   constructor(edit: EditTarget, baseUrl: string) {
     const field = (id: string) => edit.sharing?.find((item) => item.id === id);
@@ -95,6 +108,18 @@ export class EditChanges {
     this.schematics.flatMap((item) => {
       const plan = this.plan(item.id);
       return plan.action === "keep" ? [] : [{ item, plan }];
+    }),
+  );
+
+  /** The kept schematics whose ways to start the edit changes, with null for ways that aren't valid. */
+  readonly relaunched = $derived.by(() =>
+    this.schematics.flatMap((item) => {
+      const launches = this.#launches.get(item.id);
+      return launches === undefined ||
+        isEqual(launches, item.launches) ||
+        this.plan(item.id).action === "remove"
+        ? []
+        : [{ item, launches }];
     }),
   );
 
@@ -140,6 +165,7 @@ export class EditChanges {
     this.license = kept.license;
     this.attested = kept.attested;
     for (const [schematic, plan] of kept.plans) this.setPlan(schematic, plan);
+    for (const [schematic, launches] of kept.launches ?? []) this.setLaunches(schematic, launches);
   }
 
   /** Keep the changes for the draft in this tab. */
@@ -152,6 +178,7 @@ export class EditChanges {
       license,
       attested,
       plans: [...this.#plans],
+      launches: [...this.#launches],
     };
     const text = JSON.stringify(kept);
     try {
@@ -176,6 +203,14 @@ export class EditChanges {
 
   setPlan(schematic: number, plan: SharingPlan): void {
     this.#plans.set(schematic, plan);
+  }
+
+  launches(schematic: SchematicSharingSummary): Launch[] {
+    return this.#launches.get(schematic.id) ?? schematic.launches;
+  }
+
+  setLaunches(schematic: number, launches: Launch[] | null): void {
+    this.#launches.set(schematic, launches);
   }
 
   /** Mark a published image or video for removal, or keep it after all. */
@@ -221,11 +256,22 @@ export class EditChanges {
         kind: "changed",
       });
     }
+    for (const { item, launches } of this.relaunched) {
+      const before = launchesText(item.launches);
+      const after = launchesText(launches ?? item.launches);
+      if (before === after) continue;
+      rows.push({
+        label: m.draftLaunchOf({ name: m.draftSchematicNumber({ id: item.id }) }),
+        before,
+        after,
+        kind: before === null ? "added" : after === null ? "removed" : "changed",
+      });
+    }
     return rows;
   }
 
   /**
-   * The file changes to submit, or a message saying which publication right is missing.
+   * The file changes to submit, or a message saying what is missing from them.
    * `adding` says whether the edit adds schematics, which the visibility choice applies to.
    */
   fileSelection(adding: boolean): EditFileSelection | string {
@@ -268,6 +314,15 @@ export class EditChanges {
         }
       }
     }
+    const launches: SchematicLaunchChange[] = [];
+    for (const { item, launches: ways } of this.relaunched) {
+      if (ways === null)
+        return m.draftIssueSummary({
+          field: m.draftLaunchOf({ name: m.draftSchematicNumber({ id: item.id }) }),
+          message: m.draftLaunchInvalid(),
+        });
+      launches.push({ schematic_id: item.id, launches: ways });
+    }
     const visibility = adding ? this.visibility : "reviewer_only";
     const unlicensed = visibility === "public_download" && this.license == null;
     if (visibility !== "reviewer_only" && (unlicensed || !this.attested))
@@ -279,6 +334,7 @@ export class EditChanges {
       remove_media: this.removedMedia,
       remove_schematics: remove,
       sharing,
+      launches,
       schematic_policy: {
         public_download: { visibility, license: this.license, rights_attested: true },
         public_view: VIEW_POLICY,

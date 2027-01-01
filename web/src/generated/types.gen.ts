@@ -549,6 +549,7 @@ export type BuildSchematicOverview = {
     primary: SchematicSummary | null;
     door_cycle?: DoorCycle | null;
     timing_disputed?: boolean;
+    starts?: Array<FlightStart>;
 };
 
 /**
@@ -2038,8 +2039,9 @@ export type DraftSchematicResponse = {
     sha256: string | null;
     byte_size: number | null;
     state: DraftSchematicState;
-    primary?: boolean;
-    discarded?: boolean;
+    primary: boolean;
+    discarded: boolean;
+    launches: Array<Launch>;
 };
 
 /**
@@ -2147,6 +2149,7 @@ export type EditFileSelection = {
     remove_schematics?: Array<number>;
     schematic_policy?: SchematicRightsPolicy;
     sharing?: Array<SchematicSharingChange>;
+    launches?: Array<SchematicLaunchChange>;
 };
 
 /**
@@ -2650,6 +2653,18 @@ export type FixedForm = {
 export type Flight = 'Horizontal' | '2-way Horizontal' | '4-way Horizontal' | 'Upward' | 'Downward' | '2-way Vertical' | 'Diagonal' | '2-way Diagonal';
 
 /**
+ * FlightStart
+ */
+export type FlightStart = {
+    launch: Launch;
+    displacement: [
+        number,
+        number,
+        number
+    ] | null;
+};
+
+/**
  * FlyingMachineChanges
  */
 export type FlyingMachineChanges = {
@@ -3094,6 +3109,27 @@ export type IssuedPlayerGrantResponse = {
 
 export type JsonValue = null | boolean | number | string | Array<JsonValue> | {
     [key: string]: JsonValue;
+};
+
+/**
+ * Launch
+ */
+export type Launch = {
+    steps: Array<LaunchStep>;
+};
+
+/**
+ * LaunchStep
+ */
+export type LaunchStep = {
+    action: 'update' | 'power';
+    tick: number;
+    position: [
+        number,
+        number,
+        number
+    ];
+    duration?: number | null;
 };
 
 /**
@@ -5935,6 +5971,21 @@ export type SchematicFieldSuggestion = {
 export type SchematicFormat = 'litematic' | 'schem' | 'schematic' | 'nbt' | 'mcstructure';
 
 /**
+ * SchematicLaunchChange
+ */
+export type SchematicLaunchChange = {
+    schematic_id: number;
+    launches: Array<Launch>;
+};
+
+/**
+ * SchematicLaunchesRequest
+ */
+export type SchematicLaunchesRequest = {
+    launches: Array<Launch>;
+};
+
+/**
  * SchematicLicense
  *
  * Terms a submitter may publish a schematic under.
@@ -6009,6 +6060,7 @@ export type SchematicSharingSummary = {
     license: SchematicLicense | null;
     can_license: boolean;
     download_url: string | null;
+    launches: Array<Launch>;
 };
 
 /**
@@ -22245,6 +22297,44 @@ export type SubmissionSchematicAttachResponses = {
 };
 
 export type SubmissionSchematicAttachResponse = SubmissionSchematicAttachResponses[keyof SubmissionSchematicAttachResponses];
+
+export type SubmissionSchematicLaunchesData = {
+    body: SchematicLaunchesRequest;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        draft_id: string;
+        upload_id: string;
+    };
+    query?: never;
+    url: '/v1/submissions/drafts/{draft_id}/schematics/{upload_id}/launches';
+};
+
+export type SubmissionSchematicLaunchesErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type SubmissionSchematicLaunchesError = SubmissionSchematicLaunchesErrors[keyof SubmissionSchematicLaunchesErrors];
+
+export type SubmissionSchematicLaunchesResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<DraftSchematicResponse>;
+};
+
+export type SubmissionSchematicLaunchesResponse = SubmissionSchematicLaunchesResponses[keyof SubmissionSchematicLaunchesResponses];
 
 export type SubmissionRevisionListData = {
     body?: never;

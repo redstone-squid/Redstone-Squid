@@ -33,7 +33,7 @@ from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.records.domain.categories import CategorySearch
 from squid.core.records.domain.holdings import BuildHoldings, MultiSizeHolding, RestrictionGroup
 from squid.core.schematics.domain.doors.detection import DoorCycle
-from squid.core.schematics.domain.flight import FlightDirection
+from squid.core.schematics.domain.flight import FlightDirection, FlightStart
 from squid.core.tags.domain.models import TagLink
 
 
@@ -98,6 +98,8 @@ class BuildSchematicOverview(BaseModel):
     """The door's simulated timing, from a file that only reviewers may see if the viewer is one."""
     timing_disputed: bool = False
     """Whether the simulated timing differs from the build's exact opening or closing time."""
+    starts: tuple[FlightStart, ...] = ()
+    """How to start a flying machine, from the same file as `door_cycle`."""
 
 
 class BuildMedia(BaseModel):
