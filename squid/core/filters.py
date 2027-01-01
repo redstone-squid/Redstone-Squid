@@ -2,8 +2,12 @@
 
 from enum import StrEnum
 
-type MeasurementBounds = tuple[tuple[str, int | None, int | None], ...]
-"""Inclusive lower and upper bounds by catalogue measurement, applied to one build."""
+type MeasurementBounds = tuple[tuple[str, float | None, float | None], ...]
+"""Inclusive lower and upper bounds by catalogue measurement, applied to one build.
+
+Only `speed` takes fractions. `speed`, `push_limit` and `pinhole_size` count only a flying machine's
+movements that fit all three.
+"""
 
 
 class MatchMode(StrEnum):

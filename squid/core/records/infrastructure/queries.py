@@ -10,6 +10,7 @@ from sqlalchemy import (
     BigInteger,
     ColumnElement,
     Integer,
+    NotNullable,
     Select,
     String,
     and_,
@@ -48,7 +49,13 @@ from squid.core.builds.domain import (
 from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.opening_filter import SUGGESTED_OPENINGS
 from squid.core.builds.domain.openings import Opening
-from squid.core.builds.infrastructure.listing import door_opening_conditions, filter_measurements, has_attachments
+from squid.core.builds.infrastructure.listing import (
+    MOVEMENT_MEASUREMENTS,
+    can_fly,
+    door_opening_conditions,
+    filter_measurements,
+    has_attachments,
+)
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.pagination import FIRST_PAGE, MAX_PAGE_OFFSET, PageAnchor, PageSelector
@@ -75,7 +82,6 @@ from squid.core.records.application.read_models import (
 from squid.core.records.application.results import RecordInScope, RecordResult, RecordStatus
 from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
-from squid.core.records.domain.flights import Flight
 from squid.core.records.domain.holdings import BuildHoldings
 from squid.core.records.domain.models import RELEASE_KEY, RecordRelease
 from squid.core.records.infrastructure import reads
@@ -98,6 +104,7 @@ from squid.core.records.timeline_models import (
     TimelinePublication,
     TimelinePublishedOutcome,
 )
+from squid.core.schematics.domain.flight import Flight
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
@@ -615,7 +622,12 @@ class PostgresRecordQueries:
         session = self._active_session()
         selection = await self._selection(filters)
         broad = replace(
-            filters, criteria=(), door_opening=ANY_DOOR_OPENING, door_orientations=(), extender_directions=()
+            filters,
+            criteria=(),
+            door_opening=ANY_DOOR_OPENING,
+            door_orientations=(),
+            extender_directions=(),
+            flight=None,
         )
         category = RecordCategory
         dimensions = (
@@ -630,6 +642,7 @@ class PostgresRecordQueries:
         openings: set[tuple[tuple[int, int, int], bool]] = set()
         criteria: set[str] = set()
         orientations: set[str] = set()
+        flights: set[str] = set()
         for criterion, kind, door_type, orientation, w, h, d in await session.execute(
             selection.current(broad).with_only_columns(*dimensions).group_by(*dimensions)
         ):
@@ -639,14 +652,16 @@ class PostgresRecordQueries:
                 opening is not None and filters.door_opening.contains(opening, flippable=flippable)
             )
             matches_criterion = not filters.criteria or criterion in filters.criteria
-            matches_orientation = (not filters.door_orientations or door_type in filters.door_orientations) and (
-                not filters.extender_directions or door_type in filters.extender_directions
+            matches_orientation = (
+                (not filters.door_orientations or door_type in filters.door_orientations)
+                and (not filters.extender_directions or door_type in filters.extender_directions)
+                and filters.flight in (None, orientation)
             )
             if matches_opening and matches_orientation:
                 criteria.add(criterion)
-            # A flying machine category shares some words with extender directions.
-            if matches_opening and matches_criterion and kind != BuildKind.FLYING_MACHINE:
-                orientations.add(door_type)
+            if matches_opening and matches_criterion:
+                # A flying machine category shares some words with extender directions.
+                (flights if kind == BuildKind.FLYING_MACHINE else orientations).add(door_type)
             if opening is not None and matches_criterion and matches_orientation:
                 openings.add((opening, flippable))
 
@@ -658,6 +673,18 @@ class PostgresRecordQueries:
                 for opening, flippable in openings
             )
         ]
+
+        any_length = tuple(bounds for bounds in filters.measurements if bounds[0] != "length")
+        lengths = (
+            await session.scalars(
+                selection.current(replace(filters, measurements=any_length))
+                .where(category.extender_length.is_not(None))
+                .with_only_columns(NotNullable(category.extender_length))
+                .distinct()
+            )
+            if BuildKind.EXTENDER in filters.build_kinds
+            else ()
+        )
 
         attachments = [
             kind
@@ -672,6 +699,8 @@ class PostgresRecordQueries:
             openings=tuple(suggestions),
             door_orientations=tuple(door_type for door_type in DOOR_ORIENTATIONS if door_type in orientations),
             extender_directions=tuple(direction for direction in EXTENDER_DIRECTIONS if direction in orientations),
+            extender_lengths=tuple(sorted(lengths)),
+            flights=tuple(flight for flight in Flight if flight in flights),
             **await self._tag_options(filters, selection),
             creators=await self._creator_options(replace(filters, creator_name_ids=()), selection),
             attachments=tuple(attachments),
@@ -1049,11 +1078,25 @@ class _RecordSelection:
                     Build.submission_status == BuildStatus.APPROVED,
                     *has_attachments(filters.attachments),
                 )
-                .correlate(current)
+                .correlate(current, category)
             )
+            if any(name in MOVEMENT_MEASUREMENTS for name, _, _ in filters.measurements):
+                # The bounds are on how the holder flies in this category, which its record shows.
+                holder = holder.where(
+                    or_(
+                        *(
+                            and_(category.orientation == flight.value, can_fly(flight, filters.measurements))
+                            for flight in Flight
+                        )
+                    )
+                )
             statement = statement.where(filter_measurements(holder, filters.measurements).exists())
         if filters.creator_name_ids:
             statement = statement.where(_holder_has_creators(filters.creator_name_ids, filters.creator_match))
+        if filters.flight is not None:
+            statement = statement.where(
+                category.build_kind == BuildKind.FLYING_MACHINE, category.orientation == filters.flight.value
+            )
         if filters.door_orientations:
             statement = statement.where(category.door_type.in_(filters.door_orientations))
         if filters.extender_directions:

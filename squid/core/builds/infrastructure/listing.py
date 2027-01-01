@@ -19,6 +19,7 @@ from sqlalchemy import (
     column,
     func,
     literal,
+    not_,
     or_,
     select,
     table,
@@ -26,6 +27,7 @@ from sqlalchemy import (
 )
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.builds.domain import (
@@ -50,9 +52,11 @@ from squid.core.builds.models import (
     Door,
     Entrance,
     Extender,
+    FlyingMachineMode,
 )
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.media.domain.models import IMAGE_CONTENT_TYPES, VIDEO_CONTENT_TYPES
+from squid.core.schematics.domain.flight import Flight
 from squid.core.schematics.models import BuildSchematic
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
@@ -61,6 +65,8 @@ from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
 _LARGEST = 2**63 - 1
+MOVEMENT_MEASUREMENTS = frozenset({"speed", "push_limit", "pinhole_size"})
+"""Measurements of a flying machine's movements, which `can_fly` bounds together."""
 _retained_media = table("build_retained_media", column("build_id", BigInteger), column("content_type", Text))
 
 
@@ -131,6 +137,8 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
             .exists()
         )
     families = filters.door_families or ()
+    if filters.flight is not None or any(name in MOVEMENT_MEASUREMENTS for name, _, _ in filters.measurements):
+        statement = statement.where(can_fly(filters.flight, filters.measurements))
     statement = filter_measurements(statement, filters.measurements, families).where(
         *has_attachments(filters.attachments)
     )
@@ -212,10 +220,73 @@ def at_chosen_opening(
     return case(known, value=Build.id, else_=column) if known else sql_cast(column, BigInteger)
 
 
+def can_fly(flight: Flight | None, measurements: MeasurementBounds) -> ColumnElement[bool]:
+    """Whether the enclosing query's `Build` can do `flight` with only its movements that fit the bounds on movements.
+
+    Without a `flight`, any such movement is enough. Tells what `Flight.paces` tells, so a speed
+    bound holds for every direction the flight needs.
+    """
+    there, back = aliased(FlyingMachineMode), aliased(FlyingMachineMode)
+
+    def some(mode: type[FlyingMachineMode], *conditions: ColumnElement[bool]) -> ColumnElement[bool]:
+        bounds = [
+            bound
+            for name, low, high in measurements
+            if name in MOVEMENT_MEASUREMENTS
+            for bound in _within(getattr(mode, name), low, high)
+        ]
+        return select(mode.id).where(mode.build_id == Build.id, *conditions, *bounds).correlate_except(mode).exists()
+
+    along_x = and_(there.dy == 0, there.dz == 0)
+    along_y = and_(there.dx == 0, there.dz == 0)
+    along_z = and_(there.dx == 0, there.dy == 0)
+    horizontal = or_(along_x, along_z)
+    diagonal = not_(or_(along_x, along_y, along_z))
+    step_there, step_back = (func.gcd(func.gcd(mode.dx, mode.dy), mode.dz) for mode in (there, back))
+    returns = some(
+        back,
+        back.dx / step_back == -there.dx / step_there,
+        back.dy / step_back == -there.dy / step_there,
+        back.dz / step_back == -there.dz / step_there,
+    )
+    match flight:
+        case None:
+            return some(there)
+        case Flight.HORIZONTAL:
+            return some(there, horizontal)
+        case Flight.HORIZONTAL_2_WAY:
+            return some(there, horizontal, returns)
+        case Flight.HORIZONTAL_4_WAY:
+            return and_(
+                some(there, along_x, there.dx > 0),
+                some(there, along_x, there.dx < 0),
+                some(there, along_z, there.dz > 0),
+                some(there, along_z, there.dz < 0),
+            )
+        case Flight.UPWARD:
+            return some(there, along_y, there.dy > 0)
+        case Flight.DOWNWARD:
+            return some(there, along_y, there.dy < 0)
+        case Flight.VERTICAL_2_WAY:
+            return some(there, along_y, returns)
+        case Flight.DIAGONAL:
+            return some(there, diagonal)
+        case Flight.DIAGONAL_2_WAY:
+            return some(there, diagonal, returns)
+
+
+def _within(column: SQLColumnExpression[Any], low: float | None, high: float | None) -> list[ColumnElement[bool]]:
+    return [
+        *(() if low is None else (column >= low,)),
+        *(() if high is None else (column <= high,)),
+    ]
+
+
 def filter_measurements[S: Select[*tuple[Any, ...]]](
     statement: S, measurements: MeasurementBounds, families: Sequence[DoorMatch] = ()
 ) -> S:
-    """Apply all bounds to one build, including when it holds a record."""
+    """Apply all bounds to one build, including when it holds a record. `can_fly` covers those on movements."""
+    measurements = tuple(bounds for bounds in measurements if bounds[0] not in MOVEMENT_MEASUREMENTS)
     if not measurements:
         return statement
     columns: dict[str, tuple[SQLColumnExpression[int | None], type[Entrance] | type[Extender] | None]] = {
@@ -241,11 +312,7 @@ def filter_measurements[S: Select[*tuple[Any, ...]]](
     }
     for name, low, high in measurements:
         column, subtype = columns[name]
-        bounds = []
-        if low is not None:
-            bounds.append(column >= low)
-        if high is not None:
-            bounds.append(column <= high)
+        bounds = _within(column, low, high)
         if subtype is None:
             statement = statement.where(*bounds)
         else:

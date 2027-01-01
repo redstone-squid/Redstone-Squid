@@ -20,6 +20,7 @@ from squid.core.builds.form import SubmissionOrigin
 from squid.core.conversations.reasons import REASONS
 from squid.core.i18n import tr
 from squid.core.records.domain.models import RecordCriterion, RecordFact, RecordVersionShortcut
+from squid.core.schematics.domain.flight import Flight
 from squid.core.schematics.domain.models import SchematicLicense
 from squid.core.tags.domain import PatternGroup
 from squid_i18n import Text
@@ -63,6 +64,17 @@ EXTENDER_DIRECTIONS: Mapping[ExtenderDirectionLiteral, Text] = {
     "Horizontal": tr(t"vocabulary-extender-direction-horizontal = Horizontal"),
     "Upward": tr(t"vocabulary-extender-direction-upward = Upward"),
     "Downward": tr(t"vocabulary-extender-direction-downward = Downward"),
+}
+
+FLIGHTS: Mapping[Flight, Text] = {
+    Flight.HORIZONTAL: tr(t"vocabulary-flight-horizontal = Horizontal"),
+    Flight.HORIZONTAL_2_WAY: tr(t"vocabulary-flight-horizontal-2-way = 2-way Horizontal"),
+    Flight.HORIZONTAL_4_WAY: tr(t"vocabulary-flight-horizontal-4-way = 4-way Horizontal"),
+    Flight.UPWARD: tr(t"vocabulary-flight-upward = Upward"),
+    Flight.DOWNWARD: tr(t"vocabulary-flight-downward = Downward"),
+    Flight.VERTICAL_2_WAY: tr(t"vocabulary-flight-vertical-2-way = 2-way Vertical"),
+    Flight.DIAGONAL: tr(t"vocabulary-flight-diagonal = Diagonal"),
+    Flight.DIAGONAL_2_WAY: tr(t"vocabulary-flight-diagonal-2-way = 2-way Diagonal"),
 }
 
 RESTRICTION_TYPES: Mapping[RestrictionTypeLiteral, Text] = {
@@ -257,6 +269,7 @@ VOCABULARY: Mapping[str, Mapping[str, Text]] = {
     "opening_shape": {shape.value: label for shape, label in OPENING_SHAPES.items()},
     "door_orientation": {str(key): label for key, label in DOOR_TYPES.items()},
     "extender_direction": {str(key): label for key, label in EXTENDER_DIRECTIONS.items()},
+    "flight": {flight.value: label for flight, label in FLIGHTS.items()},
     "restriction_type": {str(key): label for key, label in RESTRICTION_TYPES.items()},
     "pattern_group": {group.value: label for group, label in PATTERN_GROUPS.items()},
     "record_fact": {fact.value: label for fact, label in RECORD_FACTS.items()},

@@ -49,6 +49,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_READ,
     BUILD_SUBMISSION_VIEW_PENDING,
 )
+from squid.core.schematics.domain.flight import Flight
 from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
 from squid.core.versions.domain import Edition, ReleaseRange
 
@@ -122,6 +123,12 @@ class CreatorChoice:
 
 @dataclass(frozen=True, slots=True)
 class BuildTagChoices:
+    """What a build listing could be narrowed to.
+
+    Patterns and restrictions leave out those for other kinds of build, unless a listed build has one anyway.
+    `extender_lengths` and `flights` are empty unless the filters name extenders or flying machines.
+    """
+
     patterns: tuple[BuildTagChoice, ...]
     restrictions: tuple[BuildTagChoice, ...]
     tags: tuple[BuildTagChoice, ...]
@@ -131,6 +138,8 @@ class BuildTagChoices:
     """Whether a build the other filters leave credits anyone."""
     door_orientations: tuple[DoorOrientation, ...] = ()
     extender_directions: tuple[ExtenderDirectionLiteral, ...] = ()
+    extender_lengths: tuple[int, ...] = ()
+    flights: tuple[Flight, ...] = ()
     attachments: tuple[AttachmentKind, ...] = ()
     """Media that some matching build has beside the media already required."""
 

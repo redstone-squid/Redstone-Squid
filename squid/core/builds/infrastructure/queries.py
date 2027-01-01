@@ -5,6 +5,7 @@ import uuid
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
+from itertools import compress
 from typing import Any, cast
 
 from sqlalchemy import (
@@ -95,13 +96,14 @@ from squid.core.filters import SetMatchMode
 from squid.core.messages.models import Message
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
-from squid.core.schematics.domain.flight import MovementMode
+from squid.core.schematics.domain.flight import Flight, MovementMode
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.search.models import SearchDocument, SearchDocumentContent
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
 from squid.core.tags.infrastructure.loading import assignment_display_options
 from squid.core.tags.models import (
+    TagApplicability,
     TagAssignment,
     TagDefinition,
     TagRelation,
@@ -735,6 +737,15 @@ class PostgresBuildQueries:
         restrictions, restriction_match = filters.restriction_match.widened(filters.restriction_slugs)
         counts: dict[BuildListFilters, dict[int, int]] = {}
         options = {}
+        applicable = (
+            set(
+                await session.scalars(
+                    select(TagApplicability.tag_id).where(TagApplicability.build_kind.in_(filters.categories))
+                )
+            )
+            if filters.categories
+            else {tag.id for tag in definitions}
+        )
         for kind in TagSemanticKind:
             others = replace(
                 filters,
@@ -771,6 +782,12 @@ class PostgresBuildQueries:
                 )
                 for tag in definitions
                 if tag.semantic_kind == kind
+                and (
+                    kind == TagSemanticKind.SHOWCASE
+                    or tag.id in applicable
+                    or tag.id in counts[others]
+                    or tag.slug in (*filters.pattern_slugs, *filters.restriction_slugs)
+                )
             )
         creator_builds = candidates(replace(filters, creator_name_ids=(), unattributed=False))
         credited = select(BuildCredit.alias_id).where(BuildCredit.build_id.in_(creator_builds))
@@ -791,6 +808,30 @@ class PostgresBuildQueries:
                 .where(Extender.build_id.in_(candidates(replace(filters, extender_directions=()))))
             )
         )
+        # Only a listing of one of these kinds offers their own filters.
+        any_length = tuple(bounds for bounds in filters.measurements if bounds[0] != "length")
+        lengths = (
+            await session.scalars(
+                select(NotNullable(Extender.extension_length))
+                .select_from(Extender.__table__)
+                .distinct()
+                .where(
+                    Extender.extension_length.is_not(None),
+                    Extender.build_id.in_(candidates(replace(filters, measurements=any_length))),
+                )
+            )
+            if BuildKind.EXTENDER in filters.categories
+            else ()
+        )
+        flights = (
+            (
+                await session.execute(
+                    select(*(candidates(replace(filters, flight=flight)).exists() for flight in Flight))
+                )
+            ).one()
+            if BuildKind.FLYING_MACHINE in filters.categories
+            else ()
+        )
         attachments = [
             kind
             for kind in AttachmentKind
@@ -806,6 +847,8 @@ class PostgresBuildQueries:
             bool(await session.scalar(select(credited.exists()))),
             tuple(door_type for door_type in DOOR_ORIENTATIONS if door_type in door_types),
             tuple(direction for direction in EXTENDER_DIRECTIONS if direction in directions),
+            tuple(sorted(lengths)),
+            tuple(compress(Flight, flights)),
             tuple(attachments),
         )
 

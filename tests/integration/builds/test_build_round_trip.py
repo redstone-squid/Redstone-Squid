@@ -54,7 +54,7 @@ from squid.core.builds.models import (
 )
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.messages.domain import MessageRef, MessageSnapshot
-from squid.core.schematics.domain.flight import MovementMode
+from squid.core.schematics.domain.flight import Flight, MovementMode
 from squid.core.schematics.domain.models import SchematicFormat
 from squid.core.schematics.models import SchematicFile
 from squid.core.settings.models import ServerSetting
@@ -638,6 +638,18 @@ async def test_an_edited_flying_machine_keeps_the_rows_of_unchanged_movements(
     await transact(factory, moved, commit=True)
     before = await saved()
     assert before.modes == (fast, slow)
+
+    async def found(**filters: Any) -> bool:
+        async with factory() as uow:
+            page = await uow.build_queries.list_page(
+                statuses=frozenset(BuildStatus), filters=BuildListFilters(**filters), page_size=50
+            )
+        return [build.id for build in page.items] == [machine.id]
+
+    assert await found(flight=Flight.HORIZONTAL, measurements=(("speed", 1.5, None), ("push_limit", None, 12)))
+    assert not await found(flight=Flight.UPWARD)
+    # Each bound fits one of the movements, but neither movement fits both.
+    assert not await found(measurements=(("speed", None, 1.5), ("push_limit", 1, None)))
 
     edited = before.copy_for_edit()
     faster = replace(fast, push_limit=13)

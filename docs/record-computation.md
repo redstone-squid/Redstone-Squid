@@ -37,7 +37,7 @@ those comparisons gives a different record, *smallest fastest*.
 
 ## Flying machines
 
-A flying machine enters one category for each [Flight](../squid/core/records/domain/flights.py) it
+A flying machine enters one category for each [Flight](../squid/core/schematics/domain/flight.py) it
 can do, so a 2-way machine also competes with 1-way ones. Its speed can differ between them: where a
 category needs several directions, the slowest counts. *Smallest* breaks ties by speed and *fastest*
 by volume, because many machines share both. Slimeless, Push-only and No Entities are the only

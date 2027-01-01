@@ -13,9 +13,9 @@ from squid.core.builds.domain import DOOR_ORIENTATIONS, EXTENDER_DIRECTIONS
 from squid.core.catalogue.domain.titles import TitleSection, TitleToken
 from squid.core.records.application.read_models import RecordVariant, RecordVariants
 from squid.core.records.domain import RecordCriterion
-from squid.core.records.domain.flights import Flight
 from squid.core.records.infrastructure.reads import criterion_tabs, current_rows
 from squid.core.records.timeline_models import Record, RecordCategory, TimelineCurrent
+from squid.core.schematics.domain.flight import Flight
 from squid.core.tags.domain import TagModerationStatus
 from squid.core.tags.models import TagDefinition, TagRelation
 

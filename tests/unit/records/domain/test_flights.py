@@ -1,7 +1,6 @@
 from fractions import Fraction
 
-from squid.core.records.domain.flights import Flight
-from squid.core.schematics.domain.flight import MovementMode
+from squid.core.schematics.domain.flight import Flight, MovementMode
 
 
 def test_a_machine_enters_every_category_it_can_fly_in_at_its_slowest_required_direction() -> None:

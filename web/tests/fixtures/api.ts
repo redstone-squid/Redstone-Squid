@@ -689,6 +689,8 @@ function recordChoices(url: URL): RecordCategoryChoices {
     openings: door ? ["5x5", "9x9", "nxn"] : [],
     door_orientations: door ? ["Door", "Trapdoor"] : [],
     extender_directions: [],
+    extender_lengths: [],
+    flights: [],
     ...(matching.length > 0 ? filterOptions : noFilterOptions),
   };
 }
@@ -702,6 +704,8 @@ const noChoices: RecordCategoryChoices = {
   openings: [],
   door_orientations: [],
   extender_directions: [],
+  extender_lengths: [],
+  flights: [],
   ...noFilterOptions,
 };
 
@@ -1484,6 +1488,9 @@ async function routeRequest(request: Request): Promise<Response> {
     });
   if (url.pathname === "/v1/builds/choices") {
     return json({
+      extender_directions: ["Horizontal", "Upward"],
+      extender_lengths: [2, 3, 4, 6, 12],
+      flights: ["Horizontal", "2-way Horizontal", "Upward", "Diagonal"],
       patterns: filterOptions.patterns.map((option, index) => ({ ...option, builds: 40 - index })),
       restrictions: filterOptions.restrictions.map((option, index) => ({
         ...option,

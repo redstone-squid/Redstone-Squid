@@ -18,7 +18,7 @@ from squid.core.builds.domain.models import BuildKind
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.filters import SetMatchMode
-from squid.core.records.domain.flights import Flight
+from squid.core.schematics.domain.flight import Flight
 from squid.core.versions.domain import Edition
 
 
@@ -108,6 +108,7 @@ class CategorySearch:
     door_orientation: DoorOrientation | None = None
     extender_direction: ExtenderDirectionLiteral | None = None
     length: int | None = None
+    flight: Flight | None = None
     pattern_slug: tuple[str, ...] = ()
     pattern_match: SetMatchMode = SetMatchMode.EXACT
     restriction_slug: tuple[str, ...] = ()
@@ -122,6 +123,7 @@ class CategorySearch:
             edition=self.edition,
             door_orientations=() if self.door_orientation is None else (self.door_orientation,),
             extender_directions=() if self.extender_direction is None else (self.extender_direction,),
+            flight=self.flight,
             pattern_slugs=self.pattern_slug,
             pattern_match=self.pattern_match,
             restriction_slugs=self.restriction_slug,
@@ -182,13 +184,16 @@ class CategoryIdentity:
 
         `slugs` gives tag IDs their current slugs. The restriction `trapdoor_id` becomes the
         door type. Legacy extender types, unknown lengths, sizes such as `variable` and value
-        limits have no listing filter. Neither has "no pattern", nor a flying machine's directions.
+        limits have no listing filter. Neither has "no pattern", which only builds kept out
+        of records lack, besides flying machines.
         """
         shape = self.shape
-        if isinstance(shape, FlightShape):
-            return None
         tag_ids = (*shape.pattern_ids, *self.restriction_ids)
-        if self.restriction_values or not shape.pattern_ids or any(tag_id not in slugs for tag_id in tag_ids):
+        if (
+            self.restriction_values
+            or not (shape.pattern_ids or isinstance(shape, FlightShape))
+            or any(tag_id not in slugs for tag_id in tag_ids)
+        ):
             return None
         search = CategorySearch(
             BuildKind.EXTENDER,
@@ -196,6 +201,8 @@ class CategoryIdentity:
             pattern_slug=tuple(slugs[tag_id] for tag_id in shape.pattern_ids),
             restriction_slug=tuple(slugs[tag_id] for tag_id in self.restriction_ids if tag_id != trapdoor_id),
         )
+        if isinstance(shape, FlightShape):
+            return replace(search, category=BuildKind.FLYING_MACHINE, flight=shape.flight)
         if isinstance(shape, DoorShape):
             if shape.opening is None or shape.orientation not in STORED_DOOR_ORIENTATIONS:
                 return None

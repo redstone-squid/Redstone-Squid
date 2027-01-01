@@ -47,7 +47,7 @@ from squid.api.pagination import (
 )
 from squid.api.security import requires
 from squid.api.v1.browser_views import BrowserViews, RecordView
-from squid.api.v1.catalogue_parameters import Measurements, measurement_bounds
+from squid.api.v1.catalogue_parameters import FlightParam, Measurements, measurement_bounds
 from squid.api.v1.schemas.builds import DoorOpening, door_opening_filter
 from squid.api.validation import request_instant
 from squid.core.builds.application.queries import MeasuredBuilds
@@ -136,6 +136,7 @@ def record_filters(
     tag_slug: FromQuery[list[str] | None] = None,
     door_orientation: FromQuery[list[DoorOrientation] | None] = None,
     extender_direction: FromQuery[list[ExtenderDirectionLiteral] | None] = None,
+    flight: FlightParam = None,
     pattern_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
     pattern_slug: FromQuery[list[str] | None] = None,
     restriction_slug: FromQuery[list[str] | None] = None,
@@ -165,6 +166,7 @@ def record_filters(
         door_opening=door_opening,
         door_orientations=tuple(dict.fromkeys(door_orientation or ())),
         extender_directions=tuple(dict.fromkeys(extender_direction or ())),
+        flight=flight,
         pattern_match=pattern_match,
         pattern_slugs=tuple(dict.fromkeys(pattern_slug or ())),
         restriction_slugs=tuple(dict.fromkeys(restriction_slug or ())),

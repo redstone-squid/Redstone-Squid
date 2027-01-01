@@ -35,6 +35,16 @@
       "Upward": "Upward",
       "Downward": "Downward"
     },
+    "flight": {
+      "Horizontal": "Horizontal",
+      "2-way Horizontal": "2-way Horizontal",
+      "4-way Horizontal": "4-way Horizontal",
+      "Upward": "Upward",
+      "Downward": "Downward",
+      "2-way Vertical": "2-way Vertical",
+      "Diagonal": "Diagonal",
+      "2-way Diagonal": "2-way Diagonal"
+    },
     "restriction_type": {
       "wiring-placement": "Wiring placement",
       "animated": "Animation",
@@ -241,6 +251,16 @@
       "Horizontal": "水平",
       "Upward": "向上",
       "Downward": "向下"
+    },
+    "flight": {
+      "Horizontal": "水平",
+      "2-way Horizontal": "双向水平",
+      "4-way Horizontal": "四向水平",
+      "Upward": "向上",
+      "Downward": "向下",
+      "2-way Vertical": "双向垂直",
+      "Diagonal": "斜向",
+      "2-way Diagonal": "双向斜向"
     },
     "restriction_type": {
       "wiring-placement": "布线位置",

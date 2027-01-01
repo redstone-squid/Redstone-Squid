@@ -53,7 +53,7 @@ from squid.api.revisions import (
 )
 from squid.api.security import Caller, requires
 from squid.api.v1.browser_views import BrowserViews
-from squid.api.v1.catalogue_parameters import Measurements, measurement_bounds
+from squid.api.v1.catalogue_parameters import FlightParam, Measurements, measurement_bounds
 from squid.api.v1.schemas.builds import (
     BuildChanges,
     BuildDetail,
@@ -267,6 +267,7 @@ def build_filters(
     edition: FromQuery[Edition | None] = None,
     door_orientation: FromQuery[list[DoorOrientation] | None] = None,
     extender_direction: FromQuery[list[ExtenderDirectionLiteral] | None] = None,
+    flight: FlightParam = None,
     pattern_slug: FromQuery[list[str] | None] = None,
     pattern_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
     restriction_slug: FromQuery[list[str] | None] = None,
@@ -293,6 +294,7 @@ def build_filters(
         edition=edition,
         door_orientations=tuple(dict.fromkeys(door_orientation or ())),
         extender_directions=tuple(dict.fromkeys(extender_direction or ())),
+        flight=flight,
         pattern_slugs=tuple(dict.fromkeys(pattern_slug or ())),
         pattern_match=pattern_match,
         restriction_slugs=tuple(dict.fromkeys(restriction_slug or ())),

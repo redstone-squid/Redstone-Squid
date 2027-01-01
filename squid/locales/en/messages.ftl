@@ -6569,6 +6569,22 @@ vocabulary-extender-direction-horizontal = Horizontal
 
 vocabulary-extender-direction-upward = Upward
 
+vocabulary-flight-diagonal = Diagonal
+
+vocabulary-flight-diagonal-2-way = 2-way Diagonal
+
+vocabulary-flight-downward = Downward
+
+vocabulary-flight-horizontal = Horizontal
+
+vocabulary-flight-horizontal-2-way = 2-way Horizontal
+
+vocabulary-flight-horizontal-4-way = 4-way Horizontal
+
+vocabulary-flight-upward = Upward
+
+vocabulary-flight-vertical-2-way = 2-way Vertical
+
 vocabulary-opening-shape-square = Square
 
 vocabulary-opening-shape-tall = Tall

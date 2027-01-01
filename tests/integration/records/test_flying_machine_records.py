@@ -8,11 +8,12 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain import BuildKind, BuildListFilters, BuildStatus
 from squid.core.builds.models import FlyingMachine, FlyingMachineMode
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.queries import PublicRecordQueryService, RecordBuildReader
-from squid.core.schematics.domain.flight import MovementMode
+from squid.core.records.application.read_models import RecordListFilters
+from squid.core.schematics.domain.flight import Flight, MovementMode
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
 
@@ -43,6 +44,21 @@ async def test_a_two_way_machine_also_holds_one_way_records(
         session.add_all([two_way, bigger, fastest])
         await session.flush()
         two_way_id, fastest_id = two_way.id, fastest.id
+        # Kept out of records, so only the builds listing has them.
+        others = [
+            machine(5, *(MovementMode(way, 10) for way in ways))
+            for ways in (
+                ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)),
+                ((0, 2, 0), (0, -1, 0)),
+                ((2, 0, -2), (-1, 0, 1)),
+                ((1, 1, 0),),
+            )
+        ]
+        for other in others:
+            other.record_eligible = False
+        session.add_all(others)
+        await session.flush()
+        flown = {build.id: build.modes for build in (two_way, bigger, fastest, *others)}
 
     factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     # Saving the builds queued them, so the worker computes them without a full rebuild.
@@ -69,3 +85,40 @@ async def test_a_two_way_machine_also_holds_one_way_records(
         "Smallest 2-way Horizontal Flying Machine": ((two_way_id,), "1.25 b/s"),
         "Fastest 2-way Horizontal Flying Machine": ((two_way_id,), "1.25 b/s"),
     }
+
+    async with factory() as uow:
+        for flight in Flight:
+            listed = await uow.build_queries.list_page(
+                statuses=frozenset({BuildStatus.APPROVED}), filters=BuildListFilters(flight=flight), page_size=50
+            )
+            assert {build.id for build in listed.items} == {
+                id_ for id_, modes in flown.items() if flight in Flight.paces(modes)
+            }
+
+        horizontal, two_way_only = Flight.HORIZONTAL, Flight.HORIZONTAL_2_WAY
+        fast = RecordListFilters(measurements=(("speed", 2, None),))
+        # The holder flies at 2 b/s one way, but the slower way back counts for the 2-way record.
+        assert {
+            listed.record.category.shape.orientation
+            for listed in (await uow.record_queries.list_published_records(filters=fast, page_size=50)).items
+        } == {horizontal.value}
+        for listed in page.items:
+            search = listed.record.category.search({}, trapdoor_id=None)
+            assert search is not None
+            builds = await uow.build_queries.list_page(
+                statuses=frozenset({BuildStatus.APPROVED}), filters=search.filters, page_size=50
+            )
+            assert search.flight is not None
+            assert {build.id for build in builds.items} == {
+                id_ for id_, modes in flown.items() if search.flight in Flight.paces(modes)
+            }
+        choices = await uow.record_queries.record_category_choices(
+            filters=RecordListFilters(build_kinds=(BuildKind.FLYING_MACHINE,))
+        )
+        offered = await uow.build_queries.tag_choices(
+            frozenset({BuildStatus.APPROVED}), None, BuildListFilters(categories=(BuildKind.FLYING_MACHINE,))
+        )
+        assert choices.flights == (horizontal, two_way_only)
+        assert offered.flights == tuple(
+            flight for flight in Flight if any(flight in Flight.paces(m) for m in flown.values())
+        )

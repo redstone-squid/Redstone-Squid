@@ -15,6 +15,7 @@ const VALUE_TYPES: Record<string, string | null> = {
   opening_shape: null,
   door_orientation: null,
   extender_direction: null,
+  flight: "Flight",
   restriction_type: null,
   pattern_group: "PatternGroup",
   build_status: "BuildStatusFilter",

@@ -1,9 +1,9 @@
 """The builds and records filters an account can save, independent of the page or command that runs them."""
 
 from abc import ABC, abstractmethod
-from typing import Annotated, Literal, override
+from typing import Annotated, Literal, Self, get_args, override
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from squid.core.builds.application.queries import BuildListSort
 from squid.core.builds.domain.models import (
@@ -17,6 +17,7 @@ from squid.core.builds.domain.opening_filter import DoorOpeningFilter
 from squid.core.filters import MeasurementBounds, SetMatchMode
 from squid.core.records.application.read_models import RecordListFilters, RecordListSort
 from squid.core.records.domain.models import RecordCriterion
+from squid.core.schematics.domain.flight import Flight
 from squid.core.versions.domain import Edition
 
 Measurement = Literal[
@@ -35,21 +36,31 @@ Measurement = Literal[
     "retraction_time",
     "extension_reset_time",
     "retraction_reset_time",
+    "speed",
+    "push_limit",
+    "pinhole_size",
 ]
 Slugs = Annotated[tuple[Annotated[str, StringConstraints(min_length=1, max_length=200)], ...], Field(max_length=50)]
-Bound = Annotated[int, Field(ge=0, le=2**31 - 1)]
+Bound = Annotated[int | float, Field(ge=0, le=2**31 - 1)]
 _RELEASE_NUMBER = r"(?:Beta )?\d{1,5}\.\d{1,5}(?:\.\d{1,5})?(?:_\d{1,5})?"
 RowId = Annotated[int, Field(ge=1, le=2**31 - 1)]
 
 
 class MeasurementRange(BaseModel):
-    """Inclusive bounds in blocks or game ticks."""
+    """Inclusive bounds in blocks, game ticks or, for a speed, blocks per second."""
 
     model_config = ConfigDict(frozen=True, json_schema_serialization_defaults_required=True)
 
     measurement: Measurement
     min: Bound | None = None
     max: Bound | None = None
+
+    @model_validator(mode="after")
+    def _only_speed_has_fractions(self) -> Self:
+        if self.measurement != "speed" and (isinstance(self.min, float) or isinstance(self.max, float)):
+            msg = f"Bounds on {self.measurement} must be whole numbers."
+            raise ValueError(msg)
+        return self
 
 
 class _ListingFilter(BaseModel, ABC):
@@ -63,6 +74,7 @@ class _ListingFilter(BaseModel, ABC):
     opening: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
     door_orientation: DoorOrientation | None = None
     extender_direction: ExtenderDirectionLiteral | None = None
+    flight: Flight | None = None
     patterns: Slugs = ()
     pattern_match: SetMatchMode = SetMatchMode.ANY
     restrictions: Slugs = ()
@@ -71,7 +83,7 @@ class _ListingFilter(BaseModel, ABC):
     creators: Annotated[tuple[RowId, ...], Field(max_length=50)] = ()
     """Creator name IDs."""
     creator_match: SetMatchMode = SetMatchMode.ANY
-    measurements: Annotated[tuple[MeasurementRange, ...], Field(max_length=15)] = ()
+    measurements: Annotated[tuple[MeasurementRange, ...], Field(max_length=len(get_args(Measurement)))] = ()
     attachments: Annotated[tuple[AttachmentKind, ...], Field(max_length=len(AttachmentKind))] = ()
     """Media a build must have, all of it."""
 
@@ -106,6 +118,7 @@ class BuildsFilter(_ListingFilter):
             door_opening=DoorOpeningFilter.parse(self.opening),
             door_orientations=() if self.door_orientation is None else (self.door_orientation,),
             extender_directions=() if self.extender_direction is None else (self.extender_direction,),
+            flight=self.flight,
             pattern_slugs=self.patterns,
             pattern_match=self.pattern_match,
             restriction_slugs=self.restrictions,
@@ -140,6 +153,7 @@ class RecordsFilter(_ListingFilter):
             door_opening=DoorOpeningFilter.parse(self.opening),
             door_orientations=() if self.door_orientation is None else (self.door_orientation,),
             extender_directions=() if self.extender_direction is None else (self.extender_direction,),
+            flight=self.flight,
             pattern_slugs=self.patterns,
             pattern_match=self.pattern_match,
             restriction_slugs=self.restrictions,

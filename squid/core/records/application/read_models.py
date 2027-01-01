@@ -31,6 +31,7 @@ from squid.core.records.domain.frontier import Frontier
 from squid.core.records.domain.holdings import MultiSizeRecordRef, RecordRef
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.regions.openings import DoorRegionResult, WinningSizes
+from squid.core.schematics.domain.flight import Flight
 from squid.core.tags.domain.models import TagLink
 from squid.core.versions.domain import Edition, ReleaseRange
 
@@ -180,6 +181,8 @@ class RecordListFilters:
     """Keeps only door records with one of these orientations."""
     extender_directions: tuple[ExtenderDirectionLiteral, ...] = ()
     """Keeps only extender records with one of these directions."""
+    flight: Flight | None = None
+    """Keeps only flying machine records of this category."""
     edition: Edition | None = None
     version: str | None = None
     """A release ID, an edition-specific alias, or all_time."""
@@ -210,6 +213,7 @@ class RecordListFilters:
             or self.tag_slugs
             or self.door_orientations
             or self.extender_directions
+            or self.flight
             or self.pattern_slugs
             or self.pattern_match is SetMatchMode.EXACT
             or self.restriction_slugs
@@ -263,6 +267,8 @@ class RecordCategoryChoices:
     openings: tuple[str, ...]
     door_orientations: tuple[DoorOrientation, ...]
     extender_directions: tuple[ExtenderDirectionLiteral, ...]
+    extender_lengths: tuple[int, ...]
+    flights: tuple[Flight, ...]
     patterns: tuple[RecordFilterOption, ...]
     restrictions: tuple[RecordFilterOption, ...]
     tags: tuple[RecordFilterOption, ...]

@@ -23,6 +23,7 @@ from squid.core.builds.domain.door_openings import DoorMatch
 from squid.core.builds.domain.opening_filter import ANY_DOOR_OPENING, DoorOpeningFilter
 from squid.core.errors import DataIntegrityError, InvalidStateError
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
+from squid.core.schematics.domain.flight import Flight
 from squid.core.versions.domain import Edition
 from squid_i18n import md_tr
 
@@ -200,6 +201,8 @@ class BuildListFilters:
     edition: Edition | None = None
     door_orientations: tuple[DoorOrientation, ...] = ()
     extender_directions: tuple[ExtenderDirectionLiteral, ...] = ()
+    flight: Flight | None = None
+    """What a flying machine must be able to do, using only its movements that fit `measurements`."""
     pattern_slugs: tuple[str, ...] = ()
     pattern_match: SetMatchMode = SetMatchMode.ANY
     restriction_slugs: tuple[str, ...] = ()

@@ -49,7 +49,7 @@ from squid.core.records.domain.categories import (
     FlightShape,
     PatternShape,
 )
-from squid.core.records.domain.flights import Flight
+from squid.core.schematics.domain.flight import Flight
 from squid.core.versions.domain import Edition
 
 

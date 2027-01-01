@@ -118,7 +118,7 @@ class PublicRecordQueryService:
         """The category the build competes in with all its restrictions, once per edition it has.
 
         Builds kept out of records have none, nor do door families, which compete at many sizes,
-        flying machines, which the listings cannot filter by direction, and other categories the
+        flying machines, which compete in a category for each direction, and other categories the
         listings cannot express.
         """
         async with self._uow_factory() as uow:

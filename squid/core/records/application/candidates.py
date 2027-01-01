@@ -15,8 +15,8 @@ from squid.core.errors import DataIntegrityError
 from squid.core.i18n import tr
 from squid.core.records.domain import Candidate, DoorCategory, ExtenderCategory
 from squid.core.records.domain.door_comparison import EnteredConfiguration
-from squid.core.records.domain.flights import Flight
 from squid.core.records.domain.models import RecordTagRole
+from squid.core.schematics.domain.flight import Flight
 from squid.core.tags.domain.official import Expansion
 from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition

@@ -651,6 +651,8 @@ export type BuildTagChoices = {
     has_creators?: boolean;
     door_orientations?: Array<'Door' | 'Skydoor' | 'Trapdoor'>;
     extender_directions?: Array<'Horizontal' | 'Upward' | 'Downward'>;
+    extender_lengths?: Array<number>;
+    flights?: Array<Flight>;
     attachments?: Array<AttachmentKind>;
 };
 
@@ -691,6 +693,7 @@ export type BuildsFilter = {
      * Extender Direction
      */
     extender_direction: 'Horizontal' | 'Upward' | 'Downward' | null;
+    flight: Flight | null;
     /**
      * Patterns
      */
@@ -828,6 +831,7 @@ export type CategorySearch = {
     door_orientation?: 'Door' | 'Skydoor' | 'Trapdoor' | null;
     extender_direction?: 'Horizontal' | 'Upward' | 'Downward' | null;
     length?: number | null;
+    flight?: Flight | null;
     pattern_slug?: Array<string>;
     pattern_match?: SetMatchMode;
     restriction_slug?: Array<string>;
@@ -2634,6 +2638,16 @@ export type FixedForm = {
 };
 
 /**
+ * Flight
+ *
+ * What a machine must be able to do to enter a category, in listing order and as titles word it.
+ *
+ * A machine enters every category it qualifies for, so a 2-way machine also competes with 1-way ones.
+ *
+ */
+export type Flight = 'Horizontal' | '2-way Horizontal' | '4-way Horizontal' | 'Upward' | 'Downward' | '2-way Vertical' | 'Diagonal' | '2-way Diagonal';
+
+/**
  * FlyingMachineChanges
  */
 export type FlyingMachineChanges = {
@@ -3140,21 +3154,21 @@ export type MeasurementChange = {
 /**
  * MeasurementRange
  *
- * Inclusive bounds in blocks or game ticks.
+ * Inclusive bounds in blocks, game ticks or, for a speed, blocks per second.
  */
 export type MeasurementRange = {
     /**
      * Measurement
      */
-    measurement: 'width' | 'height' | 'depth' | 'volume' | 'length' | 'opening_time' | 'closing_time' | 'visible_opening_time' | 'visible_closing_time' | 'opening_reset_time' | 'closing_reset_time' | 'extension_time' | 'retraction_time' | 'extension_reset_time' | 'retraction_reset_time';
+    measurement: 'width' | 'height' | 'depth' | 'volume' | 'length' | 'opening_time' | 'closing_time' | 'visible_opening_time' | 'visible_closing_time' | 'opening_reset_time' | 'closing_reset_time' | 'extension_time' | 'retraction_time' | 'extension_reset_time' | 'retraction_reset_time' | 'speed' | 'push_limit' | 'pinhole_size';
     /**
      * Min
      */
-    min: number | null;
+    min: number | number | null;
     /**
      * Max
      */
-    max: number | null;
+    max: number | number | null;
 };
 
 /**
@@ -4750,6 +4764,8 @@ export type RecordCategoryChoices = {
     openings: Array<string>;
     door_orientations: Array<'Door' | 'Skydoor' | 'Trapdoor'>;
     extender_directions: Array<'Horizontal' | 'Upward' | 'Downward'>;
+    extender_lengths: Array<number>;
+    flights: Array<Flight>;
     patterns: Array<RecordFilterOption>;
     restrictions: Array<RecordFilterOption>;
     tags: Array<RecordFilterOption>;
@@ -5179,6 +5195,7 @@ export type RecordsFilter = {
      * Extender Direction
      */
     extender_direction: 'Horizontal' | 'Upward' | 'Downward' | null;
+    flight: Flight | null;
     /**
      * Patterns
      */
@@ -10061,6 +10078,10 @@ export type BuildsExportData = {
         edition?: 'Java' | 'Bedrock' | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
+        /**
+         * The directions a flying machine must be able to fly in. It may do more.
+         */
+        flight?: Flight | null;
         pattern_slug?: Array<string> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -10195,6 +10216,30 @@ export type BuildsExportData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_reset_time_max?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_min?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: 'me' | null;
@@ -10860,6 +10905,10 @@ export type BuildsOpeningsData = {
         edition?: 'Java' | 'Bedrock' | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
+        /**
+         * The directions a flying machine must be able to fly in. It may do more.
+         */
+        flight?: Flight | null;
         pattern_slug?: Array<string> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -10994,6 +11043,30 @@ export type BuildsOpeningsData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_reset_time_max?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_min?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_max?: number | null;
     };
     url: '/v1/builds/openings';
 };
@@ -11063,6 +11136,10 @@ export type BuildsCreatorsData = {
         edition?: 'Java' | 'Bedrock' | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
+        /**
+         * The directions a flying machine must be able to fly in. It may do more.
+         */
+        flight?: Flight | null;
         pattern_slug?: Array<string> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -11197,6 +11274,30 @@ export type BuildsCreatorsData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_reset_time_max?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_min?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_max?: number | null;
     };
     url: '/v1/builds/creators';
 };
@@ -11269,6 +11370,10 @@ export type BuildsChoicesData = {
         edition?: 'Java' | 'Bedrock' | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
+        /**
+         * The directions a flying machine must be able to fly in. It may do more.
+         */
+        flight?: Flight | null;
         pattern_slug?: Array<string> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -11403,6 +11508,30 @@ export type BuildsChoicesData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_reset_time_max?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_min?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: 'me' | null;
@@ -11519,6 +11648,10 @@ export type BuildsListData = {
         edition?: 'Java' | 'Bedrock' | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
+        /**
+         * The directions a flying machine must be able to fly in. It may do more.
+         */
+        flight?: Flight | null;
         pattern_slug?: Array<string> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -11653,6 +11786,30 @@ export type BuildsListData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_reset_time_max?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_min?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: 'me' | null;
@@ -15888,6 +16045,10 @@ export type RecordsExportData = {
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
         /**
+         * The directions a flying machine must be able to fly in. It may do more.
+         */
+        flight?: Flight | null;
+        /**
          * Compare a selection with the values on one candidate.
          */
         pattern_match?: SetMatchMode;
@@ -16031,6 +16192,30 @@ export type RecordsExportData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_reset_time_max?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_min?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         status?: Array<RecordStatus> | null;
         /**
@@ -16340,6 +16525,10 @@ export type RecordsListData = {
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
         /**
+         * The directions a flying machine must be able to fly in. It may do more.
+         */
+        flight?: Flight | null;
+        /**
          * Compare a selection with the values on one candidate.
          */
         pattern_match?: SetMatchMode;
@@ -16483,6 +16672,30 @@ export type RecordsListData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_reset_time_max?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_min?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         q?: string;
         status?: Array<RecordStatus> | null;
@@ -16611,6 +16824,10 @@ export type RecordsChoicesData = {
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
         /**
+         * The directions a flying machine must be able to fly in. It may do more.
+         */
+        flight?: Flight | null;
+        /**
          * Compare a selection with the values on one candidate.
          */
         pattern_match?: SetMatchMode;
@@ -16754,6 +16971,30 @@ export type RecordsChoicesData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_reset_time_max?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_min?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
     };
     url: '/v1/records/choices';
@@ -16811,6 +17052,10 @@ export type RecordsChangesData = {
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
         /**
+         * The directions a flying machine must be able to fly in. It may do more.
+         */
+        flight?: Flight | null;
+        /**
          * Compare a selection with the values on one candidate.
          */
         pattern_match?: SetMatchMode;
@@ -16954,6 +17199,30 @@ export type RecordsChangesData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_reset_time_max?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_min?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         /**
          * Maximum number of changes to return.
@@ -17144,6 +17413,10 @@ export type RecordsOpeningsListData = {
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
         /**
+         * The directions a flying machine must be able to fly in. It may do more.
+         */
+        flight?: Flight | null;
+        /**
          * Compare a selection with the values on one candidate.
          */
         pattern_match?: SetMatchMode;
@@ -17287,6 +17560,30 @@ export type RecordsOpeningsListData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_reset_time_max?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_min?: number | null;
+        /**
+         * Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.
+         */
+        speed_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        push_limit_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        pinhole_size_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
     };
     url: '/v1/records/openings';

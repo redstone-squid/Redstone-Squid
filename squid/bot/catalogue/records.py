@@ -19,8 +19,8 @@ from squid.core.catalogue.domain.title_terms import TITLE_TERMS
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application import RecordMissingFacts, RecordNameDiagnostic
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape, FlightShape, PatternShape
-from squid.core.records.domain.flights import Flight
 from squid.core.records.domain.models import RECORD_KINDS
+from squid.core.schematics.domain.flight import Flight
 from squid.core.suggestions.domain import Suggestion
 from squid.core.versions.domain import Edition
 from squid.core.vocabulary import BUILD_KINDS, RECORD_FACTS

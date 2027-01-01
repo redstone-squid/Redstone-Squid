@@ -10361,6 +10361,26 @@
             "allowReserved": false
           },
           {
+            "name": "flight",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Flight"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The directions a flying machine must be able to fly in. It may do more."
+            },
+            "description": "The directions a flying machine must be able to fly in. It may do more.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "pattern_slug",
             "in": "query",
             "schema": {
@@ -11044,6 +11064,126 @@
               "description": "Inclusive duration bound in game ticks (20 per second)."
             },
             "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -13943,6 +14083,26 @@
             "allowReserved": false
           },
           {
+            "name": "flight",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Flight"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The directions a flying machine must be able to fly in. It may do more."
+            },
+            "description": "The directions a flying machine must be able to fly in. It may do more.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "pattern_slug",
             "in": "query",
             "schema": {
@@ -14626,6 +14786,126 @@
               "description": "Inclusive duration bound in game ticks (20 per second)."
             },
             "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -15086,6 +15366,26 @@
             "allowReserved": false
           },
           {
+            "name": "flight",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Flight"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The directions a flying machine must be able to fly in. It may do more."
+            },
+            "description": "The directions a flying machine must be able to fly in. It may do more.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "pattern_slug",
             "in": "query",
             "schema": {
@@ -15769,6 +16069,126 @@
               "description": "Inclusive duration bound in game ticks (20 per second)."
             },
             "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -16229,6 +16649,26 @@
             "allowReserved": false
           },
           {
+            "name": "flight",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Flight"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The directions a flying machine must be able to fly in. It may do more."
+            },
+            "description": "The directions a flying machine must be able to fly in. It may do more.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "pattern_slug",
             "in": "query",
             "schema": {
@@ -16912,6 +17352,126 @@
               "description": "Inclusive duration bound in game ticks (20 per second)."
             },
             "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -17606,6 +18166,26 @@
             "allowReserved": false
           },
           {
+            "name": "flight",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Flight"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The directions a flying machine must be able to fly in. It may do more."
+            },
+            "description": "The directions a flying machine must be able to fly in. It may do more.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "pattern_slug",
             "in": "query",
             "schema": {
@@ -18289,6 +18869,126 @@
               "description": "Inclusive duration bound in game ticks (20 per second)."
             },
             "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -35973,6 +36673,26 @@
             "allowReserved": false
           },
           {
+            "name": "flight",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Flight"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The directions a flying machine must be able to fly in. It may do more."
+            },
+            "description": "The directions a flying machine must be able to fly in. It may do more.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "pattern_match",
             "in": "query",
             "schema": {
@@ -36720,6 +37440,126 @@
               "description": "Inclusive duration bound in game ticks (20 per second)."
             },
             "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -37997,6 +38837,26 @@
             "allowReserved": false
           },
           {
+            "name": "flight",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Flight"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The directions a flying machine must be able to fly in. It may do more."
+            },
+            "description": "The directions a flying machine must be able to fly in. It may do more.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "pattern_match",
             "in": "query",
             "schema": {
@@ -38744,6 +39604,126 @@
               "description": "Inclusive duration bound in game ticks (20 per second)."
             },
             "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -39415,6 +40395,26 @@
             "allowReserved": false
           },
           {
+            "name": "flight",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Flight"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The directions a flying machine must be able to fly in. It may do more."
+            },
+            "description": "The directions a flying machine must be able to fly in. It may do more.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "pattern_match",
             "in": "query",
             "schema": {
@@ -40162,6 +41162,126 @@
               "description": "Inclusive duration bound in game ticks (20 per second)."
             },
             "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -40503,6 +41623,26 @@
             "allowReserved": false
           },
           {
+            "name": "flight",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Flight"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The directions a flying machine must be able to fly in. It may do more."
+            },
+            "description": "The directions a flying machine must be able to fly in. It may do more.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "pattern_match",
             "in": "query",
             "schema": {
@@ -41250,6 +42390,126 @@
               "description": "Inclusive duration bound in game ticks (20 per second)."
             },
             "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -42110,6 +43370,26 @@
             "allowReserved": false
           },
           {
+            "name": "flight",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Flight"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The directions a flying machine must be able to fly in. It may do more."
+            },
+            "description": "The directions a flying machine must be able to fly in. It may do more.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "pattern_match",
             "in": "query",
             "schema": {
@@ -42857,6 +44137,126 @@
               "description": "Inclusive duration bound in game ticks (20 per second)."
             },
             "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "speed_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count."
+            },
+            "description": "Inclusive speed bound in blocks per second. Only flying machines have one. Only their movements that fit every bound on speed, push limit and pinhole size count.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "push_limit_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pinhole_size_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -72762,6 +74162,20 @@
             "type": "array",
             "default": []
           },
+          "extender_lengths": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "default": []
+          },
+          "flights": {
+            "items": {
+              "$ref": "#/components/schemas/Flight"
+            },
+            "type": "array",
+            "default": []
+          },
           "attachments": {
             "items": {
               "$ref": "#/components/schemas/AttachmentKind"
@@ -72887,6 +74301,17 @@
             "default": null,
             "title": "Extender Direction"
           },
+          "flight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Flight"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "patterns": {
             "default": [],
             "items": {
@@ -72948,7 +74373,7 @@
             "items": {
               "$ref": "#/components/schemas/MeasurementRange"
             },
-            "maxItems": 15,
+            "maxItems": 18,
             "title": "Measurements",
             "type": "array"
           },
@@ -73007,6 +74432,7 @@
           "opening",
           "door_orientation",
           "extender_direction",
+          "flight",
           "patterns",
           "pattern_match",
           "restrictions",
@@ -73389,6 +74815,16 @@
             "oneOf": [
               {
                 "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flight": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Flight"
               },
               {
                 "type": "null"
@@ -80017,6 +81453,21 @@
         "required": [],
         "title": "FixedForm"
       },
+      "Flight": {
+        "type": "string",
+        "enum": [
+          "Horizontal",
+          "2-way Horizontal",
+          "4-way Horizontal",
+          "Upward",
+          "Downward",
+          "2-way Vertical",
+          "Diagonal",
+          "2-way Diagonal"
+        ],
+        "title": "Flight",
+        "description": "What a machine must be able to do to enter a category, in listing order and as titles word it.\n\nA machine enters every category it qualifies for, so a 2-way machine also competes with 1-way ones.\n"
+      },
       "FlyingMachineChanges": {
         "properties": {
           "modes": {
@@ -81900,7 +83351,7 @@
         "title": "MeasurementChange"
       },
       "MeasurementRange": {
-        "description": "Inclusive bounds in blocks or game ticks.",
+        "description": "Inclusive bounds in blocks, game ticks or, for a speed, blocks per second.",
         "properties": {
           "measurement": {
             "enum": [
@@ -81918,7 +83369,10 @@
               "extension_time",
               "retraction_time",
               "extension_reset_time",
-              "retraction_reset_time"
+              "retraction_reset_time",
+              "speed",
+              "push_limit",
+              "pinhole_size"
             ],
             "title": "Measurement",
             "type": "string"
@@ -81926,9 +83380,16 @@
           "min": {
             "anyOf": [
               {
-                "maximum": 2147483647,
-                "minimum": 0,
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "ge": 0,
+                "le": 2147483647
               },
               {
                 "type": "null"
@@ -81940,9 +83401,16 @@
           "max": {
             "anyOf": [
               {
-                "maximum": 2147483647,
-                "minimum": 0,
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "ge": 0,
+                "le": 2147483647
               },
               {
                 "type": "null"
@@ -87780,6 +89248,18 @@
             },
             "type": "array"
           },
+          "extender_lengths": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "flights": {
+            "items": {
+              "$ref": "#/components/schemas/Flight"
+            },
+            "type": "array"
+          },
           "patterns": {
             "items": {
               "$ref": "#/components/schemas/RecordFilterOption"
@@ -87821,6 +89301,8 @@
           "criteria",
           "door_orientations",
           "extender_directions",
+          "extender_lengths",
+          "flights",
           "openings",
           "patterns",
           "restrictions",
@@ -89236,6 +90718,17 @@
             "default": null,
             "title": "Extender Direction"
           },
+          "flight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Flight"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "patterns": {
             "default": [],
             "items": {
@@ -89297,7 +90790,7 @@
             "items": {
               "$ref": "#/components/schemas/MeasurementRange"
             },
-            "maxItems": 15,
+            "maxItems": 18,
             "title": "Measurements",
             "type": "array"
           },
@@ -89359,6 +90852,7 @@
           "opening",
           "door_orientation",
           "extender_direction",
+          "flight",
           "patterns",
           "pattern_match",
           "restrictions",

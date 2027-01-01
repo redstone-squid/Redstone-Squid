@@ -7,11 +7,24 @@ from litestar.params import QueryParameter
 from pydantic import SkipValidation
 
 from squid.core.filters import MeasurementBounds
+from squid.core.schematics.domain.flight import Flight
 
 BlockBound = Annotated[int | None, QueryParameter(ge=0, description="Inclusive bound in blocks.")]
 VolumeBound = Annotated[int | None, QueryParameter(ge=0, description="Inclusive volume bound in cubic blocks.")]
 LenientParam = Annotated[
     bool, QueryParameter(description="Read a q the grammar rejects as plain words instead of failing.")
+]
+FlightParam = Annotated[
+    Flight | None,
+    QueryParameter(description="The directions a flying machine must be able to fly in. It may do more."),
+]
+SpeedBound = Annotated[
+    float | None,
+    QueryParameter(
+        ge=0,
+        description="Inclusive speed bound in blocks per second. Only flying machines have one. "
+        "Only their movements that fit every bound on speed, push limit and pinhole size count.",
+    ),
 ]
 TickBound = Annotated[
     int | None, QueryParameter(ge=0, description="Inclusive duration bound in game ticks (20 per second).")
@@ -51,6 +64,12 @@ def measurement_bounds(
     extension_reset_time_max: TickBound = None,
     retraction_reset_time_min: TickBound = None,
     retraction_reset_time_max: TickBound = None,
+    speed_min: SpeedBound = None,
+    speed_max: SpeedBound = None,
+    push_limit_min: BlockBound = None,
+    push_limit_max: BlockBound = None,
+    pinhole_size_min: BlockBound = None,
+    pinhole_size_max: BlockBound = None,
 ) -> MeasurementBounds:
     bounds = (
         ("width", width_min, width_max),
@@ -68,5 +87,8 @@ def measurement_bounds(
         ("retraction_time", retraction_time_min, retraction_time_max),
         ("extension_reset_time", extension_reset_time_min, extension_reset_time_max),
         ("retraction_reset_time", retraction_reset_time_min, retraction_reset_time_max),
+        ("speed", speed_min, speed_max),
+        ("push_limit", push_limit_min, push_limit_max),
+        ("pinhole_size", pinhole_size_min, pinhole_size_max),
     )
     return tuple((name, low, high) for name, low, high in bounds if low is not None or high is not None)
