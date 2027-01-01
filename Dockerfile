@@ -19,7 +19,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 # Flying Machine DB is AGPL-3.0. Any change to it must be published in this repository.
 FROM rust:1.100.0-trixie@sha256:e19840879045c951c905d0eaa9887f3439c62000e429963371b376bac8d38c31 AS fmdb-builder
 WORKDIR /build
-ADD https://github.com/Glinte/fmdb.git#aef9cd0ff3e495b82b43efb0306515d4138a3768 ./
+ADD https://github.com/Glinte/fmdb.git#99cdf07f5b68da6b636f56883cb62642c5f17f9e ./
 # Use the image's toolchain instead of downloading the one that the repository pins.
 ENV RUSTUP_TOOLCHAIN=1.100.0
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
