@@ -3,6 +3,7 @@
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal, localcontext
+from functools import lru_cache
 
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.expansion_evaluation import ExpansionDiagnostic, NormalizedExpansion, PointStatus
@@ -60,6 +61,8 @@ class CandidateTag:
         unit = self.display_unit or ""
         return self.render_template.format(name=self.name, value=rendered_value, unit=unit).strip()
 
+    # Thousands of builds share a few dozen tags, which are small enough to keep.
+    @lru_cache(maxsize=1024)  # noqa: B019
     def title_tag(self) -> TitleTag:
         """This tag as a category title term, worded by its category limit."""
         return TitleTag(

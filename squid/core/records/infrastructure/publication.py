@@ -119,19 +119,29 @@ class PostgresRecordPublication:
         """
         session = self._active_session()
         releases = await self.catalogue_releases(kind)
-        live: set[ScopedCategory] = set()
-        for category, ranges in await session.execute(
-            select(RecordCategory, TimelineCurrent.releases)
-            .join(Record, Record.category_id == RecordCategory.id)
+        # A kind has around 100,000 live categories. Loading objects, or the ranges of every
+        # record, takes several times longer than testing the few catalogue releases here.
+        scopes = (None, *releases)
+        published = (
+            select(
+                Record.category_id,
+                func.bool_or(TimelineCurrent.releases.is_(None)).label("all_time"),
+                *(func.bool_or(TimelineCurrent.releases.contains(id_)).label(f"release_{id_}") for id_ in releases),
+            )
             .join(TimelineCurrent, TimelineCurrent.record_id == Record.id)
             .where(Record.build_kind == kind)
-            .distinct()
+            .group_by(Record.category_id)
+            .subquery()
+        )
+        columns = RecordCategory.__table__.c
+        live: set[ScopedCategory] = set()
+        for row in await session.execute(
+            select(RecordCategory.__table__, *list(published.c)[1:]).join(
+                published, published.c.category_id == columns.id
+            )
         ):
-            identity = category.identity
-            if ranges is None:
-                live.add((None, identity))
-            else:
-                live.update((id_, identity) for id_ in release_ids(ranges) if id_ in releases)
+            identity = RecordCategory.identity_from(row)
+            live.update((scope, identity) for scope, held in zip(scopes, row[len(columns) :], strict=True) if held)
         memberships: dict[int, set[ScopedCategory]] = defaultdict(set)
         if build_ids:
             rows = await session.execute(

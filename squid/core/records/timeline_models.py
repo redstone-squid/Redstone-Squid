@@ -5,7 +5,7 @@ A null `releases` holds the all-time scope.
 
 from collections.abc import Sequence
 from datetime import datetime
-from typing import ClassVar
+from typing import Any, ClassVar
 from typing import cast as type_cast
 from uuid import UUID
 
@@ -32,6 +32,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, INT4MULTIRANGE, JSONB, TSTZRANGE, ExcludeConstraint, Range
+from sqlalchemy.engine import Row
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql.elements import ColumnElement, SQLColumnExpression
@@ -161,20 +162,25 @@ class RecordCategory(Base, kw_only=True):
 
     @property
     def identity(self) -> CategoryIdentity:
+        return self.identity_from(self)
+
+    @staticmethod
+    def identity_from(row: RecordCategory | Row[*tuple[Any, ...]]) -> CategoryIdentity:
+        """Read the identity from a category, or from plain columns when there are too many to load as objects."""
         shape: DoorShape | ExtenderShape | PatternShape
-        if self.build_kind == "utility":
-            shape = PatternShape(tuple(self.pattern_ids))
-        elif self.build_kind == "entrance":
-            assert self.door_width is not None and self.door_height is not None and self.door_depth is not None
-            shape = PatternShape(tuple(self.pattern_ids), (self.door_width, self.door_height, self.door_depth))
-        elif self.door_size is not None:
-            shape = DoorShape(self.door_size, self.orientation, tuple(self.pattern_ids))
+        if row.build_kind == "utility":
+            shape = PatternShape(tuple(row.pattern_ids))
+        elif row.build_kind == "entrance":
+            assert row.door_width is not None and row.door_height is not None and row.door_depth is not None
+            shape = PatternShape(tuple(row.pattern_ids), (row.door_width, row.door_height, row.door_depth))
+        elif row.door_size is not None:
+            shape = DoorShape(row.door_size, row.orientation, tuple(row.pattern_ids))
         else:
             shape = ExtenderShape(
-                self.extender_length, self.orientation, tuple(self.pattern_ids), tuple(self.pattern_names)
+                row.extender_length, row.orientation, tuple(row.pattern_ids), tuple(row.pattern_names)
             )
-        values = tuple((tag_id, operator, value) for tag_id, operator, value in self.restriction_values)
-        return CategoryIdentity(shape, tuple(self.restriction_ids), values, type_cast(Edition, self.edition))
+        values = tuple((tag_id, operator, value) for tag_id, operator, value in row.restriction_values)
+        return CategoryIdentity(shape, tuple(row.restriction_ids), values, type_cast(Edition, row.edition))
 
     @property
     def flippable(self) -> bool:
