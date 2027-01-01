@@ -12,6 +12,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.errors import ConflictError
 from squid.core.schematics.application import IngestedSchematic
+from squid.core.schematics.domain.flight import Launch, LaunchStep
 from squid.core.submissions.application import StoredDraft
 from squid.core.submissions.domain import DraftSnapshot, DraftStatus
 from squid.core.submissions.domain.finalization import SchematicArtifactState, SubmissionAttentionReason
@@ -190,3 +191,28 @@ async def test_cleanup_preserves_shared_source_until_every_reference_is_discarde
     assert (
         await transact(repo, lambda uow: uow.draft_schematics.read_for_draft(first.snapshot.id))
     ).state is SchematicArtifactState.ABSENT
+
+
+async def test_launches_written_during_an_analysis_are_measured_next(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    owner = await seed_account_and_version(sessions)
+    draft = await create_draft(sessions, owner)
+    repo = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    upload = DraftSchematic(uuid4(), "machine.schem", "a" * 64, 3, DraftSchematicState.UPLOADING)
+    await transact(repo, lambda uow: uow.draft_schematics.register(draft, upload, owner), commit=True)
+    await transact(repo, lambda uow: uow.draft_schematics.finish_upload(upload.id, succeeded=True), commit=True)
+    (started,) = await transact(repo, lambda uow: uow.draft_schematics.pending(limit=1))
+
+    launches = (Launch((LaunchStep("power", 0, (4, 2, 0), 2),)),)
+    current = await reload(sessions, draft)
+    await transact(repo, lambda uow: uow.draft_schematics.set_launches(current, upload.id, launches), commit=True)
+    result = IngestedSchematic("a" * 64, make_analysis(sha256="a" * 64))
+    await transact(repo, lambda uow: uow.draft_schematics.finish_analysis(started, result), commit=True)
+    (waiting,) = await transact(repo, lambda uow: uow.draft_schematics.pending(limit=1))
+    assert waiting.launches == launches
+
+    await transact(repo, lambda uow: uow.draft_schematics.finish_analysis(waiting, result), commit=True)
+    (ready,) = await transact(repo, lambda uow: uow.draft_schematics.list(draft.snapshot.id))
+    assert (ready.state, ready.launches) == (DraftSchematicState.READY, launches)

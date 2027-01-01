@@ -1,6 +1,7 @@
 """SQLAlchemy persistence adapter for stored schematics."""
 
 from collections.abc import Callable
+from dataclasses import replace
 
 from sqlalchemy import ColumnElement, Select, and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -13,6 +14,7 @@ from squid.core.builds.models import Build
 from squid.core.schematics.application.attachments import OutdatedSchematic, SchematicPublication, StoredSchematic
 from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateScope
 from squid.core.schematics.domain.doors.detection import DoorCycle
+from squid.core.schematics.domain.flight import Launch
 from squid.core.schematics.domain.models import (
     ANALYSIS_SCHEMA_VERSION,
     FingerprintPreset,
@@ -22,7 +24,9 @@ from squid.core.schematics.domain.models import (
 )
 from squid.core.schematics.infrastructure.mapping import (
     door_cycle_to_json,
-    modes_to_json,
+    flight_to_json,
+    launches_from_json,
+    launches_to_json,
     to_row_values,
     to_stored_schematic,
 )
@@ -71,12 +75,16 @@ class PostgresSchematicRepository:
         original_filename: str | None = None,
         uploaded_by_account_id: int | None = None,
         publication: SchematicPublication | None = None,
+        launches: tuple[Launch, ...] | None = None,
     ) -> int:
         """Insert or replace the analysis for this build and file, returning its attachment ID.
 
         Lock the build before changing its featured attachment. Selecting a primary attachment clears
         the previous generated preview and queues a replacement. publication=None preserves existing
         publication metadata when updating an attachment.
+
+        `launches` are the ones the analysis used. None keeps what the attachment has. If it has any, its
+        flight results stay too, because the analysis did not use them.
         """
         values = {
             "build_id": build_id,
@@ -95,6 +103,8 @@ class PostgresSchematicRepository:
                 published_at=publication.published_at,
                 withdrawn_at=publication.withdrawn_at,
             )
+        if launches is not None:
+            values["launches"] = launches_to_json(launches)
         updatable = {key: value for key, value in values.items() if key not in ("build_id", "file_sha256")}
         statement = (
             insert(BuildSchematic)
@@ -103,7 +113,7 @@ class PostgresSchematicRepository:
                 index_elements=[BuildSchematic.build_id, BuildSchematic.file_sha256],
                 set_=updatable,
             )
-            .returning(BuildSchematic.id)
+            .returning(BuildSchematic.id, BuildSchematic.launches)
         )
         session = self._active_session()
         if primary:
@@ -115,8 +125,9 @@ class PostgresSchematicRepository:
                 .where(and_(BuildSchematic.build_id == build_id, BuildSchematic.file_sha256 != sha256))
                 .values(is_primary=False)
             )
-        schematic_id = await session.scalar(statement)
-        assert schematic_id is not None
+        schematic_id, kept_launches = (await session.execute(statement)).one()
+        if launches is None and kept_launches:
+            analysis = replace(analysis, flight=None)
         await self._record_simulations(schematic_id, analysis)
         if primary:
             await self._previews.featured_attachment_changed(build_id)
@@ -129,27 +140,32 @@ class PostgresSchematicRepository:
             select(
                 BuildSchematic.file_sha256,
                 SchematicFile.source_format,
+                BuildSchematic.launches,
                 func.array_agg(BuildSchematic.build_id.distinct()),
             )
             .join(SchematicFile, SchematicFile.sha256 == BuildSchematic.file_sha256)
             .where(_outdated(analyzer_version, ANALYSIS_SCHEMA_VERSION))
-            .group_by(BuildSchematic.file_sha256, SchematicFile.source_format)
+            .group_by(BuildSchematic.file_sha256, SchematicFile.source_format, BuildSchematic.launches)
             .order_by(func.min(BuildSchematic.id))
         )
         return tuple(
-            OutdatedSchematic(sha256, SchematicFormat(source_format), tuple(build_ids))
-            for sha256, source_format, build_ids in rows
+            OutdatedSchematic(
+                sha256, SchematicFormat(source_format), tuple(build_ids), launches=launches_from_json(launches)
+            )
+            for sha256, source_format, launches, build_ids in rows
         )
 
-    async def replace_analysis(self, analysis: SchematicAnalysis) -> int:
-        """Update every outdated attachment of the analyzed file, returning how many there were.
+    async def replace_analysis(self, analysis: SchematicAnalysis, launches: tuple[Launch, ...]) -> int:
+        """Update the file's outdated attachments that have these launches, returning how many there were.
 
         Render a build again, or refresh its Discord posts, only if the new analysis changes what they show.
         """
         session = self._active_session()
         metrics = analysis.metrics
-        outdated = (BuildSchematic.file_sha256 == metrics.sha256) & _outdated(
-            analysis.analyzer_version, analysis.analysis_schema_version
+        outdated = and_(
+            BuildSchematic.file_sha256 == metrics.sha256,
+            BuildSchematic.launches == launches_to_json(launches),
+            _outdated(analysis.analyzer_version, analysis.analysis_schema_version),
         )
         # Lock builds before attachments, as record_analysis does.
         await session.execute(
@@ -326,7 +342,7 @@ class PostgresSchematicRepository:
                         "kind": "flight",
                         "engine": run.engine,
                         "engine_version": run.engine_version,
-                        "result": modes_to_json(run.modes),
+                        "result": flight_to_json(run),
                     }
                     for run in analysis.flight.engines
                 ],

@@ -127,6 +127,7 @@ class BuildSchematic(Base, kw_only=True):
             "withdrawn_at IS NULL OR (published_at IS NOT NULL AND withdrawn_at >= published_at)",
             name="build_schematics_withdrawn_after_published",
         ),
+        CheckConstraint("jsonb_typeof(launches) = 'array'", name="build_schematics_launches_check"),
         Index(
             "build_schematics_public_idx",
             "build_id",
@@ -206,6 +207,13 @@ class BuildSchematic(Base, kw_only=True):
 
     lattice: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True), default=None)
     """The highest-coverage repeating unit cell found, if the build has one."""
+    launches: Mapped[list[list[dict[str, object]]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb"), default_factory=list
+    )
+    """How to start a flying machine, as a person wrote it: each launch is a list of steps.
+
+    Empty if nobody has. The launches that an engine found are in `simulations`.
+    """
     simulations: Mapped[list[SchematicSimulation]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True, lazy="raise_on_sql", default_factory=list, repr=False
     )
@@ -266,7 +274,7 @@ class SchematicSimulation(Base, kw_only=True):
     engine_version: Mapped[str] = mapped_column(Text, nullable=False)
     """The simulator's release or a digest of its code. Empty if it has neither."""
     result: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
-    """A door's timing with the control uses that reproduce it, or a flying machine's movement modes."""
+    """A door's timing with the control uses that reproduce it, or a flying machine's movement modes and the launch behind each."""
 
 
 class SchematicPreviewObject(Base, kw_only=True):

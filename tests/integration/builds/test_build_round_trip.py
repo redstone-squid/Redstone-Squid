@@ -734,7 +734,7 @@ async def test_a_flying_machines_schematic_decides_its_component_tags(
         analyzer_version="later",
     )
     async with factory() as uow:
-        assert await uow.schematic_metadata.replace_analysis(reread) == 1
+        assert await uow.schematic_metadata.replace_analysis(reread, ()) == 1
         await uow.commit()
     assert await tags() == {"Slimeless": "measured", "No Entities": "measured"}
 

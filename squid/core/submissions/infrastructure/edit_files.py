@@ -14,6 +14,7 @@ from squid.core.media.domain import MediaLimits
 from squid.core.media.infrastructure.repository import PostgresMediaJobRepository
 from squid.core.schematics.application.attachments import SchematicPublication
 from squid.core.schematics.domain.models import SchematicLicense, SchematicVisibility
+from squid.core.schematics.infrastructure.mapping import launches_from_json
 from squid.core.schematics.infrastructure.preview_publisher import PostgresSchematicPreviewRepository
 from squid.core.schematics.infrastructure.repository import PostgresSchematicRepository
 from squid.core.schematics.infrastructure.wire import decode_analysis
@@ -189,6 +190,7 @@ class BuildFileEditor:
                 original_filename=source.filename,
                 uploaded_by_account_id=source.uploaded_by_account_id,
                 publication=publication,
+                launches=launches_from_json(source.launches),
             )
         # Replacing a generated schematic preview may have advanced the revision.
         revision = await session.scalar(select(Build.revision).where(Build.id == build.id))

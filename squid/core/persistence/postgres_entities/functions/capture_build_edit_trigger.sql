@@ -22,11 +22,11 @@ BEGIN
         SELECT jsonb_object_agg(key, value) INTO old_value FROM jsonb_each(old_value)
         WHERE key = ANY(ARRAY['id','build_id','file_sha256','is_primary','original_filename',
             'uploaded_by_account_id','visibility','license_code','rights_attested_at',
-            'rights_attested_by_account_id','published_at','withdrawn_at']);
+            'rights_attested_by_account_id','published_at','withdrawn_at','launches']);
         SELECT jsonb_object_agg(key, value) INTO new_value FROM jsonb_each(new_value)
         WHERE key = ANY(ARRAY['id','build_id','file_sha256','is_primary','original_filename',
             'uploaded_by_account_id','visibility','license_code','rights_attested_at',
-            'rights_attested_by_account_id','published_at','withdrawn_at']);
+            'rights_attested_by_account_id','published_at','withdrawn_at','launches']);
     ELSIF TG_TABLE_NAME = 'creator_aliases' THEN
         ignored := ARRAY['normalized_name','created_at'];
     END IF;

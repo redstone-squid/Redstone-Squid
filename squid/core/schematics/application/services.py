@@ -49,6 +49,7 @@ from squid.core.schematics.application.previews import (
 )
 from squid.core.schematics.application.video_service import SchematicVideoService
 from squid.core.schematics.domain.doors.detection import MAX_WORLD_VOLUME, DoorCycle, DoorDetection
+from squid.core.schematics.domain.flight import Launch
 from squid.core.schematics.domain.formats import inflated_size_at_most, sniff_schematic_format
 from squid.core.schematics.domain.models import (
     ANALYSIS_SCHEMA_VERSION,
@@ -163,7 +164,7 @@ class SchematicService:
         analysis = await self._analyze(
             sha256, request.data, source_format=source_format, with_lattice=request.with_lattice
         )
-        return IngestedSchematic(sha256, await self._with_simulation(request.data, analysis))
+        return IngestedSchematic(sha256, await self._with_simulation(request.data, analysis, request.launches))
 
     async def _analyze(
         self, sha256: str, data: bytes, *, source_format: SchematicFormat, with_lattice: bool = True
@@ -173,8 +174,13 @@ class SchematicService:
                 data, limits=self._limits, with_lattice=with_lattice, source_format=source_format
             )
 
-    async def _with_simulation(self, data: bytes, analysis: SchematicAnalysis) -> SchematicAnalysis:
-        """Add what running the schematic shows, if it has pistons: a door, or else a flying machine."""
+    async def _with_simulation(
+        self, data: bytes, analysis: SchematicAnalysis, launches: tuple[Launch, ...]
+    ) -> SchematicAnalysis:
+        """Add what running the schematic shows, if it has pistons: a door, or else a flying machine.
+
+        Someone who wrote launches already knows that it flies, so those skip the door.
+        """
         metrics = analysis.metrics
         names = {state.partition("[")[0] for state in metrics.block_counts or ()}
         if (
@@ -183,18 +189,21 @@ class SchematicService:
         ):
             return analysis
         # Optional simulation must not reject an otherwise readable upload.
-        try:
-            with self._quarantining(metrics.sha256, operation="detect_door"):
-                door = await self._analyzer.detect_door(data, source_format=metrics.source_format)
-        except SquidError as exc:
-            logger.warning("Door detection for %s failed: %s", metrics.sha256, exc)
-            door = DoorDetection(reason="Door simulation was unavailable.")
-        analysis = replace(analysis, door=door)
-        if door.candidates:
-            return analysis
+        if not launches:
+            try:
+                with self._quarantining(metrics.sha256, operation="detect_door"):
+                    door = await self._analyzer.detect_door(data, source_format=metrics.source_format)
+            except SquidError as exc:
+                logger.warning("Door detection for %s failed: %s", metrics.sha256, exc)
+                door = DoorDetection(reason="Door simulation was unavailable.")
+            analysis = replace(analysis, door=door)
+            if door.candidates:
+                return analysis
         try:
             with self._quarantining(metrics.sha256, operation="detect_flight"):
-                flight = await self._analyzer.detect_flight(data, source_format=metrics.source_format)
+                flight = await self._analyzer.detect_flight(
+                    data, source_format=metrics.source_format, launches=launches
+                )
         except SchematicSupportUnavailableError:
             return analysis
         except SquidError as exc:
@@ -225,7 +234,8 @@ class SchematicService:
         if analysis.analysis_schema_version != ANALYSIS_SCHEMA_VERSION:
             msg = "The schematic worker runs another release. Deploy it before analyzing files again."
             raise InfrastructureError(msg, resource="schematic")
-        return await self._store.replace_analysis(await self._with_simulation(data, analysis))
+        analysis = await self._with_simulation(data, analysis, file.launches)
+        return await self._store.replace_analysis(analysis, file.launches)
 
     async def attach(
         self,
@@ -261,6 +271,7 @@ class SchematicService:
             primary=primary,
             original_filename=request.filename,
             publication=publication,
+            launches=request.launches or None,
         )
 
     async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]:

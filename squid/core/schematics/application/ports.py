@@ -9,7 +9,7 @@ from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateScope
 from squid.core.schematics.application.previews import PreviewObjectReservation, StoredRender
 from squid.core.schematics.domain.doors.detection import DoorCycle, DoorDetection
-from squid.core.schematics.domain.flight import FlightDetection
+from squid.core.schematics.domain.flight import FlightDetection, Launch
 from squid.core.schematics.domain.models import (
     AnalyzerCapabilities,
     AutostackLattice,
@@ -76,9 +76,12 @@ class SchematicAnalyzer(Protocol):
         """
         ...
 
-    async def detect_flight(self, data: bytes, *, source_format: SchematicFormat) -> FlightDetection:
+    async def detect_flight(
+        self, data: bytes, *, source_format: SchematicFormat, launches: tuple[Launch, ...] = ()
+    ) -> FlightDetection:
         """Find how a flying machine moves, in every engine that supports it.
 
+        With `launches`, only those are tried. Otherwise every piston and observer is.
         Raise SchematicSupportUnavailableError if the worker has no flight simulator.
         """
         ...
@@ -115,14 +118,17 @@ class SchematicRepository(Protocol):
         primary: bool,
         original_filename: str | None = None,
         publication: SchematicPublication | None = None,
+        launches: tuple[Launch, ...] | None = None,
     ) -> int: ...
 
     async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]:
         """List attached files analyzed by another engine version or an older reader of ours."""
         ...
 
-    async def replace_analysis(self, analysis: SchematicAnalysis) -> int:
-        """Store a new analysis on every outdated attachment of its file, returning how many there were.
+    async def replace_analysis(self, analysis: SchematicAnalysis, launches: tuple[Launch, ...]) -> int:
+        """Store an analysis made with `launches` on the outdated attachments that have the same ones.
+
+        Return how many there were.
 
         Uploader, publication, and attachment time stay as they are.
         """

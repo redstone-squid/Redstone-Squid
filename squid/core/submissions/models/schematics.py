@@ -34,6 +34,7 @@ class DraftSchematicSource(Base, kw_only=True):
             name="submission_schematic_sources_uploaded_check",
         ),
         CheckConstraint("state <> 'ready' OR analysis IS NOT NULL", name="submission_schematic_sources_ready_check"),
+        CheckConstraint("jsonb_typeof(launches) = 'array'", name="submission_schematic_sources_launches_check"),
         Index("submission_schematic_sources_owner_idx", "owner_account_id"),
         Index("submission_schematic_sources_actor_idx", "uploaded_by_account_id"),
         Index("submission_schematic_sources_cleanup_idx", "updated_at", postgresql_where=text("state <> 'deleted'")),
@@ -47,6 +48,10 @@ class DraftSchematicSource(Base, kw_only=True):
     byte_size: Mapped[int | None] = mapped_column(BigInteger)
     state: Mapped[DraftSchematicState] = mapped_column(StrEnumText(DraftSchematicState))
     analysis: Mapped[dict[str, Any] | None] = mapped_column(JSONB, default=None)
+    launches: Mapped[list[list[dict[str, Any]]]] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb"), default_factory=list
+    )
+    """How the submitter says to start a flying machine, in the form that `build_schematics` keeps."""
     last_error: Mapped[str | None] = mapped_column(Text, default=None)
     updated_at: Mapped[Instant] = mapped_column(InstantUTC(), default_factory=Instant.now, server_default=func.now())
     created_at: Mapped[Instant] = mapped_column(InstantUTC(), default_factory=Instant.now, server_default=func.now())

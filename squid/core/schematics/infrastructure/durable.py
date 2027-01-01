@@ -37,7 +37,7 @@ from squid.core.schematics.application.jobs import (
 from squid.core.schematics.application.ports import SchematicAnalyzer
 from squid.core.schematics.application.video import SchematicVideoRenderer, VideoRenderRequest
 from squid.core.schematics.domain.doors.detection import DoorDetection
-from squid.core.schematics.domain.flight import FlightDetection
+from squid.core.schematics.domain.flight import FlightDetection, Launch
 from squid.core.schematics.domain.models import (
     AnalyzerCapabilities,
     AutostackLattice,
@@ -196,11 +196,13 @@ class QueuedSchematicAnalyzer:
         )
         return wire.decode_door(response.result["door"])
 
-    async def detect_flight(self, data: bytes, *, source_format: SchematicFormat) -> FlightDetection:
+    async def detect_flight(
+        self, data: bytes, *, source_format: SchematicFormat, launches: tuple[Launch, ...] = ()
+    ) -> FlightDetection:
         self._require_enabled()
         response = await self._request(
             "detect_flight",
-            {"source_format": source_format.value},
+            {"source_format": source_format.value, "launches": wire.encode_launches(launches)},
             (data,),
             timeout_seconds=self._config.job_wait_timeout_seconds,
         )
@@ -445,7 +447,9 @@ class SchematicJobRunner:
             return {"door": wire.encode_door(door)}, None
         if operation == "detect_flight":
             flight = await self._analyzer.detect_flight(
-                inputs[0], source_format=SchematicFormat(params["source_format"])
+                inputs[0],
+                source_format=SchematicFormat(params["source_format"]),
+                launches=wire.decode_launches(params.get("launches", [])),
             )
             return {"flight": wire.encode_flight(flight)}, None
         if operation == "autostack":

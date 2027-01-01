@@ -14,7 +14,9 @@ from squid.core.errors import ConflictError, DataIntegrityError, NotFoundError, 
 from squid.core.media.infrastructure.references import draft_keeps_file
 from squid.core.persistence.advisory_locks import AdvisoryLockNamespace, lock_uuid
 from squid.core.schematics.application import IngestedSchematic
+from squid.core.schematics.domain.flight import Launch
 from squid.core.schematics.domain.models import SchematicAnalysis
+from squid.core.schematics.infrastructure.mapping import launches_from_json, launches_to_json
 from squid.core.schematics.infrastructure.wire import decode_analysis, encode_analysis
 from squid.core.schematics.models import BuildSchematic
 from squid.core.submissions.application.artifact_readiness import DraftSchematicSnapshot
@@ -171,6 +173,26 @@ class PostgresDraftSchematics:
         link.is_primary = True
         _changed(model)
 
+    async def set_launches(self, draft: StoredDraft, upload_id: UUID, launches: tuple[Launch, ...]) -> None:
+        """Replace the file's launches and queue it to be measured again. Drafts that share the file share these."""
+        session = self._active_session()
+        model = await _editable(session, draft)
+        link = await session.get(DraftSchematicLink, (draft.snapshot.id, upload_id))
+        source = await session.scalar(
+            select(DraftSchematicSource).where(DraftSchematicSource.id == upload_id).with_for_update()
+        )
+        if link is None or link.discarded or source is None:
+            msg = "That schematic is not attached to this draft."
+            raise NotFoundError(msg)
+        written = launches_to_json(launches)
+        if source.launches == written:
+            return
+        source.launches = written
+        if source.state is DraftSchematicState.READY:
+            source.state = DraftSchematicState.PENDING
+        source.updated_at = Instant.now()
+        _changed(model)
+
     async def discard(self, draft: StoredDraft, upload_id: UUID) -> None:
         session = self._active_session()
         model = await _editable(session, draft)
@@ -252,7 +274,17 @@ class PostgresDraftSchematics:
             .order_by(DraftSchematicSource.updated_at, DraftSchematicSource.id)
             .limit(limit)
         )
-        return tuple(DraftSchematic(row.id, row.filename, row.sha256, row.byte_size, row.state) for row in rows)
+        return tuple(
+            DraftSchematic(
+                row.id,
+                row.filename,
+                row.sha256,
+                row.byte_size,
+                row.state,
+                launches=launches_from_json(row.launches),
+            )
+            for row in rows
+        )
 
     async def finish_analysis(
         self, source: DraftSchematic, result: IngestedSchematic | None, *, error: str | None = None, retry: bool = False
@@ -265,6 +297,8 @@ class PostgresDraftSchematics:
             .where(
                 DraftSchematicSource.id == source.id,
                 DraftSchematicSource.sha256 == source.sha256,
+                # Launches changed during the analysis leave the file pending, to be measured with the new ones.
+                DraftSchematicSource.launches == launches_to_json(source.launches),
                 DraftSchematicSource.state == DraftSchematicState.PENDING,
             )
             .values(
@@ -446,5 +480,12 @@ def _changed(draft: SubmissionDraft) -> None:
 
 def _draft_schematic(source: DraftSchematicSource, link: DraftSchematicLink) -> DraftSchematic:
     return DraftSchematic(
-        source.id, source.filename, source.sha256, source.byte_size, source.state, link.is_primary, link.discarded
+        source.id,
+        source.filename,
+        source.sha256,
+        source.byte_size,
+        source.state,
+        link.is_primary,
+        link.discarded,
+        launches_from_json(source.launches),
     )

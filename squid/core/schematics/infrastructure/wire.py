@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, TypeAd
 from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.video import VideoRenderRequest
 from squid.core.schematics.domain.doors.detection import DoorDetection
-from squid.core.schematics.domain.flight import FlightDetection
+from squid.core.schematics.domain.flight import FlightDetection, Launch
 from squid.core.schematics.domain.models import (
     AnalyzerCapabilities,
     AutostackLattice,
@@ -468,6 +468,7 @@ def _read_exactly(stream: IO[bytes], size: int) -> bytes:
 
 _DOOR = TypeAdapter(DoorDetection)
 _FLIGHT = TypeAdapter(FlightDetection)
+_LAUNCHES = TypeAdapter(tuple[Launch, ...])
 _CONTROL = TypeAdapter(_StrictVector3 | None)
 
 
@@ -485,6 +486,14 @@ def encode_flight(flight: FlightDetection) -> dict[str, Any]:
 
 def decode_flight(payload: object) -> FlightDetection:
     return _FLIGHT.validate_python(payload)
+
+
+def encode_launches(launches: tuple[Launch, ...]) -> list[dict[str, Any]]:
+    return _LAUNCHES.dump_python(launches, mode="json")
+
+
+def decode_launches(payload: object) -> tuple[Launch, ...]:
+    return _LAUNCHES.validate_python(payload)
 
 
 def decode_control(payload: object) -> Vector3 | None:

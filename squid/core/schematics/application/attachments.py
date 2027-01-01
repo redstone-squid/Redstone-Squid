@@ -8,7 +8,7 @@ from whenever import Instant
 from squid.core.errors import DataIntegrityError
 from squid.core.i18n import tr
 from squid.core.schematics.domain.doors.detection import DoorCycle
-from squid.core.schematics.domain.flight import EngineFlight
+from squid.core.schematics.domain.flight import EngineFlight, Launch
 from squid.core.schematics.domain.models import (
     SchematicAnalysis,
     SchematicFormat,
@@ -90,6 +90,8 @@ class StoredSchematic:
     """Simulated door timing. It never changes the build's declared timing."""
     flights: tuple[EngineFlight, ...] = ()
     """How each engine saw a flying machine move, ordered by engine name."""
+    launches: tuple[Launch, ...] = ()
+    """How to start a flying machine, as a person wrote it. Empty if nobody has, even if it flies."""
     uploaded_by_account_id: int | None = None
     """Account that supplied the file, or None for legacy rows and deleted accounts."""
     attached_at: Instant | None = None
@@ -106,11 +108,15 @@ class StoredSchematic:
 
 @dataclass(frozen=True, slots=True)
 class OutdatedSchematic:
-    """A file whose stored analysis came from another engine version or an older reader of ours."""
+    """A file whose stored analysis came from another engine version or an older reader of ours.
+
+    Attachments of one file whose launches differ are listed apart, because launches decide how it flies.
+    """
 
     sha256: str
     source_format: SchematicFormat
     build_ids: tuple[int, ...]
+    launches: tuple[Launch, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

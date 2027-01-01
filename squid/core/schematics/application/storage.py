@@ -10,6 +10,7 @@ from squid.core.errors import DataIntegrityError
 from squid.core.schematics.application.attachments import OutdatedSchematic, SchematicPublication, StoredSchematic
 from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateScope
 from squid.core.schematics.domain.doors.detection import DoorCycle
+from squid.core.schematics.domain.flight import Launch
 from squid.core.schematics.domain.models import (
     FingerprintPreset,
     SchematicAnalysis,
@@ -35,9 +36,10 @@ class SchematicMetadataRepository(Protocol):
         original_filename: str | None = None,
         uploaded_by_account_id: int | None = None,
         publication: SchematicPublication | None = None,
+        launches: tuple[Launch, ...] | None = None,
     ) -> int: ...
     async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]: ...
-    async def replace_analysis(self, analysis: SchematicAnalysis) -> int: ...
+    async def replace_analysis(self, analysis: SchematicAnalysis, launches: tuple[Launch, ...]) -> int: ...
     async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]: ...
 
     async def list_for_build(self, build_id: int) -> list[StoredSchematic]: ...
@@ -127,6 +129,7 @@ class SchematicStorageService:
         primary: bool,
         original_filename: str | None = None,
         publication: SchematicPublication | None = None,
+        launches: tuple[Launch, ...] | None = None,
     ) -> int:
         async with (
             self._uow_factory() as uow,
@@ -146,6 +149,7 @@ class SchematicStorageService:
                 original_filename=original_filename,
                 uploaded_by_account_id=self._actor.linked_account_id,
                 publication=publication,
+                launches=launches,
             )
             await uow.commit()
             return value
@@ -154,9 +158,9 @@ class SchematicStorageService:
         async with self._uow_factory() as uow:
             return await uow.schematic_metadata.outdated_files(analyzer_version)
 
-    async def replace_analysis(self, analysis: SchematicAnalysis) -> int:
+    async def replace_analysis(self, analysis: SchematicAnalysis, launches: tuple[Launch, ...]) -> int:
         async with self._uow_factory() as uow:
-            replaced = await uow.schematic_metadata.replace_analysis(analysis)
+            replaced = await uow.schematic_metadata.replace_analysis(analysis, launches)
             await uow.commit()
             return replaced
 

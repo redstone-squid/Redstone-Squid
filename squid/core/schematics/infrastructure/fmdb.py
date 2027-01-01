@@ -3,22 +3,48 @@
 It is AGPL-3.0, so it stays a separate program. https://github.com/KK-mp4/fmdb
 """
 
+import json
 import os
 import shutil
 import signal
 import subprocess
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from squid.core.schematics.domain.flight import EngineFlight, FlightDetection, MovementMode
+from squid.core.schematics.domain.flight import EngineFlight, FlightDetection, Launch, LaunchStep, MovementMode
 from squid.core.schematics.domain.models import SchematicFormat
 from squid.core.schematics.errors import InvalidSchematicError, SchematicSupportUnavailableError
 
 _READABLE = {SchematicFormat.LITEMATIC, SchematicFormat.SPONGE_SCHEM, SchematicFormat.LEGACY_SCHEMATIC}
 _JOBS = 2
 """Engine processes at a time. Each schematic worker can start this many."""
+
+
+class FmdbStep(BaseModel):
+    """A step of FMDB's `starting_sequence`."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+    action: Literal["update", "power", "activate"]
+    """`activate` is how FMDB starts a machine by itself: an update, or power if it is a `pulse`."""
+    tick: int
+    pos: Annotated[tuple[int, int, int], Field(strict=False)]
+    duration: int | None = None
+    pulse: bool = False
+
+    def to_domain(self) -> LaunchStep:
+        if self.action == "activate":
+            # FMDB's own pulse ends after the first tick. Machines fly the same with one tick of power.
+            return (
+                LaunchStep("power", self.tick, self.pos, 1) if self.pulse else LaunchStep("update", self.tick, self.pos)
+            )
+        return LaunchStep(self.action, self.tick, self.pos, self.duration)
+
+    @classmethod
+    def from_domain(cls, step: LaunchStep) -> Self:
+        return cls(action=step.action, tick=step.tick, pos=step.position, duration=step.duration)
 
 
 class _FmdbRecord(BaseModel):
@@ -54,13 +80,27 @@ class _Report(_FmdbRecord):
     error: str = ""
     movement_modes: list[_Mode] = []
     engine_results: dict[str, _EngineResult] = {}
+    starting_sequences: dict[str, list[list[FmdbStep]]] = {}
+    """Each engine's fastest start for each of its modes."""
+
+    def launches(self, engine: str) -> tuple[Launch, ...]:
+        return tuple(
+            Launch(tuple(step.to_domain() for step in steps)) for steps in self.starting_sequences.get(engine, [])
+        )
 
 
 def detect_flight(
-    data: bytes, *, source_format: SchematicFormat, scratch: Path, helper: str, timeout_seconds: float
+    data: bytes,
+    *,
+    source_format: SchematicFormat,
+    scratch: Path,
+    helper: str,
+    timeout_seconds: float,
+    launches: tuple[Launch, ...] = (),
 ) -> FlightDetection:
     """Start the machine in every engine that supports it and watch for movement that repeats.
 
+    Only `launches` are tried if there are any. Otherwise FMDB tries each piston and observer.
     Large machines can need minutes, so give up with a reason after `timeout_seconds`.
     `helper` unpacks some engines into `scratch` and runs them from there, so it must allow executables.
     """
@@ -74,7 +114,13 @@ def detect_flight(
     source = scratch / f"machine.{source_format.value}"
     source.write_bytes(data)
     # FMDB reads options from a JSON file beside the schematic. Optimizing takes most of its time.
-    source.with_suffix(".json").write_text('{"optimize": false}')
+    options: dict[str, Any] = {"optimize": False}
+    if launches:
+        options["starting_sequence"] = [
+            [FmdbStep.from_domain(step).model_dump(exclude_unset=True, exclude_none=True) for step in launch.steps]
+            for launch in launches
+        ]
+    source.with_suffix(".json").write_text(json.dumps(options))
     with subprocess.Popen(
         [helper, "analyze", str(source), "--jobs", str(_JOBS)],
         stdout=subprocess.PIPE,
@@ -101,7 +147,7 @@ def detect_flight(
     return FlightDetection(
         modes=tuple(mode.to_domain() for mode in report.movement_modes),
         engines=tuple(
-            EngineFlight(engine, run.revision, tuple(mode.to_domain() for mode in run.modes))
+            EngineFlight(engine, run.revision, tuple(mode.to_domain() for mode in run.modes), report.launches(engine))
             for engine, run in report.engine_results.items()
             if not run.skipped
         ),

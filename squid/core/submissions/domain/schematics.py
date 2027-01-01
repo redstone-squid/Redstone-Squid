@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from uuid import UUID
 
+from squid.core.schematics.domain.flight import Launch
+
 
 class DraftSchematicState(StrEnum):
     """Progress from retained original bytes to validated schematic analysis."""
@@ -28,6 +30,7 @@ class DraftSchematic:
     state: DraftSchematicState
     primary: bool = False
     discarded: bool = False
+    launches: tuple[Launch, ...] = ()
 
     @property
     def object_key(self) -> str:

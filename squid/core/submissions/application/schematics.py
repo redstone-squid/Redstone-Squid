@@ -23,6 +23,7 @@ from squid.core.errors import DataIntegrityError, InvalidStateError, NotFoundErr
 from squid.core.schematics.application import IngestedSchematic, IngestRequest
 from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateCandidate, DuplicateScope, DuplicateTier
 from squid.core.schematics.domain.components import ComponentEvidence
+from squid.core.schematics.domain.flight import MAX_LAUNCHES, Launch
 from squid.core.schematics.domain.models import SCHEMATIC_FILE_SCHEMA_MAX_BYTES, SchematicAnalysis, SchematicMetrics
 from squid.core.schematics.errors import InvalidSchematicError, SchematicTooLargeError, SchematicWorkerCrashedError
 from squid.core.submissions.application.artifact_readiness import DraftSchematicSnapshot
@@ -131,6 +132,8 @@ class DraftSchematicRepository(Protocol):
     async def list(self, draft_id: UUID) -> tuple[DraftSchematic, ...]: ...
 
     async def select_primary(self, draft: StoredDraft, upload_id: UUID) -> None: ...
+
+    async def set_launches(self, draft: StoredDraft, upload_id: UUID, launches: tuple[Launch, ...]) -> None: ...
 
     async def discard(self, draft: StoredDraft, upload_id: UUID) -> None: ...
 
@@ -363,6 +366,16 @@ class DraftSchematicService:
             )
             await uow.commit()
 
+    async def set_launches(self, draft_id: UUID, upload_id: UUID, launches: tuple[Launch, ...]) -> None:
+        """Say how to start a flying machine, replacing what was said before, and measure it again that way."""
+        if len(launches) > MAX_LAUNCHES:
+            message = f"A flying machine can have at most {MAX_LAUNCHES} launches."
+            raise ValidationError(message)
+        async with self._uow_factory() as uow:
+            draft = await self._drafts.get_accessible_in(uow, draft_id, self._actor)
+            await uow.draft_schematics.set_launches(draft, upload_id, launches)
+            await uow.commit()
+
     async def discard(self, draft_id: UUID, upload_id: UUID) -> None:
         """Remove one draft's reference while preserving references from other drafts."""
         actor = self._actor
@@ -398,7 +411,7 @@ class DraftSchematicService:
             retry = False
             try:
                 data = await self._source_bytes(source)
-                result = await self._ingestor.ingest(IngestRequest(data, source.filename))
+                result = await self._ingestor.ingest(IngestRequest(data, source.filename, launches=source.launches))
             except (InvalidSchematicError, SchematicTooLargeError, SchematicWorkerCrashedError) as exc:
                 error = str(exc)
                 logger.warning("Rejected draft schematic %s: %s", source.id, error)

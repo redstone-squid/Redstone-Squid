@@ -10,6 +10,51 @@ from typing import Literal
 from squid.core.schematics.domain.values import Vector3
 
 type FlightDirection = Literal["horizontal", "vertical", "diagonal"]
+type LaunchAction = Literal["update", "power"]
+
+MAX_LAUNCHES = 32
+MAX_LAUNCH_STEPS = 256
+MAX_LAUNCH_TICKS = 6000
+"""FMDB gives up on a machine after this many game ticks."""
+MAX_LAUNCH_DISTANCE = 1024
+
+
+@dataclass(frozen=True, slots=True)
+class LaunchStep:
+    """One thing to do to a block to start a flying machine."""
+
+    action: LaunchAction
+    """`update` gives the block a block update. `power` powers it for `duration` game ticks."""
+    tick: int
+    """Game ticks since the launch began."""
+    position: Vector3
+    """Counted from the lowest corner of the machine's blocks, leaving out any empty space around them."""
+    duration: int | None = None
+    """Only for `power`. 0 turns the power off again within the same tick."""
+
+    def __post_init__(self) -> None:
+        if (self.action == "power") != (self.duration is not None):
+            msg = "A launch step has a duration only if it powers a block."
+            raise ValueError(msg)
+        duration = self.duration or 0
+        if self.tick < 0 or duration < 0 or self.tick + duration >= MAX_LAUNCH_TICKS:
+            msg = f"A launch must end within {MAX_LAUNCH_TICKS} game ticks."
+            raise ValueError(msg)
+        if max(map(abs, self.position)) > MAX_LAUNCH_DISTANCE:
+            msg = f"A launch step must be within {MAX_LAUNCH_DISTANCE} blocks of the machine."
+            raise ValueError(msg)
+
+
+@dataclass(frozen=True, slots=True)
+class Launch:
+    """One complete way to start a flying machine. Steps on the same tick run in this order."""
+
+    steps: tuple[LaunchStep, ...]
+
+    def __post_init__(self) -> None:
+        if not 1 <= len(self.steps) <= MAX_LAUNCH_STEPS:
+            msg = f"A launch needs 1 to {MAX_LAUNCH_STEPS} steps."
+            raise ValueError(msg)
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +99,13 @@ class EngineFlight:
     engine_version: str
     """A digest of the engine's code, or empty for the engine that FMDB does not version."""
     modes: tuple[MovementMode, ...]
+    launches: tuple[Launch, ...] = ()
+    """The launch that started each of `modes` soonest, in the same order. Empty if FMDB did not say."""
+
+    def __post_init__(self) -> None:
+        if self.launches and len(self.launches) != len(self.modes):
+            msg = "An engine must report one launch for each movement."
+            raise ValueError(msg)
 
 
 @dataclass(frozen=True, slots=True)

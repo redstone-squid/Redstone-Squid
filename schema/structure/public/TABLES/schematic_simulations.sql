@@ -15,7 +15,7 @@ COMMENT ON COLUMN public.schematic_simulations.engine IS 'The simulator, such as
 
 COMMENT ON COLUMN public.schematic_simulations.engine_version IS 'The simulator''s release or a digest of its code. Empty if it has neither.';
 
-COMMENT ON COLUMN public.schematic_simulations.result IS 'A door''s timing with the control uses that reproduce it, or a flying machine''s movement modes.';
+COMMENT ON COLUMN public.schematic_simulations.result IS 'A door''s timing with the control uses that reproduce it, or a flying machine''s movement modes and the launch behind each.';
 
 ALTER TABLE ONLY public.schematic_simulations
     ADD CONSTRAINT schematic_simulations_pkey PRIMARY KEY (schematic_id, kind, engine);

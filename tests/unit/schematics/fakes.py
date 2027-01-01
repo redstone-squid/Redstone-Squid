@@ -7,7 +7,7 @@ from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateScope
 from squid.core.schematics.application.previews import PreviewObjectReservation, StoredRender
 from squid.core.schematics.domain.doors.detection import DoorCycle, DoorDetection
-from squid.core.schematics.domain.flight import FlightDetection
+from squid.core.schematics.domain.flight import FlightDetection, Launch
 from squid.core.schematics.domain.models import (
     AnalyzerCapabilities,
     AutostackLattice,
@@ -136,7 +136,9 @@ class FakeSchematicAnalyzer:
         self.door_controls.append(control)
         return self.analysis.door or DoorDetection()
 
-    async def detect_flight(self, data: bytes, *, source_format: SchematicFormat) -> FlightDetection:
+    async def detect_flight(
+        self, data: bytes, *, source_format: SchematicFormat, launches: tuple[Launch, ...] = ()
+    ) -> FlightDetection:
         if self.analysis.flight is None:
             raise SchematicSupportUnavailableError
         return self.analysis.flight
@@ -186,6 +188,7 @@ class FakeSchematicStore(ActorBound):
         primary: bool,
         original_filename: str | None = None,
         publication: SchematicPublication | None = None,
+        launches: tuple[Launch, ...] | None = None,
     ) -> int:
         actor = self.acting_actor()
         self.records.append((build_id, sha256, analysis, primary))
@@ -225,7 +228,7 @@ class FakeSchematicStore(ActorBound):
     async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]:
         raise NotImplementedError
 
-    async def replace_analysis(self, analysis: SchematicAnalysis) -> int:
+    async def replace_analysis(self, analysis: SchematicAnalysis, launches: tuple[Launch, ...]) -> int:
         raise NotImplementedError
 
     async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]:

@@ -27,7 +27,7 @@ from squid.core.schematics.application.jobs import SchematicJobService, VideoLis
 from squid.core.schematics.application.preview_storage import SchematicPreviewStorage
 from squid.core.schematics.application.storage import SchematicStorageService
 from squid.core.schematics.domain.doors.detection import DoorCycle
-from squid.core.schematics.domain.flight import EngineFlight, FlightDetection, MovementMode
+from squid.core.schematics.domain.flight import EngineFlight, FlightDetection, Launch, LaunchStep, MovementMode
 from squid.core.schematics.domain.models import (
     ANALYSIS_SCHEMA_VERSION,
     FingerprintPreset,
@@ -149,7 +149,7 @@ async def test_a_new_analysis_replaces_outdated_ones_and_redraws_only_changed_bu
     before = [await store.get_featured(build_id) for build_id in (1, 2)]
 
     assert [set(file.build_ids) for file in await store.outdated_files("new")] == [{1, 2}]
-    assert await store.replace_analysis(current) == 2
+    assert await store.replace_analysis(current, ()) == 2
 
     assert [await store.get_featured(build_id) for build_id in (1, 2)] == [
         replace(stored, analysis=current) for stored in before if stored is not None
@@ -157,7 +157,7 @@ async def test_a_new_analysis_replaces_outdated_ones_and_redraws_only_changed_bu
     async with async_session_factory() as session:
         assert (await session.scalars(text("SELECT build_id FROM schematic_render_queue"))).all() == [1]
     assert await store.outdated_files("new") == ()
-    assert await store.replace_analysis(current) == 0
+    assert await store.replace_analysis(current, ()) == 0
 
 
 async def test_promoting_a_new_primary_demotes_the_previous_one(repository: partial[SchematicStorageService]) -> None:
@@ -340,7 +340,7 @@ async def test_publication_round_trips_and_reanalysis_does_not_reset_it(
     assert stored.analysis.metrics.block_count == 59
 
 
-async def test_simulation_results_survive_an_analysis_that_cannot_measure_them(
+async def test_simulation_results_and_launches_survive_an_analysis_that_cannot_measure_them(
     repository: partial[SchematicStorageService],
 ) -> None:
     worker = repository(actor=WorkerActor(worker_name="test"))
@@ -348,20 +348,32 @@ async def test_simulation_results_survive_an_analysis_that_cannot_measure_them(
     schematic_id = await worker.record_analysis(1, digest, make_analysis(), primary=True)
     cycle = DoorCycle((ControlUse(0, (7, 3, 0)), ControlUse(9, (7, 3, 0))), opening_time=6, closing_time=7)
 
+    launch = Launch((LaunchStep("update", 0, (1, 0, 2)), LaunchStep("power", 4, (0, 0, 0), 2)))
     flights = (
         EngineFlight("Java 1.12.2 (Xcom C++)", "", ()),
-        EngineFlight("Java 26.3 (dryhb C)", "3506", (MovementMode((0, 0, -1), 10, 12, 18),)),
+        EngineFlight("Java 26.3 (dryhb C)", "3506", (MovementMode((0, 0, -1), 10, 12, 18),), (launch,)),
     )
     flight = FlightDetection(modes=flights[1].modes, engines=flights)
 
     await worker.record_door_cycle(schematic_id, cycle, engine_version="nucleation-test")
-    await worker.record_analysis(1, digest, replace(make_analysis(), flight=flight), primary=True)
-    await worker.record_analysis(1, digest, make_analysis(), primary=True)
+    await worker.record_analysis(1, digest, replace(make_analysis(), flight=flight), primary=True, launches=(launch,))
+    # Without the launches, the engines cannot start it.
+    await worker.record_analysis(1, digest, replace(make_analysis(), flight=FlightDetection()), primary=True)
 
     stored = await worker.get_featured(1)
     assert stored is not None
     assert stored.door_cycle == cycle
     assert stored.flights == flights
+    assert stored.launches == (launch,)
+    # Another build of the file has no launches, so neither result may replace the other.
+    await worker.record_analysis(2, digest, make_analysis(), primary=True)
+    outdated = await worker.outdated_files("later")
+    assert [(file.build_ids, file.launches) for file in outdated] == [((1,), (launch,)), ((2,), ())]
+    later = make_analysis(sha256=digest, analyzer_version="later")
+    assert await worker.replace_analysis(replace(later, flight=FlightDetection()), ()) == 1
+    kept = await worker.get_featured(1)
+    assert kept is not None
+    assert kept.flights == flights
 
 
 async def test_video_listing_keeps_the_callers_jobs_for_files_their_attachment_still_holds(

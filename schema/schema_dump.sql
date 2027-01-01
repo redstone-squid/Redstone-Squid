@@ -249,7 +249,7 @@ SELECT jsonb_build_object(
     'tags', COALESCE((SELECT jsonb_agg(jsonb_build_object('tag_id', r.tag_id, 'value_type', r.value_type, 'numeric_value', r.numeric_value::text, 'text_value', r.text_value, 'boolean_value', r.boolean_value, 'display_unit_key', r.display_unit_key, 'display_order', r.display_order, 'evidence', r.evidence, 'origin', r.origin, 'definition_revision', r.definition_revision, 'inherited_from', r.inherited_from, 'created_by_account_id', r.created_by_account_id) ORDER BY r.tag_id) FROM public.build_tag_assignments r  WHERE r.build_id = b.id), '[]'::jsonb),
     'links', COALESCE((SELECT jsonb_agg(jsonb_build_object('url', r.url, 'media_type', r.media_type) ORDER BY r.media_type, r.url) FROM public.build_links r  WHERE r.build_id = b.id), '[]'::jsonb),
     'source_messages', COALESCE((SELECT jsonb_agg(jsonb_build_object('message_id', r.message_id) ORDER BY r.position, r.message_id) FROM public.build_source_messages r  WHERE r.build_id = b.id), '[]'::jsonb),
-    'schematics', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', r.id, 'file_sha256', r.file_sha256, 'is_primary', r.is_primary, 'original_filename', r.original_filename, 'uploaded_by_account_id', r.uploaded_by_account_id, 'visibility', r.visibility, 'license_code', r.license_code, 'rights_attested_at', r.rights_attested_at, 'rights_attested_by_account_id', r.rights_attested_by_account_id, 'published_at', r.published_at, 'withdrawn_at', r.withdrawn_at) ORDER BY r.id) FROM public.build_schematics r  WHERE r.build_id = b.id), '[]'::jsonb)
+    'schematics', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', r.id, 'file_sha256', r.file_sha256, 'is_primary', r.is_primary, 'original_filename', r.original_filename, 'uploaded_by_account_id', r.uploaded_by_account_id, 'visibility', r.visibility, 'license_code', r.license_code, 'rights_attested_at', r.rights_attested_at, 'rights_attested_by_account_id', r.rights_attested_by_account_id, 'published_at', r.published_at, 'withdrawn_at', r.withdrawn_at) || CASE WHEN r.launches = '[]' THEN '{}' ELSE jsonb_build_object('launches', r.launches) END ORDER BY r.id) FROM public.build_schematics r  WHERE r.build_id = b.id), '[]'::jsonb)
 ) || jsonb_strip_nulls(jsonb_build_object(
     'entrances', (SELECT jsonb_build_object('door_width', e.door_width, 'door_height', e.door_height, 'door_depth', e.door_depth, 'normal_opening_time', e.opening_time, 'normal_closing_time', e.closing_time, 'visible_opening_time', e.opening_visible_time, 'visible_closing_time', e.closing_visible_time, 'opening_reset_time', e.opening_reset_time, 'closing_reset_time', e.closing_reset_time, 'normal_opening_time_approximate', e.opening_time_approximate, 'normal_closing_time_approximate', e.closing_time_approximate, 'visible_opening_time_approximate', e.opening_visible_time_approximate, 'visible_closing_time_approximate', e.closing_visible_time_approximate, 'opening_reset_time_approximate', e.opening_reset_time_approximate, 'closing_reset_time_approximate', e.closing_reset_time_approximate) FROM public.entrances e WHERE e.build_id = b.id AND b.category = 'Entrance'),
     'flying_machines', (SELECT jsonb_build_object('modes', COALESCE((SELECT jsonb_agg(jsonb_build_object('displacement', jsonb_build_array(m.dx, m.dy, m.dz), 'cycle_time', m.cycle_time, 'push_limit', m.push_limit, 'pinhole_size', m.pinhole_size) ORDER BY m.speed DESC, m.cycle_time, m.dx, m.dy, m.dz) FROM public.flying_machine_modes m WHERE m.build_id = f.build_id), '[]'::jsonb)) FROM public.flying_machines f WHERE f.build_id = b.id),
@@ -371,11 +371,11 @@ BEGIN
         SELECT jsonb_object_agg(key, value) INTO old_value FROM jsonb_each(old_value)
         WHERE key = ANY(ARRAY['id','build_id','file_sha256','is_primary','original_filename',
             'uploaded_by_account_id','visibility','license_code','rights_attested_at',
-            'rights_attested_by_account_id','published_at','withdrawn_at']);
+            'rights_attested_by_account_id','published_at','withdrawn_at','launches']);
         SELECT jsonb_object_agg(key, value) INTO new_value FROM jsonb_each(new_value)
         WHERE key = ANY(ARRAY['id','build_id','file_sha256','is_primary','original_filename',
             'uploaded_by_account_id','visibility','license_code','rights_attested_at',
-            'rights_attested_by_account_id','published_at','withdrawn_at']);
+            'rights_attested_by_account_id','published_at','withdrawn_at','launches']);
     ELSIF TG_TABLE_NAME = 'creator_aliases' THEN
         ignored := ARRAY['normalized_name','created_at'];
     END IF;
@@ -3043,8 +3043,10 @@ CREATE TABLE public.build_schematics (
     withdrawn_at timestamp with time zone,
     uploaded_by_account_id integer,
     block_counts jsonb,
+    launches jsonb DEFAULT '[]'::jsonb NOT NULL,
     CONSTRAINT build_schematics_block_count_check CHECK ((block_count <= bounding_volume)),
     CONSTRAINT build_schematics_bounding_volume_check CHECK ((bounding_volume = (((width)::bigint * height) * length))),
+    CONSTRAINT build_schematics_launches_check CHECK ((jsonb_typeof(launches) = 'array'::text)),
     CONSTRAINT build_schematics_license_check CHECK (((license_code IS NULL) OR (license_code = ANY (ARRAY['cc_by_4_0'::text, 'cc_by_nc_4_0'::text, 'cc0_1_0'::text, 'all_rights_reserved'::text])))),
     CONSTRAINT build_schematics_measurements_nonnegative CHECK (((width >= 0) AND (height >= 0) AND (length >= 0) AND (allocated_width >= 0) AND (allocated_height >= 0) AND (allocated_length >= 0) AND (block_count >= 0) AND (entity_count >= 0) AND (palette_size >= 0))),
     CONSTRAINT build_schematics_public_is_published CHECK (((visibility <> ALL (ARRAY['public_view'::text, 'public_download'::text])) OR (published_at IS NOT NULL))),
@@ -3217,6 +3219,15 @@ COMMENT ON COLUMN public.build_schematics.uploaded_by_account_id IS 'Account tha
 --
 
 COMMENT ON COLUMN public.build_schematics.block_counts IS 'Non-air blocks per block state, or None for attachments analyzed before counts were stored.';
+
+
+--
+-- Name: COLUMN build_schematics.launches; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.build_schematics.launches IS 'How to start a flying machine, as a person wrote it: each launch is a list of steps.
+
+Empty if nobody has. The launches that an engine found are in `simulations`.';
 
 
 --
@@ -7187,7 +7198,7 @@ COMMENT ON COLUMN public.schematic_simulations.engine_version IS 'The simulator'
 -- Name: COLUMN schematic_simulations.result; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.schematic_simulations.result IS 'A door''s timing with the control uses that reproduce it, or a flying machine''s movement modes.';
+COMMENT ON COLUMN public.schematic_simulations.result IS 'A door''s timing with the control uses that reproduce it, or a flying machine''s movement modes and the launch behind each.';
 
 
 --
@@ -7976,6 +7987,8 @@ CREATE TABLE public.submission_schematic_sources (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     analysis jsonb,
     last_error text,
+    launches jsonb DEFAULT '[]'::jsonb NOT NULL,
+    CONSTRAINT submission_schematic_sources_launches_check CHECK ((jsonb_typeof(launches) = 'array'::text)),
     CONSTRAINT submission_schematic_sources_ready_check CHECK (((state <> 'ready'::text) OR (analysis IS NOT NULL))),
     CONSTRAINT submission_schematic_sources_sha_check CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT submission_schematic_sources_size_check CHECK (((byte_size IS NULL) OR ((byte_size > 0) AND (byte_size <= 16777216)))),
@@ -7989,6 +8002,13 @@ CREATE TABLE public.submission_schematic_sources (
 --
 
 COMMENT ON TABLE public.submission_schematic_sources IS 'Private source bytes tracked before upload and retained until reference-safe deletion.';
+
+
+--
+-- Name: COLUMN submission_schematic_sources.launches; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.submission_schematic_sources.launches IS 'How the submitter says to start a flying machine, in the form that `build_schematics` keeps.';
 
 
 --

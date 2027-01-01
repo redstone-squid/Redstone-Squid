@@ -10,7 +10,7 @@ from pydantic import TypeAdapter
 from squid.core.errors import DataIntegrityError
 from squid.core.schematics.application.attachments import SchematicPublication, StoredSchematic
 from squid.core.schematics.domain.doors.detection import DoorCycle
-from squid.core.schematics.domain.flight import EngineFlight, MovementMode
+from squid.core.schematics.domain.flight import EngineFlight, Launch, LaunchStep, MovementMode
 from squid.core.schematics.domain.models import (
     AutostackLattice,
     SchematicAnalysis,
@@ -27,14 +27,24 @@ from squid.core.schematics.models import BuildSchematic
 
 _DOOR_CYCLE = TypeAdapter(DoorCycle)
 _MODES = TypeAdapter(tuple[MovementMode, ...])
+_LAUNCHES = TypeAdapter(tuple[tuple[LaunchStep, ...], ...])
 
 
 def door_cycle_to_json(cycle: DoorCycle) -> dict[str, Any]:
     return _DOOR_CYCLE.dump_python(cycle, mode="json")
 
 
-def modes_to_json(modes: tuple[MovementMode, ...]) -> dict[str, Any]:
-    return {"modes": _MODES.dump_python(modes, mode="json")}
+def launches_to_json(launches: tuple[Launch, ...]) -> list[list[dict[str, Any]]]:
+    """Write each launch as a list of steps."""
+    return _LAUNCHES.dump_python(tuple(launch.steps for launch in launches), mode="json", exclude_none=True)
+
+
+def launches_from_json(payload: object) -> tuple[Launch, ...]:
+    return tuple(Launch(steps) for steps in _LAUNCHES.validate_python(payload))
+
+
+def flight_to_json(flight: EngineFlight) -> dict[str, Any]:
+    return {"modes": _MODES.dump_python(flight.modes, mode="json"), "launches": launches_to_json(flight.launches)}
 
 
 def to_row_values(analysis: SchematicAnalysis) -> dict[str, Any]:
@@ -140,10 +150,16 @@ def _to_stored_schematic(row: BuildSchematic, *, source_format: str, byte_size: 
             (_DOOR_CYCLE.validate_python(run.result) for run in row.simulations if run.kind == "door"), None
         ),
         flights=tuple(
-            EngineFlight(run.engine, run.engine_version, _MODES.validate_python(run.result["modes"]))
+            EngineFlight(
+                run.engine,
+                run.engine_version,
+                _MODES.validate_python(run.result["modes"]),
+                launches_from_json(run.result.get("launches", [])),
+            )
             for run in sorted(row.simulations, key=lambda run: run.engine)
             if run.kind == "flight"
         ),
+        launches=launches_from_json(row.launches),
     )
 
 

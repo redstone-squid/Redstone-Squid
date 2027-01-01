@@ -6,6 +6,7 @@ from typing import Literal
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
 from squid.core.media.domain.framing import PREVIEW_RATIO
+from squid.core.schematics.domain.flight import Launch
 from squid.core.schematics.domain.models import PREVIEW_RENDER_WIDTH, SchematicFormat
 from squid.core.schematics.domain.values import RgbaColor
 from squid_i18n import md_tr
@@ -18,6 +19,8 @@ class IngestRequest:
     data: bytes
     filename: str
     with_lattice: bool = True
+    launches: tuple[Launch, ...] = ()
+    """How a person says to start the flying machine."""
 
 
 @dataclass(frozen=True, slots=True)

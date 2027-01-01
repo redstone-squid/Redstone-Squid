@@ -18,6 +18,7 @@ from squid.core.persistence.advisory_locks import AdvisoryLockNamespace, lock_uu
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.schematics.application import SchematicPublication
 from squid.core.schematics.domain.models import SchematicLicense, SchematicVisibility
+from squid.core.schematics.infrastructure.mapping import launches_from_json
 from squid.core.schematics.infrastructure.repository import PostgresSchematicRepository
 from squid.core.schematics.infrastructure.wire import decode_analysis
 from squid.core.submissions.application.drafts import StoredDraft
@@ -441,6 +442,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
                 original_filename=source.filename,
                 uploaded_by_account_id=source.uploaded_by_account_id,
                 publication=publication,
+                launches=launches_from_json(source.launches),
             )
 
     async def complete(self, job: ClaimedFinalizationJob, result: FinalizedBuild, *, now: Instant) -> bool:

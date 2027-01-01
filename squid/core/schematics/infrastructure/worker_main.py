@@ -194,6 +194,7 @@ def handle(
             scratch=Path(params["scratch"]),
             helper=str(params["helper"]),
             timeout_seconds=float(params["timeout_seconds"]),
+            launches=wire.decode_launches(params["launches"]),
         )
         return {"flight": wire.encode_flight(flight)}, b""
 

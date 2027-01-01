@@ -10,6 +10,8 @@ CREATE TABLE public.submission_schematic_sources (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     analysis jsonb,
     last_error text,
+    launches jsonb DEFAULT '[]'::jsonb NOT NULL,
+    CONSTRAINT submission_schematic_sources_launches_check CHECK ((jsonb_typeof(launches) = 'array'::text)),
     CONSTRAINT submission_schematic_sources_ready_check CHECK (((state <> 'ready'::text) OR (analysis IS NOT NULL))),
     CONSTRAINT submission_schematic_sources_sha_check CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT submission_schematic_sources_size_check CHECK (((byte_size IS NULL) OR ((byte_size > 0) AND (byte_size <= 16777216)))),
@@ -18,6 +20,8 @@ CREATE TABLE public.submission_schematic_sources (
 );
 
 COMMENT ON TABLE public.submission_schematic_sources IS 'Private source bytes tracked before upload and retained until reference-safe deletion.';
+
+COMMENT ON COLUMN public.submission_schematic_sources.launches IS 'How the submitter says to start a flying machine, in the form that `build_schematics` keeps.';
 
 ALTER TABLE ONLY public.submission_schematic_sources
     ADD CONSTRAINT submission_schematic_sources_pkey PRIMARY KEY (id);
