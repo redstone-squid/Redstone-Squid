@@ -1,6 +1,7 @@
 """Discord commands for build search, browsing, editing, and submission."""
 
 import asyncio
+import re
 from collections.abc import Mapping, Sequence
 from enum import StrEnum
 from functools import partial
@@ -25,7 +26,7 @@ from squid.bot.catalogue.search.results import SearchScreen
 from squid.bot.errors import handle_context_error
 from squid.bot.i18n import to_locale_str
 from squid.bot.message_actions import MessageAction
-from squid.bot.routes import AppRequest
+from squid.bot.routes import AppRequest, ScreenUnavailable
 from squid.bot.submission.form import BuildKindScreen, open_submission_form, start_split, start_variation
 from squid.bot.submission.message_intake import BuildMessageIntake
 from squid.bot.submission.ui.attachment_review import (
@@ -334,7 +335,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 
     @Cog.listener("on_command_error")
     async def mention_fallback_search(self, ctx: Context[BotT], exception: commands.CommandError, /) -> None:  # type: ignore[override]
-        """Search when the bot is mentioned without a command."""
+        """Open the build when the bot is mentioned with its ID, such as `1234` or `#1234`, or search for other text."""
         if not isinstance(exception, commands.CommandNotFound) or ctx.command is not None:
             return
         content = ctx.message.content
@@ -348,7 +349,14 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         request = await self.ui.request(ctx)
         await request.defer("public")
         try:
-            await request.respond(await open_search(request, query=trimmed_content), audience="public")
+            # A longer number cannot be a build ID, and may not fit the database column.
+            if build_id := re.fullmatch(r"#?([0-9]{1,9})", trimmed_content):
+                screen = await BuildBrowseScreen.create_detail(request, int(build_id[1]))
+            else:
+                screen = await open_search(request, query=trimmed_content)
+            await request.respond(screen, audience="public")
+        except ScreenUnavailable as error:
+            await request.respond(ui.status(error.message), audience="public")
         except Exception as error:
             # discord.py only logs a listener's exception.
             await handle_context_error(ctx, error, trigger="mention search")

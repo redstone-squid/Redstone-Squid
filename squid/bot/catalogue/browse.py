@@ -531,10 +531,13 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         query = tag_filter(tag.semantic_kind, tag.authority, tag.display_name)
         return await cls.create_search(request, query=query, typed=False)
 
-    @router.route("/builds/{build_id}")
     @classmethod
-    async def open_detail(cls, request: AppRequest, build_id: int) -> Self:
-        """Open one build, unless it does not exist or the opener may not see it while pending."""
+    async def create_detail(cls, request: AppRequest, build_id: int) -> Self:
+        """Open the catalogue at one build.
+
+        Raises:
+            ScreenUnavailable: The build does not exist, or the opener may not see it while pending.
+        """
         async with task_group() as tasks:
             loaded = tasks.start_soon(request.client.current_application().build_queries.get, build_id)
             screen = await cls.create(request, restore_preferences=False)
@@ -543,6 +546,12 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             raise ScreenUnavailable(tr(t"navigation-build-unavailable = That build is unavailable."))
         screen._initial_build = build
         return screen
+
+    @router.route("/builds/{build_id}")
+    @classmethod
+    async def open_detail(cls, request: AppRequest, build_id: int) -> Self:
+        """Open one build, or explain that it is unavailable."""
+        return await cls.create_detail(request, build_id)
 
     @router.route("/catalogue/{position_id}")
     @classmethod
