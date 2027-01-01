@@ -318,7 +318,8 @@ class RecordComputationService(RecordCalculator):
         failures: list[Exception] = []
         for _ in range(limit):
             async with self._uow_factory() as uow:
-                # A newly catalogued release queues its recompute before anything is claimed.
+                # New rules and newly catalogued releases queue their recomputes before anything is claimed.
+                await uow.record_settings.active_rules_revision_id()
                 await uow.record_settings.refresh_current_version()
                 lease = await uow.record_queue.claim(limit=_BATCH_SIZE)
                 await uow.commit()
