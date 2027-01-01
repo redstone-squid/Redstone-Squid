@@ -19,7 +19,6 @@ import {
 } from "./catalogue-filters";
 import {
   CRITERION_COLUMNS,
-  isTableOnly,
   readEdition,
   readRecordsState,
   RECORD_SORTS,
@@ -133,7 +132,7 @@ export function listingHref(filter: ListingFilter): string {
       },
     });
   const kind = kindTab(filter.kind) ?? "all";
-  const series = !isTableOnly(kind) && filter.view === "series";
+  const series = kind !== "all" && filter.view === "series";
   const criteria = CRITERION_COLUMNS.filter((criterion) =>
     filter.record_criteria.includes(criterion),
   );
@@ -146,7 +145,7 @@ export function listingHref(filter: ListingFilter): string {
         { restrictions, restrictionMatch: filter.restriction_match },
         { kind, q: filter.q, creators: shared.creator, tags: filter.tags },
       ),
-      view: series || isTableOnly(kind) ? null : "table",
+      view: series || kind === "all" ? null : "table",
       criterion: series ? (criteria[0] === "smallest" ? null : criteria.slice(0, 1)) : criteria,
       sort: filter.sort === RECORD_SORTS.changed ? "changed" : null,
     },

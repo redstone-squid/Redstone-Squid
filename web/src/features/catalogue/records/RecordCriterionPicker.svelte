@@ -6,7 +6,7 @@
   import Menu from "@/ui/overlays/Menu.svelte";
   import FilterRow from "@/ui/patterns/FilterRow.svelte";
   import { criterionName } from "./presentation";
-  import { CRITERION_COLUMNS, isTableOnly, recordsRoute, type RecordsState } from "./records-route";
+  import { CRITERION_COLUMNS, recordsRoute, type RecordsState } from "./records-route";
 
   /**
    * Which record of each category the listing shows, or all of them side by side. The page
@@ -20,13 +20,14 @@
   const nav = $derived(recordsRoute(state.edition).at(url));
   const table = $derived(state.view === "table");
   const shown = $derived(table ? undefined : state.criteria[0]);
-  // Doors keep every criterion when nothing matches, so the rows below don't jump.
+  // These kinds keep their criteria when nothing matches, so the rows below don't jump.
+  const usual: Partial<Record<RecordsState["kind"], readonly RecordCriterion[]>> = {
+    door: CRITERION_COLUMNS,
+    flying_machine: ["smallest", "fastest"],
+  };
+  const available = $derived(criteria.length > 0 ? criteria : (usual[state.kind] ?? []));
   const offered = $derived(
-    state.kind === "door" && criteria.length === 0
-      ? [...CRITERION_COLUMNS]
-      : CRITERION_COLUMNS.filter(
-          (criterion) => criteria.includes(criterion) || criterion === shown,
-        ),
+    CRITERION_COLUMNS.filter((criterion) => available.includes(criterion) || criterion === shown),
   );
   // Compound criteria wait behind "More", each saying what it compares.
   const compound = {
@@ -85,7 +86,7 @@
 {/snippet}
 
 <div data-swap="records-criterion">
-  {#if !isTableOnly(state.kind) && offered.length > 1}
+  {#if state.kind !== "all" && offered.length > 1}
     <FilterRow label={m.recordsCriterion()} children={picker} />
   {/if}
 </div>

@@ -46,9 +46,6 @@ const recordReport = defineDynamicRoute("/records/:edition/:id/report");
 export const RECORD_KINDS = ["all", ...BUILD_KINDS] as const;
 type RecordsKind = (typeof RECORD_KINDS)[number];
 
-/** Whether `kind` is only listed as a table, having no sizes to show as a series. */
-export const isTableOnly = (kind: RecordsKind): boolean =>
-  kind === "all" || kind === "flying_machine";
 const changes = defineDynamicRoute("/records/:edition/changes", {
   kind: oneOf(RECORD_KINDS),
   version: scalar(readRecordScope),
@@ -121,7 +118,7 @@ export type RecordsState = CatalogueFilters & {
   edition: Edition;
   kind: RecordsKind;
   scope: string;
-  /** Always `table` where `isTableOnly`, since series compare one kind's sizes. */
+  /** Always `table` on the All tab, since a series belongs to one kind. */
   view: (typeof RECORD_VIEWS)[number];
   /**
    * Criteria to list, in column order; empty lists every criterion. The series view always
@@ -197,7 +194,7 @@ export const hasRecordFilters = (state: RecordsState): boolean =>
 export function readRecordsState(edition: Edition, params: URLSearchParams): RecordsState {
   const query = recordsRoute(edition).read(params);
   const kind = query.kind ?? "door";
-  const view = isTableOnly(kind) ? "table" : (query.view ?? "series");
+  const view = kind === "all" ? "table" : (query.view ?? "series");
   const filters = readCatalogueFilters(query, kind);
   const picked = query.restriction.length > 0 || query.restriction_match !== undefined;
   const restrictions = picked
