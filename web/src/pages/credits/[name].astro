@@ -10,7 +10,6 @@ import CreditedName from "@/features/catalogue/creators/CreditedName.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import Button from "@/ui/actions/Button.svelte";
-import { readPreference } from "@/server/cookies";
 import { loadCreditPage } from "@/server/creators";
 
 // Astro's route normalization preserves encoded commas but can unwrap literal percent escapes.
@@ -81,7 +80,6 @@ const nav = creditedNameRoute({ name: page.summary.name }).at(url);
       {url}
       choices={page.builds.choices}
       openings={page.builds.openings}
-      moreOpen={readPreference(Astro, "filters_more") === "1"}
       openingError={page.builds.openingError}
       creatorFilter={false}
       apiBaseUrl={Astro.locals.config.apiBaseUrl}

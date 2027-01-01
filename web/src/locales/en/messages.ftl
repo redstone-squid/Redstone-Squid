@@ -320,8 +320,6 @@ records-filter-at-most = ≤ { NUMBER($value) }
 records-filter-between = { NUMBER($min) }–{ NUMBER($max) }
 records-filter-minimum = Minimum
 records-filter-maximum = Maximum
-records-filter-more = More filters
-records-filter-fewer = Fewer filters
 records-filter-toggle = { $count ->
     [0] Filters
    *[other] Filters · { NUMBER($count) }
@@ -334,6 +332,17 @@ records-filter-clear = Clear { $filter }
 records-filter-apply = Apply
 records-filter-pattern = Pattern
 records-filter-pattern-count = { NUMBER($count) } patterns
+records-filter-other-patterns = Other patterns
+# The patterns' names in the catalogue.
+records-pattern-regular = Regular
+records-pattern-funnel = Funnel
+records-pattern-cave = Cave
+records-pattern-vault = Vault
+records-pattern-glass = Glass
+records-pattern-lamp = Lamp
+records-pattern-full-tnt = Full TNT
+records-pattern-circle = Circle
+records-pattern-carpet = Carpet
 records-filter-match = Match
 records-filter-match-any = Any of these
 records-filter-match-all = All of these

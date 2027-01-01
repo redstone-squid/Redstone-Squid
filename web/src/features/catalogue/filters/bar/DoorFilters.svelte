@@ -4,10 +4,10 @@
   import { lowercase } from "@/navigation/query";
   import FilterRow from "@/ui/patterns/FilterRow.svelte";
   import { DOOR_TYPES } from "@/features/catalogue/filters/catalogue-filters";
+  import CommonFilters from "./CommonFilters.svelte";
   import type { ListingFilters } from "./listing-filters.svelte";
-  import MoreFilters from "./MoreFilters.svelte";
   import OpeningRow from "./OpeningRow.svelte";
-  import PatternFilter from "./PatternFilter.svelte";
+  import PatternRow from "./PatternRow.svelte";
   import PickRow from "./PickRow.svelte";
   import RestrictionRow from "./RestrictionRow.svelte";
 
@@ -16,6 +16,7 @@
 </script>
 
 <OpeningRow {bar} label={m.doorOpeningLabel()} />
+<PatternRow {bar} />
 <PickRow
   label={m.recordsFilterDoorType()}
   any={bar.chosen.door_orientation === null}
@@ -39,7 +40,4 @@
     "expandable",
   ]}
 />
-<FilterRow>
-  <PatternFilter {bar} />
-  <MoreFilters {bar} />
-</FilterRow>
+<FilterRow><CommonFilters {bar} /></FilterRow>

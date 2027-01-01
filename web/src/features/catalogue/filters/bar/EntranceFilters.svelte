@@ -1,8 +1,8 @@
 <script lang="ts">
   import * as m from "@/locales/messages.gen";
   import FilterRow from "@/ui/patterns/FilterRow.svelte";
+  import CommonFilters from "./CommonFilters.svelte";
   import type { ListingFilters } from "./listing-filters.svelte";
-  import MoreFilters from "./MoreFilters.svelte";
   import OpeningRow from "./OpeningRow.svelte";
   import PatternFilter from "./PatternFilter.svelte";
   import RestrictionRow from "./RestrictionRow.svelte";
@@ -19,5 +19,5 @@
 />
 <FilterRow>
   <PatternFilter {bar} />
-  <MoreFilters {bar} />
+  <CommonFilters {bar} />
 </FilterRow>

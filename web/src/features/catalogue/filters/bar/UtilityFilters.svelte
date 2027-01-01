@@ -1,7 +1,7 @@
 <script lang="ts">
   import FilterRow from "@/ui/patterns/FilterRow.svelte";
+  import CommonFilters from "./CommonFilters.svelte";
   import type { ListingFilters } from "./listing-filters.svelte";
-  import MoreFilters from "./MoreFilters.svelte";
   import PatternFilter from "./PatternFilter.svelte";
   import RestrictionRow from "./RestrictionRow.svelte";
 
@@ -15,6 +15,6 @@
   popular={["no-slime-blocks", "no-observers"]}
 />
 <FilterRow>
-  <PatternFilter {bar} />
-  <MoreFilters {bar} />
+  {#if bar.chosen.patterns.length > 0}<PatternFilter {bar} />{/if}
+  <CommonFilters {bar} />
 </FilterRow>

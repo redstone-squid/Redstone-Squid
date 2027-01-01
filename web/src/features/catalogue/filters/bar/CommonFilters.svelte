@@ -4,10 +4,8 @@
   import type { AttachmentKind } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
-  import { appearanceRoute } from "@/navigation/site";
   import Button from "@/ui/actions/Button.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
-  import FilterMore from "@/ui/patterns/FilterMore.svelte";
   import BoundsFields from "./BoundsFields.svelte";
   import { ATTACHMENTS, boundsFor, SIZE } from "@/features/catalogue/filters/catalogue-filters";
   import FilterNote from "./FilterNote.svelte";
@@ -16,9 +14,8 @@
   import MatchField from "./MatchField.svelte";
 
   /**
-   * The filters that every kind of build has but most visits don't need: creator, tags, media,
-   * size and timings. They fold away unless in use. Ends the row with a link that clears every
-   * filter.
+   * The filters that every kind of build has: creator, tags, media, size and timings. Ends the
+   * row with a link that clears every filter.
    */
   type Props = { bar: ListingFilters };
   let { bar }: Props = $props();
@@ -57,21 +54,12 @@
     ].filter(({ fields }) => fields.length > 0),
   );
   const load = $derived({ pending: bar.pending, failed: bar.props.failed });
-  // Saved like the theme, so the next listing starts the same way.
-  const remember = (open: boolean) => {
-    fetch(appearanceRoute.href(), {
-      method: "POST",
-      body: new URLSearchParams({ filters: open ? "open" : "folded" }),
-      redirect: "manual",
-    }).catch(() => undefined);
-  };
 </script>
 
 {#if bar.props.creatorFilter ?? true}
   <FilterPill
     {bar}
     fields={["creator", "creator_match"]}
-    folded
     label={m.recordsFilterCreator()}
     value={bar.named(creators, (count) => m.recordsFilterCreatorCount({ count }), {
       match,
@@ -102,7 +90,6 @@
 <FilterPill
   {bar}
   fields={["tag"]}
-  folded
   label={m.recordsTags()}
   title={bar.builds ? m.buildsTags() : m.recordsTagsTitle()}
   value={bar.named(tags, (count) => m.recordsFilterTagCount({ count }))}
@@ -127,7 +114,6 @@
 <FilterPill
   {bar}
   fields={["has"]}
-  folded
   label={m.recordsFilterMedia()}
   title={bar.builds ? m.buildsFilterMediaTitle() : m.recordsFilterMediaTitle()}
   value={attachments.length === 0
@@ -152,15 +138,10 @@
   <FilterNote empty={empty.media} {...load} />
 </FilterPill>
 {#each measures as { label, fields } (label)}
-  <FilterPill {bar} fields={boundsFor(fields)} folded {label} active={bar.bounded(fields)}>
+  <FilterPill {bar} fields={boundsFor(fields)} {label} active={bar.bounded(fields)}>
     <BoundsFields {bar} {fields} />
   </FilterPill>
 {/each}
-<FilterMore
-  open={bar.props.moreOpen}
-  labels={{ more: m.recordsFilterMore(), fewer: m.recordsFilterFewer() }}
-  ontoggle={remember}
-/>
 {#if bar.props.filtered}
   <!-- At the row's end, so it stays put as the pills change width. -->
   <Button

@@ -10,8 +10,8 @@
     FLYING_MACHINE,
   } from "@/features/catalogue/filters/catalogue-filters";
   import FilterPill from "./FilterPill.svelte";
+  import CommonFilters from "./CommonFilters.svelte";
   import type { ListingFilters } from "./listing-filters.svelte";
-  import MoreFilters from "./MoreFilters.svelte";
   import PickRow from "./PickRow.svelte";
   import RestrictionRow from "./RestrictionRow.svelte";
 
@@ -56,4 +56,4 @@
   types={["component", "miscellaneous"]}
   popular={["slimeless", "push-only", ...(bar.builds ? ["no-redstone-blocks"] : [])]}
 />
-<FilterRow><MoreFilters {bar} /></FilterRow>
+<FilterRow><CommonFilters {bar} /></FilterRow>

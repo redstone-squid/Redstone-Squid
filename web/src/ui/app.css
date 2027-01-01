@@ -172,6 +172,15 @@
   }
 }
 
+/* Clears the top right corner around a 12px mark that overhangs it by 4px. */
+@utility mask-notch {
+  mask-image: radial-gradient(
+    circle at calc(100% - 2px) 2px,
+    transparent 6px,
+    var(--color-fg) 6.5px
+  );
+}
+
 /* A number input without the stepper arrows. */
 @utility no-spinner {
   appearance: textfield;

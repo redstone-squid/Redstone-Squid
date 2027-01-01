@@ -9,7 +9,7 @@ import { formatAlternatives, formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import { integer, type QueryPatch, type QueryState } from "@/navigation/query";
 import { defineRoute } from "@/navigation/route";
-import { restrictionTypeLabel } from "@/locales/vocabulary.gen";
+import { patternGroupLabel, restrictionTypeLabel } from "@/locales/vocabulary.gen";
 import type { ChoiceOption } from "@/ui/forms/field";
 import {
   filterFields,
@@ -54,14 +54,12 @@ export type ListingFiltersProps = {
    * `choices.creators` has only the chosen ones, and `any` tells whether there are more.
    */
   creatorList?: { any: boolean; pending: boolean; failed: boolean; load: () => void };
-  /** Whether the secondary filters start unfolded, as the visitor last left them. */
-  moreOpen?: boolean;
   /** The listing with these restrictions, on a page that assumes some when none are picked. */
   restrictionHref?: (restrictions: string[]) => string;
 };
 
 /** Whether an option would match nothing. */
-const unavailable = ({ available, builds }: Pick<Option, "available" | "builds">) =>
+export const unavailable = ({ available, builds }: Pick<Option, "available" | "builds">) =>
   available === false || builds === 0;
 
 /**
@@ -213,9 +211,11 @@ export class ListingFilters {
             ? m.recordsFilterOptionCount({ count: option.builds })
             : undefined,
         group:
-          option.restriction_type == null
-            ? undefined
-            : restrictionTypeLabel(option.restriction_type),
+          option.pattern_group != null
+            ? patternGroupLabel(option.pattern_group)
+            : option.restriction_type == null
+              ? undefined
+              : restrictionTypeLabel(option.restriction_type),
       })),
     ];
   }

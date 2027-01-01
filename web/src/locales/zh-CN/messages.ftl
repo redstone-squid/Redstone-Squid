@@ -301,8 +301,6 @@ records-filter-at-most = ≤ { NUMBER($value) }
 records-filter-between = { NUMBER($min) }–{ NUMBER($max) }
 records-filter-minimum = 最小值
 records-filter-maximum = 最大值
-records-filter-more = 更多筛选
-records-filter-fewer = 收起筛选
 records-filter-toggle = { $count ->
     [0] 筛选
    *[other] 筛选 · { NUMBER($count) }
@@ -315,6 +313,16 @@ records-filter-clear = 清除{ $filter }
 records-filter-apply = 应用
 records-filter-pattern = 样式
 records-filter-pattern-count = { NUMBER($count) } 种样式
+records-filter-other-patterns = 其他样式
+records-pattern-regular = 普通
+records-pattern-funnel = 漏斗形
+records-pattern-cave = 洞穴
+records-pattern-vault = 金库
+records-pattern-glass = 玻璃
+records-pattern-lamp = 红石灯
+records-pattern-full-tnt = 全TNT
+records-pattern-circle = 圆形
+records-pattern-carpet = 地毯
 records-filter-match = 匹配方式
 records-filter-match-any = 满足任一
 records-filter-match-all = 全部满足

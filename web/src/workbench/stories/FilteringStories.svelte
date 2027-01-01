@@ -5,11 +5,12 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
+  import PatternIcon from "@/features/catalogue/tags/PatternIcon.svelte";
   import ActiveFilters from "@/ui/patterns/ActiveFilters.svelte";
   import FilterBar from "@/ui/patterns/FilterBar.svelte";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import FilterButton from "@/ui/patterns/FilterButton.svelte";
-  import FilterMore from "@/ui/patterns/FilterMore.svelte";
+  import FilterPictures from "@/ui/patterns/FilterPictures.svelte";
   import FilterRow from "@/ui/patterns/FilterRow.svelte";
   import FilterRows from "@/ui/patterns/FilterRows.svelte";
   import FilterTags from "@/ui/patterns/FilterTags.svelte";
@@ -136,15 +137,6 @@
   </Layout>
 </Story>
 
-<Story name="FilterMore" source="patterns/FilterMore">
-  <Layout pattern="cluster" gap="xs">
-    <FilterMore labels={{ more: m.recordsFilterMore(), fewer: m.recordsFilterFewer() }} />
-    <FilterButton label={m.storyWidth()} value={m.storyFilterbuttonAny()} folded>
-      {m.storyFilterbuttonPanel()}
-    </FilterButton>
-  </Layout>
-</Story>
-
 <Story name="FilterTags" source="patterns/FilterTags">
   <FilterTags
     label={m.recordsPopular()}
@@ -154,6 +146,19 @@
       { label: m.recordsObserverless(), href: "#filtertags-observerless", current: false },
     ]}
   />
+</Story>
+
+<Story name="FilterPictures" source="patterns/FilterPictures">
+  <FilterPictures
+    label={m.recordsFilterPattern()}
+    items={[
+      { value: "regular", label: m.recordsPatternRegular(), href: "#", current: false },
+      { value: "vault", label: m.recordsPatternVault(), href: "#", current: true },
+      { value: "lamp", label: m.recordsPatternLamp(), href: "#", current: false, disabled: true },
+    ]}
+  >
+    {#snippet picture({ value })}<PatternIcon slug={value} />{/snippet}
+  </FilterPictures>
 </Story>
 
 <Story name="FilterRow" source="patterns/FilterRow">

@@ -4,12 +4,12 @@
   import * as m from "@/locales/messages.gen";
   import FilterRows from "@/ui/patterns/FilterRows.svelte";
   import SearchBox from "@/ui/patterns/SearchBox.svelte";
+  import CommonFilters from "./bar/CommonFilters.svelte";
   import DoorFilters from "./bar/DoorFilters.svelte";
   import EntranceFilters from "./bar/EntranceFilters.svelte";
   import ExtenderFilters from "./bar/ExtenderFilters.svelte";
   import FlyingMachineFilters from "./bar/FlyingMachineFilters.svelte";
   import { ListingFilters, type ListingFiltersProps } from "./bar/listing-filters.svelte";
-  import MoreFilters from "./bar/MoreFilters.svelte";
   import PatternFilter from "./bar/PatternFilter.svelte";
   import RestrictionFilter from "./bar/RestrictionFilter.svelte";
   import UtilityFilters from "./bar/UtilityFilters.svelte";
@@ -60,7 +60,8 @@
     <Layout {bar} />
   </FilterRows>
 {:else}
-  <PatternFilter {bar} />
+  <!-- Few kinds have patterns, but a link from another page can still pick one. -->
+  {#if bar.chosen.patterns.length > 0}<PatternFilter {bar} />{/if}
   <RestrictionFilter {bar} />
-  <MoreFilters {bar} />
+  <CommonFilters {bar} />
 {/if}

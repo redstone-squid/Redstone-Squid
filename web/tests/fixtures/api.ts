@@ -711,8 +711,18 @@ const noChoices: RecordCategoryChoices = {
 
 const filterOptions = {
   patterns: [
-    { value: "regular", name: "Regular", restriction_type: null },
-    { value: "funnel", name: "Funnel", restriction_type: null },
+    {
+      value: "regular",
+      name: "Regular",
+      restriction_type: null,
+      pattern_group: "door_block_arrangement",
+    },
+    {
+      value: "funnel",
+      name: "Funnel",
+      restriction_type: null,
+      pattern_group: "door_block_arrangement",
+    },
   ],
   restrictions: [{ value: "flush", name: "Flush", restriction_type: "wiring-placement" }],
   tags: [{ value: "zero-tick", name: "Zero tick", restriction_type: null }],

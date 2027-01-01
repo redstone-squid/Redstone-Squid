@@ -28,8 +28,10 @@ const choices: RecordCategoryChoices = {
   extender_lengths: [],
   flights: [],
   patterns: [
-    { value: "regular", name: "Regular", restriction_type: null },
-    { value: "funnel", name: "Funnel", restriction_type: null },
+    { value: "regular", name: "Regular", pattern_group: "door_block_arrangement" },
+    { value: "funnel", name: "Funnel", pattern_group: "door_block_arrangement" },
+    { value: "bar", name: "Bar", pattern_group: "door_block_arrangement" },
+    { value: "lamp", name: "Lamp", pattern_group: "door_block_composition" },
   ],
   restrictions: [{ value: "flush", name: "Flush", restriction_type: "wiring-placement" }],
   tags: [{ value: "silent", name: "Silent", restriction_type: null }],
@@ -123,15 +125,15 @@ it("asks for every chosen restriction by default, and exactly none for unrestric
 });
 
 it("shows each chosen filter on its pill, with a link that clears only that filter", async () => {
-  renderFilters("pattern=regular&pattern_match=all&creator=2&view=table&page=2");
+  renderFilters("pattern=bar&creator=2&view=table&page=2");
 
   expect(
-    await screen.findByRole("button", { name: `${m.recordsFilterPattern()} Regular` }),
+    await screen.findByRole("button", { name: `${m.recordsFilterOtherPatterns()} Bar` }),
   ).toBeVisible();
   expect(screen.getByRole("button", { name: `${m.recordsFilterCreator()} Bob` })).toBeVisible();
   expect(
     screen.getByRole("link", {
-      name: m.recordsFilterClear({ filter: m.recordsFilterPattern() }),
+      name: m.recordsFilterClear({ filter: m.recordsFilterOtherPatterns() }),
     }),
   ).toHaveAttribute("href", "/records/java?creator=2&view=table");
   expect(screen.getByRole("link", { name: m.recordsClearFilters() })).toHaveAttribute(
@@ -154,14 +156,14 @@ it.each([
       `${restrictionTypeLabel("wiring-placement") ?? ""} Flush`,
       `${m.recordsTags()} ${m.recordsFilterTagCount({ count: 3 })}`,
       `${m.recordsFilterCreator()} ${m.recordsFilterUnknownCreator()}`,
-      `${m.recordsFilterPattern()} ${m.recordsFilterPatternCount({ count: 3 })}`,
+      `${m.recordsFilterOtherPatterns()} x`,
     ],
   ],
   [
-    "creator=1&creator=2&pattern=regular&pattern=funnel&pattern_match=all",
+    "creator=1&creator=2&pattern=regular&pattern=funnel",
     () => [
       `${m.recordsFilterCreator()} Alice or Bob`,
-      `${m.recordsFilterPattern()} Regular and Funnel`,
+      `${m.recordsFilterOtherPatterns()} ${m.recordsFilterMatchAny()}`,
     ],
   ],
 ])("names the chosen values on each pill for %s", async (search, pills) => {
@@ -235,6 +237,17 @@ it("adds and removes a popular restriction, back to the plain address", async ()
   const picked = screen.getByRole("link", { name: m.recordsFullSeamless() });
   expect(picked).toHaveAttribute("aria-current", "true");
   expect(picked).toHaveAttribute("href", "/records/java");
+});
+
+it("combines pictured patterns, and swaps those a door can't have together", async () => {
+  renderFilters("pattern=bar");
+  await screen.findByRole("button", { name: `${m.recordsFilterOtherPatterns()} Bar` });
+  const picture = (name: string) => screen.getByRole("link", { name });
+  expect(picture("Lamp")).toHaveAttribute(
+    "href",
+    "/records/java?pattern=bar&pattern=lamp&pattern_match=all",
+  );
+  expect(picture("Funnel")).toHaveAttribute("href", "/records/java?pattern=funnel");
 });
 
 it("keeps pills and options in place when the other filters rule them out", async () => {

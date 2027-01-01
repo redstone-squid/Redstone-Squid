@@ -4,13 +4,7 @@ type Cookies = Pick<APIContext, "cookies">;
 
 /** Preferences saved on this browser. */
 type Preference =
-  | "time_zone"
-  | "theme"
-  | "contrast"
-  | "records_scope"
-  | "filters_more"
-  | "shortcuts"
-  | "review_list";
+  "time_zone" | "theme" | "contrast" | "records_scope" | "shortcuts" | "review_list";
 
 export function readPreference({ cookies }: Cookies, name: Preference): string | undefined {
   return cookies.get(name)?.value;

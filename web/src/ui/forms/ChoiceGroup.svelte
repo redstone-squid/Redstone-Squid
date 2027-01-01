@@ -49,6 +49,8 @@
     add?: { label: string; name: string; maxlength?: number; submit?: string };
     addValue?: string;
     followUp?: { for: string[]; content: Snippet<[ChoiceOption]> };
+    /** A small picture before each label. */
+    picture?: Snippet<[ChoiceOption]>;
     class?: string;
   };
   let {
@@ -66,6 +68,7 @@
     add,
     addValue = $bindable(""),
     followUp,
+    picture,
     error,
     hint,
     class: className,
@@ -203,6 +206,7 @@
             class="size-4 shrink-0 text-fg-muted"
             aria-hidden="true"
           />{/if}
+        {@render picture?.(option)}
         {option.label}
       </span>
       {#if option.description !== undefined}<span

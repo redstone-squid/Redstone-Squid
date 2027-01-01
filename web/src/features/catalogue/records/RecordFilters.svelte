@@ -37,8 +37,6 @@
     /** Why the API rejected the opening expression; the listing then ignores it. */
     openingError?: string;
     searchable?: boolean;
-    /** Whether the secondary filters start unfolded. */
-    moreOpen?: boolean;
     /** The page's `RecordCriterionPicker`, which stays static HTML. */
     criterion?: Snippet;
   };
@@ -93,7 +91,6 @@
   }}
 >
   <CatalogueFilterFields
-    moreOpen={props.moreOpen}
     {url}
     {filters}
     filtered={hasRecordFilters(filters)}

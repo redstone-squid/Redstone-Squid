@@ -18,7 +18,7 @@ type RestrictionRow =
 
 type RestrictionSection = { type: string; rows: RestrictionRow[] };
 
-const PATTERN_GROUPS = [
+export const PATTERN_GROUPS = [
   "door_block_arrangement",
   "door_block_composition",
   "hallway_arrangement",

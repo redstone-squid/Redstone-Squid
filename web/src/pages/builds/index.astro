@@ -10,7 +10,6 @@ import BuildsPage from "@/features/catalogue/builds/BuildsPage.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { loadBuildListing } from "@/server/builds";
-import { readPreference } from "@/server/cookies";
 import { loadSavedFilters } from "@/server/saved-filters";
 
 const clean = buildsRoute.withoutEmptyFields(Astro.url);
@@ -41,7 +40,6 @@ if (lastPage !== null) Astro.response.status = 404;
       url={Astro.url}
       {choices}
       {openings}
-      moreOpen={readPreference(Astro, "filters_more") === "1"}
       {openingError}
       apiBaseUrl={Astro.locals.config.apiBaseUrl}
     />

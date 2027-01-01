@@ -16,8 +16,6 @@
     openings: OpeningChoice[];
     /** Why the API rejected the opening expression; the listing then ignores it. */
     openingError?: string;
-    /** Whether the secondary filters start unfolded. */
-    moreOpen?: boolean;
     /** False when the page already lists one creator's builds. */
     creatorFilter?: boolean;
   };
@@ -69,7 +67,6 @@
   }}
 >
   <CatalogueFilterFields
-    moreOpen={props.moreOpen}
     {url}
     {filters}
     filtered={narrows(writeCatalogueFilters(filters)) || url.searchParams.has("q")}

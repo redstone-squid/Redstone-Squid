@@ -8,7 +8,7 @@
   /** One filter as a pill whose panel edits `fields`, the query fields that clearing it removes. */
   type Props = Pick<
     ComponentProps<typeof FilterButton>,
-    "label" | "value" | "active" | "muted" | "folded" | "shape" | "onopen"
+    "label" | "value" | "active" | "muted" | "shape" | "onopen"
   > & {
     bar: ListingFilters;
     fields: Parameters<ListingFilters["form"]>[0];

@@ -13,8 +13,7 @@
    * a click in one outside it would close the panel.
    *
    * An `active` pill is highlighted, and `clearHref` adds a link that removes the filter. A
-   * `muted` pill has nothing to offer right now; it still opens, so its panel can say why. A
-   * `folded` pill shows only while a `FilterMore` beside it is open, or while it is active.
+   * `muted` pill has nothing to offer right now; it still opens, so its panel can say why.
    * `onopen` runs when the panel opens, or on hydration if it already is, to load long lists.
    */
   type Props = {
@@ -28,7 +27,6 @@
     labels?: { clear: string };
     /** Room for a grid or two columns of fields. */
     wide?: boolean;
-    folded?: boolean;
     /**
      * `box` suits a named `FilterRow`. `segment` is the last choice of a `SegmentedControl`,
      * whose other choices replace it.
@@ -45,7 +43,6 @@
     clearHref,
     labels,
     wide = false,
-    folded = false,
     shape = "pill",
     onopen,
     children,
@@ -55,7 +52,6 @@
 </script>
 
 <div
-  data-folded={folded && !active ? "" : undefined}
   class={cn(
     "inline-flex max-w-full min-w-0 items-center text-sm",
     shape === "segment"
@@ -117,13 +113,3 @@
     >
   {/if}
 </div>
-
-<style>
-  /* Folded pills follow their row's FilterMore toggle, a sibling of theirs. */
-  [data-folded] {
-    display: none;
-  }
-  :global(:has(> [data-filter-more][open])) > [data-folded] {
-    display: inline-flex;
-  }
-</style>

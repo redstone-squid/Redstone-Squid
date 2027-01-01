@@ -187,7 +187,6 @@ if (
       apiBaseUrl={Astro.locals.config.apiBaseUrl}
       searchable={indexedScope(editions)}
       {openingError}
-      moreOpen={readPreference(Astro, "filters_more") === "1"}
     >
       <RecordCriterionPicker slot="criterion" url={Astro.url} {state} {criteria} />
     </RecordFilters>

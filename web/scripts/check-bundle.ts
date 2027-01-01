@@ -138,7 +138,7 @@ const budgets: EntryBudget[] = [
     deferredEntries: [`src/features/catalogue/${kind.toLowerCase()}s/${kind}ScopePicker.svelte`],
     label: `${kind} filters`,
     ...interactiveBudget,
-    initialKiB: kind === "Build" ? 142 : 178,
+    initialKiB: kind === "Build" ? 144 : 178,
   })),
   {
     entries: [],

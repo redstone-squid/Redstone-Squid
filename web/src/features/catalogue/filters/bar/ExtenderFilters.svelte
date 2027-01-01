@@ -5,8 +5,8 @@
   import FilterRow from "@/ui/patterns/FilterRow.svelte";
   import { EXTENDER_DIRECTIONS } from "@/features/catalogue/filters/catalogue-filters";
   import LengthRow from "./LengthRow.svelte";
+  import CommonFilters from "./CommonFilters.svelte";
   import type { ListingFilters } from "./listing-filters.svelte";
-  import MoreFilters from "./MoreFilters.svelte";
   import PatternFilter from "./PatternFilter.svelte";
   import PickRow from "./PickRow.svelte";
   import RestrictionRow from "./RestrictionRow.svelte";
@@ -33,6 +33,6 @@
   popular={["full-seamless", "no-slime-blocks", "no-observers"]}
 />
 <FilterRow>
-  <PatternFilter {bar} />
-  <MoreFilters {bar} />
+  {#if bar.chosen.patterns.length > 0}<PatternFilter {bar} />{/if}
+  <CommonFilters {bar} />
 </FilterRow>
