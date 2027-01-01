@@ -6,12 +6,19 @@
   import Zap from "@lucide/svelte/icons/zap";
   import type { ParsedWorld, SchematicViewer } from "@openschematic/renderer";
   import { onDestroy, tick } from "svelte";
+  import { ApiError } from "@/api-client/api-error";
+  import { BrowserApi, errorMessage } from "@/api-client/mutation";
+  import { timing, valueText } from "@/features/catalogue/measurements";
+  import { buildSchematicDoorMeasure } from "@/generated/sdk.gen";
+  import type { DoorCycle } from "@/generated/types.gen";
+  import { timeUnit } from "@/locales/durations";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import IconButton from "@/ui/actions/IconButton.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
+  import type { SchematicView } from "./media";
   import {
     Simulation,
     UnsupportedBuildError,
@@ -23,6 +30,8 @@
   /**
    * Runs the build shown in `viewer`: visitors use its levers and buttons in the view or from
    * these controls. The engine weighs about 2 MB, so it downloads when a visitor asks for it.
+   * `doorCycle` can be replayed from the start. With `measure`, the visitor can have the API time
+   * the door using the selected control.
    */
   type Props = {
     viewer: SchematicViewer;
@@ -31,8 +40,16 @@
     schematic: Uint8Array;
     /** Whether the simulation has started. */
     started?: boolean;
-  };
-  let { viewer, canvas, world, schematic, started = $bindable(false) }: Props = $props();
+  } & Pick<SchematicView, "doorCycle" | "measure">;
+  let {
+    viewer,
+    canvas,
+    world,
+    schematic,
+    started = $bindable(false),
+    doorCycle,
+    measure,
+  }: Props = $props();
 
   const TICK_MS = 50;
   /** Pointer travel, in pixels, beyond which a click was a drag of the camera. */
@@ -46,6 +63,22 @@
   let simulation: Simulation | undefined;
   /** Identifies the current playback, so that an earlier one ends. */
   let playback = 0;
+  let ticks = 0;
+  /** Control uses still to replay. */
+  let upcoming: DoorCycle["uses"] = [];
+  let measured = $state.raw<DoorCycle>();
+  let measuring = $state(false);
+  let measureError = $state<string>();
+  const cycle = $derived(measured ?? doorCycle);
+  const measuredText = $derived.by(() => {
+    if (measured === undefined) return undefined;
+    const { opening_time, closing_time } = measured;
+    const unit = timeUnit([opening_time ?? null, closing_time ?? null]);
+    return m.simulationMeasured({
+      opening: valueText(timing(opening_time ?? null, unit)),
+      closing: valueText(timing(closing_time ?? null, unit)),
+    });
+  });
 
   const input = $derived(inputs[Number(selected)]);
   const useLabel = $derived(
@@ -120,7 +153,7 @@
     viewer.simRunning = true;
     let due = performance.now();
     while (playback === current) {
-      await draw(await simulation.step());
+      await advance(simulation);
       // A slow device runs behind the clock; it should not rush to catch up afterwards.
       due = Math.max(due + TICK_MS, performance.now());
       await new Promise((resolve) => setTimeout(resolve, due - performance.now()));
@@ -133,17 +166,63 @@
     viewer.simRunning = false;
   }
 
+  /** Run one tick, after any control use the replay has for it. */
+  async function advance(running: Simulation): Promise<void> {
+    const due = upcoming[0]?.tick === ticks ? upcoming[0] : undefined;
+    if (due) upcoming = upcoming.slice(1);
+    ticks += 1;
+    // Send both before waiting, so that a reset cannot come between them.
+    const used = due && running.use(due.position);
+    const stepped = running.step();
+    if (used) await draw(await used);
+    await draw(await stepped);
+  }
+
   async function step(): Promise<void> {
     pause();
-    if (simulation) await draw(await simulation.step());
+    if (simulation) await advance(simulation);
   }
 
   async function reset(): Promise<void> {
     pause();
+    upcoming = [];
+    ticks = 0;
     if (simulation) await draw(await simulation.reset());
   }
 
+  async function replay(uses: DoorCycle["uses"]): Promise<void> {
+    await reset();
+    upcoming = uses;
+    void play();
+  }
+
+  async function time({ apiBaseUrl, buildId, schematicId }: NonNullable<Props["measure"]>) {
+    if (input === undefined) return;
+    measuring = true;
+    measureError = undefined;
+    const api = new BrowserApi(apiBaseUrl);
+    const control = input.position;
+    try {
+      const { data } = await api.mutate(
+        (headers) =>
+          buildSchematicDoorMeasure({
+            client: api.client,
+            path: { build_id: buildId, schematic_id: schematicId },
+            body: { control },
+            headers,
+          }),
+        { idempotencyKey: crypto.randomUUID() },
+      );
+      measured = data;
+    } catch (caught) {
+      measureError = errorMessage(ApiError.from(caught));
+    } finally {
+      measuring = false;
+    }
+  }
+
   async function use(position: Position): Promise<void> {
+    upcoming = [];
     if (simulation && status === "ready") await draw(await simulation.use(position));
   }
 
@@ -199,6 +278,11 @@
     {#if status === "stopped"}
       <Notice tone="warning" role="status">{m.simulationStopped()}</Notice>
     {/if}
+    {#if measureError !== undefined}
+      <Notice tone="danger" role="alert">{measureError}</Notice>
+    {:else if measuredText !== undefined}
+      <Notice role="status">{measuredText}</Notice>
+    {/if}
     <div role="group" aria-label={m.simulationControls()}>
       <Layout pattern="cluster" gap="xs" align="center" wrap>
         <span bind:this={playButton} class="contents">
@@ -232,6 +316,23 @@
         {#if input}
           <Button size="sm" disabled={status === "stopped"} onclick={() => use(input.position)}>
             {useLabel}
+          </Button>
+        {/if}
+        {#if cycle}
+          {@const { uses } = cycle}
+          <Button size="sm" variant="secondary" onclick={() => replay(uses)}>
+            {m.simulationReplay()}
+          </Button>
+        {/if}
+        {#if measure && input}
+          <Button
+            size="sm"
+            variant="secondary"
+            pending={measuring}
+            pendingLabel={m.simulationMeasuring()}
+            onclick={() => time(measure)}
+          >
+            {m.simulationMeasure()}
           </Button>
         {/if}
       </Layout>

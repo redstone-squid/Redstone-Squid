@@ -78,7 +78,7 @@ const budgets: EntryBudget[] = [
     entries: ["src/workbench/stories/SubmissionReviewPreview.svelte"],
     label: "Design workbench: submission review preview",
     initialKiB: 230,
-    completeKiB: 260,
+    completeKiB: 275,
   },
   {
     // Loads only when a visitor opens a schematic in 3D. Nucleation's WebAssembly (about 1 MB

@@ -5,6 +5,7 @@ import BuildDetail from "@/features/catalogue/builds/BuildDetail.svelte";
 import CollectionAction from "@/layouts/CollectionAction.astro";
 import { addToCollectionRoute } from "@/navigation/accounts";
 import BuildMedia from "@/features/catalogue/builds/BuildMedia.svelte";
+import { schematicView } from "@/features/catalogue/builds/media";
 import DoorSizes from "@/features/catalogue/builds/DoorSizes.svelte";
 import SupportedSizes from "@/features/catalogue/builds/SupportedSizes.svelte";
 import BuildVersions from "@/features/catalogue/builds/BuildVersions.svelte";
@@ -70,12 +71,7 @@ const description = [
 const collectionHref = addToCollectionRoute.href({ query: { build: id, return: route.href() } });
 const api = Astro.locals.config.apiBaseUrl;
 const primary = build.schematics?.primary;
-const schematic = primary
-  ? {
-      url: new URL(primary.view_url, api).href,
-      resourcePackUrl: `${api}/v1/schematic-resource-pack`,
-    }
-  : undefined;
+const schematic = schematicView(build, api);
 const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).href : undefined;
 ---
 

@@ -26,4 +26,7 @@ test("a schematic opens in 3D and runs under the production policy", async ({ pa
   await story.getByRole("button", { name: m.simulationFlipLever("en") }).click({ timeout: 30_000 });
   await story.getByRole("button", { name: m.simulationPause("en") }).click();
   await view.screenshot({ path: test.info().outputPath("simulation.png") });
+  await story.getByRole("button", { name: m.simulationReplay("en") }).click();
+  await expect(story.getByRole("button", { name: m.simulationPause("en") })).toBeVisible();
+  await story.screenshot({ path: test.info().outputPath("replay.png") });
 });

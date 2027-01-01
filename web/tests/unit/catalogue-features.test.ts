@@ -722,6 +722,7 @@ it("offers a build kind change only to viewers who may make one", () => {
     can_change_category: true,
     can_review: false,
     can_download_private_schematics: false,
+    can_measure_timing: false,
     followed_account_subscription_ids: {},
     ballot: null,
   };

@@ -910,6 +910,19 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
       approved_at: "2026-01-14T00:00:00Z",
       records: restrictionGroups(),
       multi_size_records: buildSpans(),
+      schematics: {
+        count: 1,
+        primary: null,
+        door_cycle: {
+          uses: [
+            { tick: 0, position: [0, 1, 0] },
+            { tick: 20, position: [0, 1, 0] },
+          ],
+          opening_time: 12,
+          closing_time: 9,
+        },
+        timing_disputed: true,
+      },
       sponsor: {
         installation_id: "story-sponsor",
         display_name: m.storyCoppercraft(),
@@ -923,6 +936,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
         can_change_category: false,
         can_review: false,
         can_download_private_schematics: false,
+        can_measure_timing: true,
         followed_account_subscription_ids: {},
         ballot: null,
       },

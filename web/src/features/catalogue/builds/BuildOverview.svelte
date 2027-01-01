@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { BuildDetail } from "@/generated/types.gen";
-  import { timeUnit } from "@/locales/durations";
+  import { durationText, timeUnit } from "@/locales/durations";
   import * as m from "@/locales/messages.gen";
   import { recordFactLabel } from "@/locales/vocabulary.gen";
   import Text from "@/ui/content/Text.svelte";
@@ -21,7 +21,8 @@
    * `children` end it.
    * `measurements` are the numbers a record is decided by: they lead, large, and the build's
    * other figures shrink beneath them. A door of more than one size says what it supports first,
-   * and its own measurements come last, as an example's. A leading volume names the dimensions it comes from.
+   * and its own measurements come last, as an example's. A leading volume names the dimensions it comes from,
+   * and a leading time its simulated value.
    */
   type Props = {
     build: BuildDetail;
@@ -36,6 +37,10 @@
   const details = $derived(build.details);
   // Keys match record metric keys, so a record's measurement replaces the build's own.
   const timings = $derived.by(() => {
+    const simulated: Record<string, number | null | undefined> = {
+      opening_time: build.schematics?.door_cycle?.opening_time,
+      closing_time: build.schematics?.door_cycle?.closing_time,
+    };
     const items = [
       {
         key: "opening_time",
@@ -106,14 +111,21 @@
         },
       );
     }
-    const unit = timeUnit(items.map((item) => item.value));
+    const unit = timeUnit(items.map((item) => item.value ?? simulated[item.key] ?? null));
     return items
-      .filter((item) => item.value !== null)
-      .map((item) => ({
-        key: item.key,
-        label: item.label,
-        value: timing(item.value, unit, item.approximate),
-      }));
+      .filter((item) => item.value !== null || simulated[item.key] != null)
+      .map((item) => {
+        const evidence = simulated[item.key];
+        return {
+          key: item.key,
+          label: item.label,
+          value: timing(item.value, unit, item.approximate),
+          hint:
+            evidence == null
+              ? undefined
+              : m.buildSimulatedTiming({ value: durationText(evidence, unit) }),
+        };
+      });
   });
   const form = $derived("form" in details ? details.form : null);
   // Any other door's own numbers are those of one example.
@@ -162,9 +174,11 @@
       : null,
   );
   const leads = $derived(
-    measurements.map((item) =>
-      item.key === "volume" && dimensions && !sample ? { ...item, hint: dimensions.value } : item,
-    ),
+    measurements.map((item) => {
+      if (item.key === "volume" && dimensions && !sample)
+        return { ...item, hint: dimensions.value };
+      return { ...item, hint: timings.find(({ key }) => key === item.key)?.hint };
+    }),
   );
   const headline = $derived(
     [
@@ -214,6 +228,9 @@
     {/if}
     {#if headline.length > 0 && !sample}
       <StatGroup layout="inline" size={measurements.length > 0 ? "sm" : "md"} items={headline} />
+    {/if}
+    {#if build.schematics?.timing_disputed && build.viewer?.can_measure_timing}
+      <Text size="sm" tone="warning">{m.buildTimingDisputed()}</Text>
     {/if}
     {#if build.scaling != null && "variants" in build.scaling}
       {#if sizes}{@render sizes()}{:else}<SupportedSizes {build} scaling={build.scaling} />{/if}

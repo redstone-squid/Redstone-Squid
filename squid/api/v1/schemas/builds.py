@@ -32,6 +32,7 @@ from squid.core.builds.models import Build, Door, Entrance, Extender
 from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.records.domain.categories import CategorySearch
 from squid.core.records.domain.holdings import BuildHoldings, MultiSizeHolding, RestrictionGroup
+from squid.core.schematics.domain.doors.detection import DoorCycle
 from squid.core.tags.domain.models import TagLink
 
 
@@ -79,6 +80,10 @@ class BuildLinks(BaseModel):
 class BuildSchematicOverview(BaseModel):
     count: int
     primary: SchematicSummary | None
+    door_cycle: DoorCycle | None = None
+    """The door's simulated timing, from a file that only reviewers may see if the viewer is one."""
+    timing_disputed: bool = False
+    """Whether the simulated timing differs from the build's exact opening or closing time."""
 
 
 class BuildMedia(BaseModel):
@@ -381,6 +386,7 @@ class BuildViewer:
     can_change_category: bool
     can_review: bool
     can_download_private_schematics: bool
+    can_measure_timing: bool
     followed_account_subscription_ids: dict[UUID, int]
     ballot: ViewerBallot | None
 

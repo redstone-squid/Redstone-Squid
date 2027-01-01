@@ -98,5 +98,12 @@
     viewUrl="/fixtures/piston-door.view"
     previewUrl="/fixtures/copper-door.svg"
     resourcePackUrl="/v1/schematic-resource-pack"
+    doorCycle={{
+      uses: [
+        { tick: 0, position: [0, 1, 2] },
+        { tick: 20, position: [0, 1, 2] },
+      ],
+    }}
+    measure={{ apiBaseUrl: "", buildId: 1, schematicId: 1 }}
   />
 </Story>

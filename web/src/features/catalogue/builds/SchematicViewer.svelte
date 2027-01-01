@@ -15,8 +15,9 @@
   import Notice from "@/ui/feedback/Notice.svelte";
   import Spinner from "@/ui/feedback/Spinner.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
+  import type { SchematicView } from "./media";
   import { PREVIEW_FRAME } from "./preview-frame";
-  import SimulationControls from "./SimulationControls.svelte";
+  import type SimulationControls from "./SimulationControls.svelte";
 
   /**
    * A schematic shown as its preview image until the visitor opens it in 3D. The renderer
@@ -24,15 +25,16 @@
    * preview stays. Visitors can then run the build and use its levers and buttons.
    * `viewUrl` is the schematic's `view_url`, whose bytes the API sends in reverse order.
    * `resourcePackUrl` supplies the textures, normally the API's `/v1/schematic-resource-pack`.
-   * A missing pack fails like a missing schematic.
+   * A missing pack fails like a missing schematic. `doorCycle` can be replayed, and `measure`
+   * lets the visitor time the door.
    */
   type Props = {
     title: string;
     viewUrl: string;
     previewUrl: string | null;
     resourcePackUrl: string;
-  };
-  let { title, viewUrl, previewUrl, resourcePackUrl }: Props = $props();
+  } & Pick<SchematicView, "doorCycle" | "measure">;
+  let { title, viewUrl, previewUrl, resourcePackUrl, doorCycle, measure }: Props = $props();
 
   const helpId = $props.id();
   let status = $state<"closed" | "loading" | "ready" | "failed">("closed");
@@ -45,7 +47,12 @@
   let request: AbortController | undefined;
   let viewer: SchematicViewer | undefined;
   /** What the open view shows, for simulating it. */
-  let shown = $state.raw<{ viewer: SchematicViewer; world: ParsedWorld; schematic: Uint8Array }>();
+  let shown = $state.raw<{
+    viewer: SchematicViewer;
+    world: ParsedWorld;
+    schematic: Uint8Array;
+    Controls: typeof SimulationControls;
+  }>();
   let simulating = $state(false);
   onMount(() => (hydrated = true));
   onDestroy(close);
@@ -73,11 +80,13 @@
     status = "loading";
     fullscreenFailed = false;
     try {
-      const [{ SchematicViewer, parseSchematicInWorker }, reversed, pack] = await Promise.all([
-        import("@openschematic/renderer"),
-        download(viewUrl, signal),
-        download(resourcePackUrl, signal),
-      ]);
+      const [{ SchematicViewer, parseSchematicInWorker }, { default: Controls }, reversed, pack] =
+        await Promise.all([
+          import("@openschematic/renderer"),
+          import("./SimulationControls.svelte"),
+          download(viewUrl, signal),
+          download(resourcePackUrl, signal),
+        ]);
       signal.throwIfAborted();
       const schematic = new Uint8Array(reversed).reverse();
       // Parsing takes the bytes it is given.
@@ -104,7 +113,7 @@
       await opened.whenLoaded();
       signal.throwIfAborted();
       status = "ready";
-      shown = { viewer: opened, world, schematic };
+      shown = { viewer: opened, world, schematic, Controls };
       await tick();
       // The button that opened the view is gone. Leave visitors who moved on where they are.
       if (!signal.aborted && document.activeElement === document.body) focusCanvas();
@@ -196,8 +205,9 @@
         </div>
       {/if}
       {#if shown && canvas}
+        {@const { Controls, ...view } = shown}
         <div class="absolute start-2 bottom-2">
-          <SimulationControls {...shown} {canvas} bind:started={simulating} />
+          <Controls {...view} {canvas} {doorCycle} {measure} bind:started={simulating} />
         </div>
       {/if}
       {#if status === "loading"}

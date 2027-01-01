@@ -19,7 +19,7 @@ from squid.core.accounts.domain.profiles import PublicCreatorProfile
 from squid.core.auth.application.viewer import SessionCounts, SessionUser
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.domain.models import BuildKind
-from squid.core.builds.models import Build
+from squid.core.builds.models import Build, Entrance
 from squid.core.catalogue.domain.baseline import ExpectedRestriction, baseline_search_option
 from squid.core.collections.saved_filters import SavedFilterDetail
 from squid.core.conversations.domain import ConversationTimeline
@@ -29,6 +29,7 @@ from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.notifications.domain import RecordSubscriptionFilter, SubscriptionKind, SubscriptionTarget, TagPredicate
 from squid.core.permissions.domain.catalogue import (
     BUILD_SCHEMATIC_DOWNLOAD_PRIVATE,
+    BUILD_SCHEMATIC_MEASURE_TIMING,
     BUILD_SUBMISSION_CREATE,
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_RECLASSIFY,
@@ -213,6 +214,8 @@ class BrowserViews:
             if primary is not None
             else None
         )
+        featured = await self.application.schematics.featured_for_build(build.id)
+        cycle = featured.door_cycle if featured is not None and isinstance(build, Entrance) else None
         successors, changes = await self.application.build_queries.iterations(build)
         detail = replace(
             BuildDetail.from_domain(build, titles),
@@ -224,7 +227,14 @@ class BrowserViews:
             last_edited=publication.last_edited,
             history_count=publication.history_count,
             vote_session_id=publication.vote_session_id,
-            schematics=BuildSchematicOverview(count=attachment_count, primary=summary),
+            schematics=BuildSchematicOverview(
+                count=attachment_count,
+                primary=summary,
+                door_cycle=cycle,
+                timing_disputed=cycle is not None
+                and isinstance(build, Entrance)
+                and build.pictured.disputed_by(cycle.opening_time, cycle.closing_time),
+            ),
         )
         if self.account_id is not None:
             follows, ballot = await self.application.viewer_queries.build_state(build)
@@ -234,6 +244,7 @@ class BrowserViews:
                 BUILD_SUBMISSION_EDIT,
                 BUILD_SUBMISSION_RECLASSIFY,
                 BUILD_SCHEMATIC_DOWNLOAD_PRIVATE,
+                BUILD_SCHEMATIC_MEASURE_TIMING,
             )
             allowed = permissions.allowed_nodes
             edit_mode = BuildEditMode.for_build(
@@ -251,6 +262,7 @@ class BrowserViews:
                     can_change_category=BUILD_SUBMISSION_RECLASSIFY.name in allowed,
                     can_review=False,
                     can_download_private_schematics=BUILD_SCHEMATIC_DOWNLOAD_PRIVATE.name in allowed,
+                    can_measure_timing=BUILD_SCHEMATIC_MEASURE_TIMING.name in allowed,
                     followed_account_subscription_ids=follows,
                     ballot=ballot,
                 ),

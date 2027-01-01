@@ -1,4 +1,29 @@
-import type { BuildMedia } from "@/generated/types.gen";
+import type { BuildDetail, BuildMedia, DoorCycle } from "@/generated/types.gen";
+
+/** A build's schematic for the 3D viewer. */
+export type SchematicView = {
+  url: string;
+  resourcePackUrl: string;
+  /** The control uses behind the build's simulated timing, for replaying them. */
+  doorCycle?: DoorCycle | null;
+  /** Set when the visitor may time the door with a control they choose. */
+  measure?: { apiBaseUrl: string; buildId: number; schematicId: number };
+};
+
+/** The public schematic `build` leads with, if it has one. */
+export function schematicView(build: BuildDetail, apiBaseUrl: string): SchematicView | undefined {
+  const primary = build.schematics?.primary;
+  if (!primary) return undefined;
+  return {
+    url: new URL(primary.view_url, apiBaseUrl).href,
+    resourcePackUrl: `${apiBaseUrl}/v1/schematic-resource-pack`,
+    doorCycle: build.schematics?.door_cycle,
+    measure:
+      build.viewer?.can_measure_timing && "visible_opening_time" in build.details
+        ? { apiBaseUrl, buildId: build.id, schematicId: primary.id }
+        : undefined,
+  };
+}
 
 /**
  * The preview URL when it is safe to show: HTTPS or same-origin. The API should never send

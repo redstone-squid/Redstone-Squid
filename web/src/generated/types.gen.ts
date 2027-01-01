@@ -542,6 +542,8 @@ export type BuildOutcomeNotification = {
 export type BuildSchematicOverview = {
     count: number;
     primary: SchematicSummary | null;
+    door_cycle?: DoorCycle | null;
+    timing_disputed?: boolean;
 };
 
 /**
@@ -658,6 +660,7 @@ export type BuildViewer = {
     can_change_category: boolean;
     can_review: boolean;
     can_download_private_schematics: boolean;
+    can_measure_timing: boolean;
     followed_account_subscription_ids: {
         [key: string]: number;
     };
@@ -1244,6 +1247,18 @@ export type ComplexOpening = {
 export type ControlKind = 'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'new_community_tags' | 'showcase_tags' | 'links' | 'compatibility' | 'door_expansion' | 'build';
 
 /**
+ * ControlUse
+ */
+export type ControlUse = {
+    tick: number;
+    position: [
+        number,
+        number,
+        number
+    ];
+};
+
+/**
  * ConversationPost
  */
 export type ConversationPost = {
@@ -1619,6 +1634,26 @@ export type DoorComparison = {
 };
 
 /**
+ * DoorCycle
+ */
+export type DoorCycle = {
+    uses: Array<ControlUse>;
+    opening_time?: number | null;
+    closing_time?: number | null;
+};
+
+/**
+ * DoorCycleRequest
+ */
+export type DoorCycleRequest = {
+    control: [
+        number,
+        number,
+        number
+    ];
+};
+
+/**
  * DoorDetails
  */
 export type DoorDetails = {
@@ -1643,6 +1678,7 @@ export type DoorDetails = {
 export type DoorDetection = {
     candidates?: Array<DoorCandidate>;
     reason?: string;
+    cycle?: DoorCycle | null;
 };
 
 /**
@@ -18761,6 +18797,60 @@ export type SchematicResourcePackContentGetResponses = {
 };
 
 export type SchematicResourcePackContentGetResponse = SchematicResourcePackContentGetResponses[keyof SchematicResourcePackContentGetResponses];
+
+export type BuildSchematicDoorMeasureData = {
+    body: DoorCycleRequest;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        build_id: number;
+        schematic_id: number;
+    };
+    query?: never;
+    url: '/v1/builds/{build_id}/schematics/{schematic_id}/door-cycle';
+};
+
+export type BuildSchematicDoorMeasureErrors = {
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type BuildSchematicDoorMeasureError = BuildSchematicDoorMeasureErrors[keyof BuildSchematicDoorMeasureErrors];
+
+export type BuildSchematicDoorMeasureResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: DoorCycle;
+};
+
+export type BuildSchematicDoorMeasureResponse = BuildSchematicDoorMeasureResponses[keyof BuildSchematicDoorMeasureResponses];
 
 export type SchematicVideoCreateData = {
     body: VideoCreateRequest;

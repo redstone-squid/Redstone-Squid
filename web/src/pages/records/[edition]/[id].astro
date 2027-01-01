@@ -1,6 +1,7 @@
 ---
 import { pathId } from "@/server/path-id";
 import BuildMedia from "@/features/catalogue/builds/BuildMedia.svelte";
+import { schematicView } from "@/features/catalogue/builds/media";
 import FavouriteToggle from "@/features/catalogue/builds/FavouriteToggle.svelte";
 import RecordDetail from "@/features/catalogue/records/RecordDetail.svelte";
 import RecordVariants from "@/features/catalogue/records/RecordVariants.svelte";
@@ -91,12 +92,7 @@ const releases =
     : [];
 const api = Astro.locals.config.apiBaseUrl;
 const primary = holder?.schematics?.primary;
-const schematic = primary
-  ? {
-      url: new URL(primary.view_url, api).href,
-      resourcePackUrl: `${api}/v1/schematic-resource-pack`,
-    }
-  : undefined;
+const schematic = holder ? schematicView(holder, api) : undefined;
 const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).href : undefined;
 ---
 

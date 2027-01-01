@@ -8,7 +8,7 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildPreview from "./BuildPreview.svelte";
   import SchematicViewer from "./SchematicViewer.svelte";
-  import { galleryItem, previewUrl } from "./media";
+  import { galleryItem, previewUrl, type SchematicView } from "./media";
   import { PREVIEW_FRAME } from "./preview-frame";
 
   /**
@@ -18,7 +18,7 @@
    */
   type Props = {
     build: Pick<BuildDetail, "media" | "catalogue_name" | "given_name" | "preview">;
-    schematic?: { url: string; resourcePackUrl: string };
+    schematic?: SchematicView;
     /** Which size of the door the media show. */
     caption?: string | null;
   };
@@ -56,6 +56,8 @@
       viewUrl={schematic.url}
       previewUrl={preview}
       resourcePackUrl={schematic.resourcePackUrl}
+      doorCycle={schematic.doorCycle}
+      measure={schematic.measure}
     />
   {/if}
 {/snippet}

@@ -11,6 +11,7 @@ from squid.core.schematics.application.video import VideoInteraction, VideoRende
 from squid.core.schematics.application.video_service import VideoStatus
 from squid.core.schematics.domain import SchematicDimensions
 from squid.core.schematics.domain.models import SchematicLicense
+from squid.core.schematics.domain.values import Vector3
 
 
 class SchematicSize(FromDomain[SchematicDimensions]):
@@ -149,6 +150,13 @@ class SchematicSummary(BaseModel):
             download_url=download_url if schematic.publication.is_public_downloadable else None,
             view_url=view_url,
         )
+
+
+class DoorCycleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    control: Vector3
+    """Position of the lever or button to use, in the schematic's own coordinates."""
 
 
 class VideoResponse(VideoStatus):

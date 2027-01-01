@@ -48940,6 +48940,223 @@
         }
       }
     },
+    "/v1/builds/{build_id}/schematics/{schematic_id}/door-cycle": {
+      "post": {
+        "tags": [
+          "schematics"
+        ],
+        "summary": "MeasureSchematicDoor",
+        "description": "Simulate a door with one of its controls and keep the timing as evidence.\n\nUse this when a door has several levers or buttons. The build's own timing does not change.",
+        "operationId": "build_schematic_door_measure",
+        "parameters": [
+          {
+            "name": "build_id",
+            "in": "path",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "schematic_id",
+            "in": "path",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7e]+$"
+            },
+            "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoorCycleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoorCycle"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": [],
+            "CsrfToken": []
+          }
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/builds/{build_id}/schematics/{schematic_id}/videos": {
       "post": {
         "tags": [
@@ -71651,6 +71868,20 @@
                 "type": "null"
               }
             ]
+          },
+          "door_cycle": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DoorCycle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timing_disputed": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
@@ -72247,6 +72478,9 @@
           "can_download_private_schematics": {
             "type": "boolean"
           },
+          "can_measure_timing": {
+            "type": "boolean"
+          },
           "followed_account_subscription_ids": {
             "additionalProperties": {
               "type": "integer"
@@ -72270,6 +72504,7 @@
           "can_change_category",
           "can_download_private_schematics",
           "can_edit",
+          "can_measure_timing",
           "can_review",
           "edit_mode",
           "followed_account_subscription_ids"
@@ -74316,6 +74551,33 @@
         "title": "ControlKind",
         "description": "Control types a submission client may render."
       },
+      "ControlUse": {
+        "properties": {
+          "tick": {
+            "type": "integer"
+          },
+          "position": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position",
+          "tick"
+        ],
+        "title": "ControlUse"
+      },
       "ConversationPost": {
         "properties": {
           "kind": {
@@ -75550,6 +75812,64 @@
         ],
         "title": "DoorComparison"
       },
+      "DoorCycle": {
+        "properties": {
+          "uses": {
+            "items": {
+              "$ref": "#/components/schemas/ControlUse"
+            },
+            "type": "array"
+          },
+          "opening_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closing_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "uses"
+        ],
+        "title": "DoorCycle"
+      },
+      "DoorCycleRequest": {
+        "properties": {
+          "control": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "control"
+        ],
+        "title": "DoorCycleRequest"
+      },
       "DoorDetails": {
         "properties": {
           "door_dimensions": {
@@ -75666,6 +75986,16 @@
           "reason": {
             "type": "string",
             "default": ""
+          },
+          "cycle": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DoorCycle"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

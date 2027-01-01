@@ -22,7 +22,9 @@ from squid.api.idempotency import reserve_idempotent_before_request
 from squid.api.links import relative_url_for
 from squid.api.pagination import CursorParam, ListResponse, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.private_responses import private_response
+from squid.api.security import requires
 from squid.api.v1.schemas.schematics import (
+    DoorCycleRequest,
     SchematicSharingSummary,
     SchematicSummary,
     VideoCreateRequest,
@@ -31,9 +33,11 @@ from squid.api.v1.schemas.schematics import (
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.pagination import ChronologicalSort
+from squid.core.permissions.domain.catalogue import BUILD_SCHEMATIC_MEASURE_TIMING
 from squid.core.schematics.application.attachments import AttachmentListSort
 from squid.core.schematics.application.commands import MAX_RENDER_EXTENT, MIN_RENDER_EXTENT
 from squid.core.schematics.application.jobs import VideoListFilters
+from squid.core.schematics.domain.doors.detection import DoorCycle
 from squid.core.schematics.errors import SchematicNotFoundError, SchematicSupportUnavailableError
 
 
@@ -342,6 +346,32 @@ async def get_schematic_resource_pack_content(
 
 
 @post(
+    "/builds/{build_id:int}/schematics/{schematic_id:int}/door-cycle",
+    status_code=200,
+    operation_id="build_schematic_door_measure",
+    responses=responses(403, 404, 409, 422, 503),
+    before_request=reserve_idempotent_before_request,
+    security=[WEB_WRITE],
+    guards=[requires(BUILD_SCHEMATIC_MEASURE_TIMING)],
+    opt=contract(cli=transport_only()),
+)
+async def measure_schematic_door(
+    build_id: FromPath[int],
+    schematic_id: FromPath[int],
+    data: JSONBody[DoorCycleRequest],
+    build_queries: BuildQueries,
+    schematics: Schematics,
+) -> DoorCycle:
+    """Simulate a door with one of its controls and keep the timing as evidence.
+
+    Use this when a door has several levers or buttons. The build's own timing does not change.
+    """
+    if await build_queries.get_access(build_id) is None:
+        raise BuildNotFoundError(build_id)
+    return await schematics.measure_door(build_id, schematic_id, data.control)
+
+
+@post(
     "/builds/{build_id:int}/schematics/{schematic_id:int}/videos",
     status_code=202,
     operation_id="schematic_video_create",
@@ -496,6 +526,7 @@ router = Router(
         get_schematic_render_content,
         get_schematic_resource_pack,
         get_schematic_resource_pack_content,
+        measure_schematic_door,
         submit_schematic_video,
         list_own_schematic_videos,
         get_schematic_video,

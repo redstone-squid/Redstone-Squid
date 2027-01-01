@@ -1,6 +1,7 @@
 ---
 import BuildDetail from "@/features/catalogue/builds/BuildDetail.svelte";
 import BuildMedia from "@/features/catalogue/builds/BuildMedia.svelte";
+import { schematicView } from "@/features/catalogue/builds/media";
 import type { BuildDetail as Build } from "@/generated/types.gen";
 
 // The draft editor's preview: the build page a draft would make, in the region the editor
@@ -17,12 +18,7 @@ const media = build.media.map((item) => ({
   medium_url: absolute(item.medium_url),
 }));
 const primary = build.schematics?.primary;
-const schematic = primary
-  ? {
-      url: new URL(primary.view_url, api).href,
-      resourcePackUrl: `${api}/v1/schematic-resource-pack`,
-    }
-  : undefined;
+const schematic = schematicView(build, api);
 const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).href : undefined;
 const gallery = {
   media,
