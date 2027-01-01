@@ -42,7 +42,7 @@ from squid.api.idempotency import (
     assert_idempotency_completion_installed,
     reserve_idempotent_before_request,
 )
-from squid.api.observability import instrument_api_app
+from squid.api.observability import instrument_api_app, monitor_event_loop
 from squid.api.openapi import (
     ApplicationValueSchemaPlugin,
     ContractJsonRenderPlugin,
@@ -182,6 +182,8 @@ def create_api_app(
                 supervisor.capture_failures_into(reports)
                 async with supervisor.running():
                     app.state.background_tasks = supervisor
+                    if resolved_config.observability.enabled:
+                        supervisor.start(monitor_event_loop(), name="api-event-loop-lag")
                     start_permission_epoch_watch(
                         supervisor, runtime.open(ActingContext.worker("permission-epoch")).permission_epoch
                     )

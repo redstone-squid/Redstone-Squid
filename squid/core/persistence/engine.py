@@ -2,16 +2,19 @@
 
 from functools import cache
 from pathlib import Path
+from time import monotonic
+from typing import override
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import make_url, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import AsyncAdaptedQueuePool, PoolProxiedConnection
 
 from squid import PROJECT_ROOT
 from squid.config import DatabaseConfig
 from squid.core.errors import DataIntegrityError
-from squid.core.observability import active_telemetry
+from squid.core.observability import active_telemetry, record_histogram, trace_span
 from squid.core.persistence.migration_history import HISTORY_TABLE
 
 # Only the latest event for a revision can authorize rollback. A stamp, downgrade
@@ -31,6 +34,19 @@ _COMPATIBLE_ANCESTOR = text(f"""
     )
     SELECT EXISTS (SELECT FROM compatible WHERE revision = :expected)
 """)
+
+
+class InstrumentedPool(AsyncAdaptedQueuePool):
+    """Include queueing and opening new connections in acquisition time."""
+
+    @override
+    def connect(self) -> PoolProxiedConnection:
+        with trace_span("db.connection.acquire"):
+            started = monotonic()
+            try:
+                return super().connect()
+            finally:
+                record_histogram("squid.db.connection_acquire_seconds", monotonic() - started)
 
 
 class DatabaseEngine:
@@ -57,6 +73,7 @@ class DatabaseEngine:
         self.async_engine: AsyncEngine = create_async_engine(
             base.set(drivername="postgresql+asyncpg"),
             echo=debug,
+            poolclass=InstrumentedPool if active_telemetry() else AsyncAdaptedQueuePool,
             pool_size=config.pool_size,
             max_overflow=config.pool_max_overflow,
             pool_timeout=config.pool_timeout_seconds,

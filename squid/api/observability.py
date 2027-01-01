@@ -3,7 +3,9 @@
 import logging
 from typing import TYPE_CHECKING
 
-from squid.core.observability import active_telemetry
+import anyio
+
+from squid.core.observability import active_telemetry, record_histogram
 
 if TYPE_CHECKING:
     from litestar import Litestar
@@ -34,3 +36,11 @@ def instrument_api_app(app: Litestar, config: ObservabilityConfig) -> None:
         app.asgi_handler,
         exclude_spans=["send", "receive"],
     )
+
+
+async def monitor_event_loop() -> None:
+    """Measure scheduling delays separately in each API worker."""
+    while True:
+        expected = anyio.current_time() + 1
+        await anyio.sleep_until(expected)
+        record_histogram("squid.api.event_loop_lag_seconds", max(0.0, anyio.current_time() - expected))
