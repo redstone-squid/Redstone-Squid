@@ -50,6 +50,7 @@ from squid.core.builds.models import (
     BuildVersionReport,
     Door,
     Entrance,
+    FlyingMachine,
 )
 from squid.core.errors import InvalidStateError, PersistenceError
 from squid.core.events.infrastructure.repository import publish_domain_event
@@ -77,6 +78,7 @@ def _write_load_options() -> tuple[Any, ...]:
         selectinload(Build.tags).options(*assignment_display_options()),
         selectinload(Build.unresolved_tags),
         selectinload(Build.links),
+        selectinload(FlyingMachine.mode_rows),
         selectinload(Build.build_credits),
         selectinload(Build.build_versions),
     )
@@ -252,6 +254,11 @@ class PostgresBuildRepository:
                 for column in table.columns
             }
             await session.execute(table.insert().values(values))
+        if isinstance(target, FlyingMachine):
+            for row in target.mode_rows:
+                row.build_id = current.id
+            session.add_all(target.mode_rows)
+            await session.flush()
         session.expunge(current)
         await publish_domain_event(session, BuildEdited(current.id, revision))
         return revision

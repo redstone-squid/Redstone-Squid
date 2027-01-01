@@ -48,7 +48,7 @@ DOOR_SIZE_PATTERN = r"^[1-9][0-9]*x[1-9][0-9]*(x[1-9][0-9]*)?$"
 """A door opening size as record categories spell it, such as `3x3`, or `3x3x2` when deeper than 1."""
 
 
-RECORD_KINDS = tuple(kind for kind in BuildKind if kind is not BuildKind.OTHER)
+RECORD_KINDS = tuple(kind for kind in BuildKind if kind not in (BuildKind.OTHER, BuildKind.FLYING_MACHINE))
 """The kinds of build that the rules define records for."""
 
 

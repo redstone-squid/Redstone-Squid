@@ -26,6 +26,7 @@ from squid.core.builds.models import (
     BuildSourceMessage,
     BuildVersion,
     BuildVersionReport,
+    FlyingMachine,
 )
 from squid.core.errors import DataIntegrityError
 from squid.core.media.application.build_media import PublishedMediaItem
@@ -69,6 +70,7 @@ class BuildLoader:
             selectinload(Build.tags).options(*assignment_display_options()),
             selectinload(Build.unresolved_tags),
             selectinload(Build.links).joinedload(BuildLink.mirror),
+            selectinload(FlyingMachine.mode_rows),
             raiseload(Build.build_credits),
             raiseload(Build.build_versions),
         )

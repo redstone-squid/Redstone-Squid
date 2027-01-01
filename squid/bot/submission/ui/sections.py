@@ -14,6 +14,7 @@ The manifest stores a size as three fields, such as opening_width, opening_heigh
 opening_depth; editors show and edit each triple as one "5 x 7 x 4" value (see DimensionGroup).
 """
 
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -29,7 +30,7 @@ from squid.bot.submission.ui.expandable_size import ExpansionScreen, expansion_s
 from squid.bot.submission.ui.showcase_tags import ShowcaseTagEditor, read_answer, tags_text
 from squid.bot.submission.ui.volume import VolumeScreen
 from squid.core.builds.application.input import parse_build_ticks
-from squid.core.builds.domain import MediaLink, ShowcaseTag
+from squid.core.builds.domain import FlyingMachineSpec, MediaLink, ShowcaseTag
 from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.credits import read_credits
@@ -662,6 +663,8 @@ def _value_text(ws: AnswerWorkspace, field: FormField, value: JSONValue) -> Text
                 return md(t"{first}")
             return tr(t"build-card-links-first = {count} links — first: {first}")
         return md(t"{joined}")
+    if field.value_kind is ValueKind.MOVEMENT_MODE_LIST:
+        return md(t"{ui.text.trim('; '.join(_mode_lines(value)), _LIST_PREVIEW_LENGTH)}")
     if isinstance(value, list):
         joined = ", ".join(labels.get(str(item), str(item)) for item in value)
         return md(t"{(ui.text.trim(joined, _LIST_PREVIEW_LENGTH))}")
@@ -697,7 +700,9 @@ class SectionModals:
                 entries.append(entry)
                 continue
             parts = ui.forms.TextParts.from_field(
-                entry, limit=MAX_INPUT, lines=field.repeatable or field.value_kind is ValueKind.LINK_LIST
+                entry,
+                limit=MAX_INPUT,
+                lines=field.repeatable or field.value_kind in (ValueKind.LINK_LIST, ValueKind.MOVEMENT_MODE_LIST),
             )
             self.parts[field.id] = parts
             batches = tuple(batched(parts.fields, MAX_MODAL_FIELDS, strict=False))
@@ -748,6 +753,8 @@ class SectionModals:
                 values[field.id] = [line.strip() for line in str(raw or "").splitlines() if line.strip()]
             elif field.value_kind is ValueKind.LINK_LIST:
                 values[field.id] = _link_lines(str(raw or ""), self.answers.get(field.id))
+            elif field.value_kind is ValueKind.MOVEMENT_MODE_LIST:
+                values[field.id] = _mode_values(str(raw or ""))
             else:
                 values[field.id] = cast(JSONValue, raw)
         await self.workspace.save_values(event.transaction, values, base_revision=self.revision)
@@ -794,6 +801,16 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
             maximum=MAX_INPUT,
             default=urls,
             placeholder=tr(t"draft-editor-one-per-line = One per line"),
+        )
+    if field.value_kind is ValueKind.MOVEMENT_MODE_LIST:
+        return ui.forms.TextAreaField[Any](
+            key=field.id,
+            label=label,
+            description=description,
+            required=required,
+            maximum=MAX_INPUT,
+            default="\n".join(_mode_lines(value)),
+            placeholder=tr(t"draft-editor-movement = One per line, as X Y Z: 0 0 1 in 10gt, push 12, pinhole 18"),
         )
     if field.value_kind is ValueKind.GAME_TICKS:
         return ui.forms.DurationField[Any](
@@ -1005,3 +1022,35 @@ def _link_lines(raw: str, saved: JSONValue) -> list[JSONValue]:
         kind = kinds.get(line) or MediaLink.guess(line).media_type
         links.append({"url": line, "kind": kind})
     return links
+
+
+_MODE_LINE = re.compile(
+    r"(-?\d+)[ ,]+(-?\d+)[ ,]+(-?\d+)\s+in\s+(\d+)\s*gt(?:,?\s*push\s+(\d+))?(?:,?\s*pinhole\s+(\d+))?", re.IGNORECASE
+)
+
+
+def _mode_lines(value: JSONValue) -> list[str]:
+    """A flying machine's movements as text that `_mode_values` reads back."""
+    try:
+        modes = FlyingMachineSpec.from_answer(value or []).modes
+    except ValidationError:
+        return [str(item) for item in value] if isinstance(value, list) else []
+    return [
+        f"{x} {y} {z} in {mode.cycle_time}gt"
+        + (f", push {mode.push_limit}" if mode.push_limit is not None else "")
+        + (f", pinhole {mode.pinhole_size}" if mode.pinhole_size is not None else "")
+        for mode in modes
+        for x, y, z in (mode.displacement,)
+    ]
+
+
+def _mode_values(raw: str) -> list[JSONValue]:
+    """Movements typed one per line. A line that is not one is kept, so the form reports it."""
+    values: list[JSONValue] = []
+    for line in filter(None, map(str.strip, raw.splitlines())):
+        if (match := _MODE_LINE.fullmatch(line)) is None:
+            values.append(line)
+            continue
+        x, y, z, cycle, push, pinhole = (None if part is None else int(part) for part in match.groups())
+        values.append({"displacement": [x, y, z], "cycle_time": cycle, "push_limit": push, "pinhole_size": pinhole})
+    return values

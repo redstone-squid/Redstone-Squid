@@ -52,7 +52,7 @@ LOCATION_FIELDS = frozenset({"server_ip", "coordinates", "command_to_get_to_buil
 
 CURRENT_SUBMISSION_PROTOCOL = 1
 CURRENT_SUBMISSION_SCHEMA = "build_submission.v1"
-CURRENT_SUBMISSION_SCHEMA_REVISION = 30
+CURRENT_SUBMISSION_SCHEMA_REVISION = 31
 EDIT_SCHEMA = f"{CURRENT_SUBMISSION_SCHEMA}.edit"
 
 
@@ -480,6 +480,34 @@ def _build_form_manifest(purpose: FormPurpose) -> FormManifest:
                 localize(tr(t"submissions-application-forms-utility = Utility")),
                 (patterns,),
                 ("build_size", *_SECTIONS_AFTER_BUILD),
+            ),
+            CategoryForm(
+                "flying_machine",
+                localize(tr(t"submissions-application-forms-flying-machine = Flying machine")),
+                (
+                    FormSection(
+                        id="flight",
+                        title=localize(tr(t"submissions-flight = Movement")),
+                        fields=(
+                            FormField(
+                                id="movement_modes",
+                                label=localize(tr(t"submissions-movement-modes = Movements")),
+                                help_text=localize(
+                                    tr(
+                                        t"submissions-movement-modes-help = Every way the machine can keep moving. "
+                                        t"Squid fills this in if it can fly your schematic."
+                                    )
+                                ),
+                                control=ControlKind.MOVEMENT_MODES,
+                                value_kind=ValueKind.MOVEMENT_MODE_LIST,
+                                constraints=FieldConstraints(max_items=100),
+                                required_capability="movement_modes",
+                            ),
+                        ),
+                    ),
+                    patterns,
+                ),
+                ("flight", "build_size", *_SECTIONS_AFTER_BUILD),
             ),
             CategoryForm(
                 "entrance",

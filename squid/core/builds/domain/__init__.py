@@ -34,7 +34,7 @@ from squid.core.builds.domain.models import (
 )
 from squid.core.builds.domain.opening_filter import ANY_DOOR_OPENING, DoorOpeningFilter, OpeningChoice, OpeningShape
 from squid.core.builds.domain.showcase import ShowcaseTag, read_showcase_tags
-from squid.core.builds.domain.spec import BuildSpec, DoorSpec, ExtenderSpec, MediaLink
+from squid.core.builds.domain.spec import BuildSpec, DoorSpec, ExtenderSpec, FlyingMachineSpec, MediaLink
 from squid.core.builds.domain.tags import (
     RESTRICTION_FIELDS,
     RestrictionField,
@@ -69,6 +69,7 @@ __all__ = [
     "EntranceSpec",
     "ExtenderDirectionLiteral",
     "ExtenderSpec",
+    "FlyingMachineSpec",
     "Info",
     "MediaLink",
     "MediaTypeLiteral",

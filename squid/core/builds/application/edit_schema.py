@@ -17,6 +17,7 @@ from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.errors import JSONValue, ValidationError
+from squid.core.schematics.domain.flight import MovementMode
 
 
 class _Changes(BaseModel):
@@ -74,6 +75,12 @@ class ExtenderChanges(_Changes):
     retraction_reset_time_approximate: bool = False
 
 
+class FlyingMachineChanges(_Changes):
+    """Changes to the movements a flying machine can repeat. A new list replaces the old one."""
+
+    modes: list[MovementMode] = Field(default_factory=list, max_length=100)
+
+
 class BuildChanges(_Changes):
     """Changes to a saved build. Lists replace the build's list."""
 
@@ -110,7 +117,9 @@ class BuildChanges(_Changes):
     server_address: str | None = None
     server_coordinates: str | None = None
     server_command: str | None = None
-    details: DoorChanges | ExtenderChanges | EntranceChanges = Field(default_factory=EntranceChanges)
+    details: DoorChanges | ExtenderChanges | EntranceChanges | FlyingMachineChanges = Field(
+        default_factory=EntranceChanges
+    )
     """Changes to the fields particular to the build's category. Omitted fields stay as they are."""
 
     @model_validator(mode="after")

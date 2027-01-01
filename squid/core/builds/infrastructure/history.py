@@ -223,6 +223,8 @@ class BuildHistoryQueries:
                 )
         if "release_declaration" in build:
             fields["version_spec"] = VersionSpec.from_legacy(build["release_declaration"]).model_dump(mode="json")
+        if isinstance(machine := state.snapshot.get("flying_machines"), dict):
+            fields["movement_modes"] = machine["modes"]
         credits = state.snapshot.get("credits", state.snapshot.get("creators"))
         if isinstance(credits, list):
             fields["credits"] = [credit.get("name") for credit in credits if isinstance(credit, dict)]

@@ -23,6 +23,7 @@ BUILD_CATEGORY_EMOJI = {
     BuildKind.EXTENDER: "↕️",
     BuildKind.UTILITY: "🔧",
     BuildKind.ENTRANCE: "🗝️",
+    BuildKind.FLYING_MACHINE: "🛩️",
     BuildKind.OTHER: "📦",
 }
 

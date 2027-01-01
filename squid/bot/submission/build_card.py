@@ -35,7 +35,7 @@ from squid.core.builds.domain.credits import CreditRole
 from squid.core.builds.domain.door_form import ExpandableDoor, TileableDoor
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.models import AttachmentFailureInfo, SchematicDuplicateInfo
-from squid.core.builds.models import Build, Door
+from squid.core.builds.models import Build, Door, FlyingMachine
 from squid.core.i18n import tr
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.observability import add_counter
@@ -365,6 +365,13 @@ def _performance(build: Build) -> Iterator[ui.semantic.Field]:
             f"{'≈' if approximate else ''}{volume}",
         )
 
+    if isinstance(build, FlyingMachine) and (modes := build.modes):
+        lines = [
+            f"{mode.speed:.3g} b/s ({x} {y} {z} every {mode.cycle_time}gt)"
+            for mode in modes
+            for x, y, z in (mode.displacement,)
+        ]
+        yield _evidence_field(tr(t"build-card-field-movements = Movement"), lines)
     timings = tuple(build.timings())
     unit = TimeUnit.for_timings(ticks for _, ticks, _ in timings)
     for name, ticks, approximate in timings:

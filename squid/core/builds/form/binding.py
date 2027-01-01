@@ -13,7 +13,15 @@ from typing import Any, cast
 
 from pydantic import ValidationError as PydanticValidationError
 
-from squid.core.builds.domain import BuildSpec, DoorOrientation, DoorSpec, EntranceSpec, ExtenderSpec, MediaLink
+from squid.core.builds.domain import (
+    BuildSpec,
+    DoorOrientation,
+    DoorSpec,
+    EntranceSpec,
+    ExtenderSpec,
+    FlyingMachineSpec,
+    MediaLink,
+)
 from squid.core.builds.domain.completion import CompletionDate
 from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.domain.door_form import DoorFormKind
@@ -56,6 +64,7 @@ DETAIL_FIELDS: Mapping[str, tuple[str, ...]] = {
     "door_dimensions": ("opening_width", "opening_height", "opening_depth"),
     "orientation": ("door_orientation", "movement_orientation"),
     "parameterization": ("door_expansion", "door_form"),
+    "modes": ("movement_modes",),
     "tile": (*_TILE_OPENING, *_TILE_SIZE, *_TILE_FACTS, "door_form"),
     **{name: (field_id,) for name, field_id in _NUMBERS.items()},
     **{f"{name}_approximate": (f"{_NUMBERS[name]}_approximate", _NUMBERS[name]) for name in TIMING_FIELDS},
@@ -118,6 +127,8 @@ def answers_from_spec(spec: BuildSpec) -> dict[str, JSONValue]:
     elif (extender := spec.extender) is not None:
         orientation = extender.orientation
         answers["movement_orientation"] = _EXTENDER_DIRECTIONS.get(orientation, orientation) if orientation else None
+    elif (machine := spec.flying_machine) is not None:
+        return answers | {"movement_modes": machine.to_answer()}
     else:
         return answers
     if spec.entrance is not None:
@@ -226,6 +237,11 @@ def spec_from_answers(category: BuildKind | None, answers: Mapping[str, JSONValu
         )
     elif isinstance(spec.details, ExtenderSpec):
         details = ExtenderSpec(orientation=_STORED_EXTENDER_DIRECTIONS.get(text("movement_orientation") or ""))
+    elif isinstance(spec.details, FlyingMachineSpec):
+        try:
+            return replace(spec, details=FlyingMachineSpec.from_answer(answers.get("movement_modes") or []))
+        except ValidationError:
+            return spec
     else:
         return spec
     names = {field.name for field in fields(details)}

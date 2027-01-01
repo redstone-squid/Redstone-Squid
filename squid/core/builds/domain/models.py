@@ -161,6 +161,7 @@ class BuildKind(StrEnum):
     ENTRANCE = "entrance"
     EXTENDER = "extender"
     UTILITY = "utility"
+    FLYING_MACHINE = "flying_machine"
     OTHER = "other"
 
     @override

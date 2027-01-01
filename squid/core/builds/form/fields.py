@@ -20,7 +20,7 @@ from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.domain.door_form import DoorFormKind
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.showcase import read_showcase_tags
-from squid.core.builds.domain.spec import MediaLink
+from squid.core.builds.domain.spec import FlyingMachineSpec, MediaLink
 from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.i18n import tr
@@ -96,6 +96,7 @@ class ControlKind(StrEnum):
     LINKS = "links"
     COMPATIBILITY = "compatibility"
     DOOR_EXPANSION = "door_expansion"
+    MOVEMENT_MODES = "movement_modes"
     BUILD = "build"
     """A published build, chosen by searching the catalogue. The value is its ID."""
 
@@ -116,6 +117,8 @@ class ValueKind(StrEnum):
     COMPATIBILITY = "compatibility"
     LINK_LIST = "link_list"
     """Links as `{"url": ..., "kind": ...}` objects; see `MediaLink.read_list`."""
+    MOVEMENT_MODE_LIST = "movement_mode_list"
+    """A flying machine's movements; see `FlyingMachineSpec.from_answer`."""
     DOOR_EXPANSION = "door_expansion"
     """A `ExpansionFormulas` document, or null for a door built at one size."""
     PARTIAL_DATE = "partial_date"
@@ -428,6 +431,7 @@ class FormField:
             ValueKind.COMMUNITY_TAG_LIST,
             ValueKind.SHOWCASE_TAG_LIST,
             ValueKind.LINK_LIST,
+            ValueKind.MOVEMENT_MODE_LIST,
         }:
             assert isinstance(value, Sequence) and not isinstance(value, str | bytes)
             if constraints.min_items is not None and len(value) < constraints.min_items:
@@ -922,6 +926,12 @@ def _matches_kind(value: JSONValue, kind: ValueKind) -> bool:
         case ValueKind.LINK_LIST:
             try:
                 MediaLink.read_list(value)
+            except ValidationError:
+                return False
+            return True
+        case ValueKind.MOVEMENT_MODE_LIST:
+            try:
+                FlyingMachineSpec.from_answer(value)
             except ValidationError:
                 return False
             return True

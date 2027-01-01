@@ -87,12 +87,15 @@ from squid.core.builds.models import (
     Door,
     Entrance,
     Extender,
+    FlyingMachine,
+    FlyingMachineMode,
 )
 from squid.core.errors import DataIntegrityError
 from squid.core.filters import SetMatchMode
 from squid.core.messages.models import Message
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
+from squid.core.schematics.domain.flight import MovementMode
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.search.models import SearchDocument, SearchDocumentContent
@@ -142,6 +145,17 @@ def _catalogue_listing() -> Select[*tuple[Any, ...]]:
             Entrance.door_depth,
             Extender.orientation.label("extender_orientation"),
             Extender.extension_length,
+            select(
+                func.jsonb_agg(
+                    func.jsonb_build_array(
+                        FlyingMachineMode.dx, FlyingMachineMode.dy, FlyingMachineMode.dz, FlyingMachineMode.cycle_time
+                    )
+                )
+            )
+            .where(FlyingMachineMode.build_id == Build.id)
+            .correlate(Build)
+            .scalar_subquery()
+            .label("flight_modes"),
         )
         .select_from(Build)
         .outerjoin(Entrance.__table__, Entrance.build_id == Build.id)
@@ -176,6 +190,9 @@ def _catalogue_build(row: Mapping[str, Any], assignments: Sequence[TagAssignment
         return Door(**fields, orientation=row["door_orientation"], scaling=row["door_scaling"])
     if category is BuildKind.EXTENDER:
         return Extender(**fields, orientation=row["extender_orientation"], extension_length=row["extension_length"])
+    if category is BuildKind.FLYING_MACHINE:
+        modes = (MovementMode((x, y, z), cycle_time) for x, y, z, cycle_time in row["flight_modes"] or ())
+        return FlyingMachine(**fields, mode_rows=[FlyingMachineMode.from_mode(mode) for mode in modes])
     return BUILD_CLASS_BY_CATEGORY[category](**fields)
 
 

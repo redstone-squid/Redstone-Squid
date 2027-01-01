@@ -10,7 +10,8 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import suppress
 from copy import deepcopy
 from dataclasses import asdict, field, fields
-from typing import Any, Final, Literal, cast, get_args, override
+from decimal import Decimal
+from typing import Any, Final, Literal, Self, cast, get_args, override
 
 from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import (
@@ -18,10 +19,12 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     ColumnElement,
+    Computed,
     ForeignKey,
     Identity,
     Index,
     Integer,
+    Numeric,
     SmallInteger,
     SQLColumnExpression,
     Text,
@@ -68,7 +71,7 @@ from squid.core.builds.domain.door_form import (
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements, EntranceSpec
 from squid.core.builds.domain.models import BuildKind, PublicBuildPreview, freeze_fields, frozen_field
-from squid.core.builds.domain.spec import BuildSpec, DoorSpec, ExtenderSpec, MediaLink
+from squid.core.builds.domain.spec import BuildSpec, DoorSpec, ExtenderSpec, FlyingMachineSpec, MediaLink
 from squid.core.builds.domain.tags import (
     RESTRICTION_FIELD_BY_TYPE,
     RESTRICTION_FIELDS,
@@ -94,6 +97,7 @@ from squid.core.media.models import BuildImageMirror
 from squid.core.messages.domain import MessageRef
 from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC, IntEnumSmallInt, StrEnumText
+from squid.core.schematics.domain.flight import MovementMode
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.models import TagAssignment
@@ -125,7 +129,10 @@ class Build(Base, kw_only=True):
             "(locked_at IS NOT NULL AND lock_token IS NOT NULL AND lock_expires_at IS NOT NULL)",
             name="builds_lock_lease_complete",
         ),
-        CheckConstraint("category IN ('door','extender','utility','entrance','other')", name="builds_category_check"),
+        CheckConstraint(
+            "category IN ('door','extender','utility','flying_machine','entrance','other')",
+            name="builds_category_check",
+        ),
         CheckConstraint("revision > 0", name="builds_revision_positive"),
         CheckConstraint("reported_volume > 0", name="builds_reported_volume_positive"),
         CheckConstraint("timing_convention IN ('oldest', 'mid', 'newest')", name="builds_timing_convention_check"),
@@ -694,7 +701,7 @@ class Build(Base, kw_only=True):
                 self.replace_links(media_type, urls)
         self._apply_measurements(spec)
 
-    def _details_spec(self) -> EntranceSpec | ExtenderSpec | None:
+    def _details_spec(self) -> EntranceSpec | ExtenderSpec | FlyingMachineSpec | None:
         return None
 
     def _apply_measurements(self, spec: BuildSpec) -> None:
@@ -1102,6 +1109,120 @@ class Utility(Build, kw_only=True):
     )
 
 
+class FlyingMachine(Build, kw_only=True):
+    """A machine that keeps moving by itself."""
+
+    __tablename__ = "flying_machines"
+    __mapper_args__ = {
+        "polymorphic_load": "selectin",
+        "polymorphic_identity": BuildKind.FLYING_MACHINE,
+    }
+
+    build_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("builds.id", name="flying_machines_build_id_fkey", ondelete="CASCADE"),
+        primary_key=True,
+        init=False,
+        compare=False,
+    )
+    mode_rows: Mapped[list[FlyingMachineMode]] = relationship(
+        default_factory=list,
+        lazy="raise_on_sql",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        compare=False,
+    )
+
+    @property
+    def modes(self) -> tuple[MovementMode, ...]:
+        """The movements it can repeat, fastest first."""
+        return self._details_spec().modes
+
+    @override
+    def _details_spec(self) -> FlyingMachineSpec:
+        return FlyingMachineSpec(modes=tuple(row.to_mode() for row in self.mode_rows))
+
+    @override
+    def _apply_measurements(self, spec: BuildSpec) -> None:
+        super()._apply_measurements(spec)
+        details = spec.flying_machine
+        assert details is not None
+        # A movement that stays keeps its row, because records name the row.
+        kept = {(mode.displacement, mode.cycle_time): row for row in self.mode_rows for mode in (row.to_mode(),)}
+        rows: list[FlyingMachineMode] = []
+        for mode in details.modes:
+            row = kept.get((mode.displacement, mode.cycle_time)) or FlyingMachineMode.from_mode(mode)
+            row.push_limit = mode.push_limit
+            row.pinhole_size = mode.pinhole_size
+            rows.append(row)
+        self.mode_rows[:] = rows
+
+    @override
+    def copy_for_edit(self, *, source_messages: tuple[MessageRef, ...] | None = None) -> Build:
+        copied = super().copy_for_edit(source_messages=source_messages)
+        assert isinstance(copied, FlyingMachine)
+        copied.mode_rows = [FlyingMachineMode.from_mode(row.to_mode(), id=row.id) for row in self.mode_rows]
+        return copied
+
+    @override
+    def edit_values(self) -> dict[str, Any]:
+        return super().edit_values() | {"modes": self._details_spec().to_answer()}
+
+
+class FlyingMachineMode(Base, kw_only=True):
+    """One movement that a flying machine can repeat. Records rank these, so a saved one keeps its ID."""
+
+    __tablename__ = "flying_machine_modes"
+    __table_args__ = (
+        UniqueConstraint("build_id", "dx", "dy", "dz", "cycle_time", name="flying_machine_modes_movement_key"),
+        CheckConstraint("dx <> 0 OR dy <> 0 OR dz <> 0", name="flying_machine_modes_moves"),
+        CheckConstraint("cycle_time >= 1 AND cycle_time = trunc(cycle_time)", name="flying_machine_modes_cycle_check"),
+        CheckConstraint("push_limit >= 1 AND pinhole_size >= 1", name="flying_machine_modes_facts_positive"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, default=None, compare=False)
+    build_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("flying_machines.build_id", name="flying_machine_modes_build_id_fkey", ondelete="CASCADE"),
+        nullable=False,
+        init=False,
+        compare=False,
+    )
+    dx: Mapped[int] = mapped_column(Integer)
+    """Blocks moved each cycle, along the axes of the schematic."""
+    dy: Mapped[int] = mapped_column(Integer)
+    dz: Mapped[int] = mapped_column(Integer)
+    cycle_time: Mapped[Decimal] = mapped_column(Numeric)
+    """Game ticks between repeats. Some machines need more than a bigint holds."""
+    push_limit: Mapped[int | None] = mapped_column(Integer, default=None)
+    """The most blocks that one piston moves at once."""
+    pinhole_size: Mapped[int | None] = mapped_column(Integer, default=None)
+    """How many cells of a wall across its path must be open for the machine to fit through."""
+    speed: Mapped[Decimal] = mapped_column(
+        Numeric,
+        Computed("20.0 * (abs(dx) + abs(dy) + abs(dz)) / cycle_time", persisted=True),
+        init=False,
+        compare=False,
+    )
+    """Blocks per second, adding the blocks moved along each axis."""
+
+    @classmethod
+    def from_mode(cls, mode: MovementMode, *, id: int | None = None) -> Self:
+        x, y, z = mode.displacement
+        return cls(
+            id=cast(int, id),
+            dx=x,
+            dy=y,
+            dz=z,
+            cycle_time=Decimal(mode.cycle_time),
+            push_limit=mode.push_limit,
+            pinhole_size=mode.pinhole_size,
+        )
+
+    def to_mode(self) -> MovementMode:
+        return MovementMode((self.dx, self.dy, self.dz), int(self.cycle_time), self.push_limit, self.pinhole_size)
+
+
 class OtherBuild(Build, kw_only=True):
     """A build which does not fit one of the structured catalogue categories."""
 
@@ -1416,6 +1537,7 @@ BUILD_CLASS_BY_CATEGORY: Mapping[BuildKind, type[Build]] = {
     BuildKind.DOOR: Door,
     BuildKind.EXTENDER: Extender,
     BuildKind.UTILITY: Utility,
+    BuildKind.FLYING_MACHINE: FlyingMachine,
     BuildKind.ENTRANCE: Entrance,
     BuildKind.OTHER: OtherBuild,
 }

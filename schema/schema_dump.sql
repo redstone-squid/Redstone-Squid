@@ -251,7 +251,8 @@ SELECT jsonb_build_object(
     'source_messages', COALESCE((SELECT jsonb_agg(jsonb_build_object('message_id', r.message_id) ORDER BY r.position, r.message_id) FROM public.build_source_messages r  WHERE r.build_id = b.id), '[]'::jsonb),
     'schematics', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', r.id, 'file_sha256', r.file_sha256, 'is_primary', r.is_primary, 'original_filename', r.original_filename, 'uploaded_by_account_id', r.uploaded_by_account_id, 'visibility', r.visibility, 'license_code', r.license_code, 'rights_attested_at', r.rights_attested_at, 'rights_attested_by_account_id', r.rights_attested_by_account_id, 'published_at', r.published_at, 'withdrawn_at', r.withdrawn_at) ORDER BY r.id) FROM public.build_schematics r  WHERE r.build_id = b.id), '[]'::jsonb)
 ) || jsonb_strip_nulls(jsonb_build_object(
-    'entrances', (SELECT jsonb_build_object('door_width', e.door_width, 'door_height', e.door_height, 'door_depth', e.door_depth, 'normal_opening_time', e.opening_time, 'normal_closing_time', e.closing_time, 'visible_opening_time', e.opening_visible_time, 'visible_closing_time', e.closing_visible_time, 'opening_reset_time', e.opening_reset_time, 'closing_reset_time', e.closing_reset_time, 'normal_opening_time_approximate', e.opening_time_approximate, 'normal_closing_time_approximate', e.closing_time_approximate, 'visible_opening_time_approximate', e.opening_visible_time_approximate, 'visible_closing_time_approximate', e.closing_visible_time_approximate, 'opening_reset_time_approximate', e.opening_reset_time_approximate, 'closing_reset_time_approximate', e.closing_reset_time_approximate) FROM public.entrances e WHERE e.build_id = b.id AND b.category = 'Entrance')
+    'entrances', (SELECT jsonb_build_object('door_width', e.door_width, 'door_height', e.door_height, 'door_depth', e.door_depth, 'normal_opening_time', e.opening_time, 'normal_closing_time', e.closing_time, 'visible_opening_time', e.opening_visible_time, 'visible_closing_time', e.closing_visible_time, 'opening_reset_time', e.opening_reset_time, 'closing_reset_time', e.closing_reset_time, 'normal_opening_time_approximate', e.opening_time_approximate, 'normal_closing_time_approximate', e.closing_time_approximate, 'visible_opening_time_approximate', e.opening_visible_time_approximate, 'visible_closing_time_approximate', e.closing_visible_time_approximate, 'opening_reset_time_approximate', e.opening_reset_time_approximate, 'closing_reset_time_approximate', e.closing_reset_time_approximate) FROM public.entrances e WHERE e.build_id = b.id AND b.category = 'Entrance'),
+    'flying_machines', (SELECT jsonb_build_object('modes', COALESCE((SELECT jsonb_agg(jsonb_build_object('displacement', jsonb_build_array(m.dx, m.dy, m.dz), 'cycle_time', m.cycle_time, 'push_limit', m.push_limit, 'pinhole_size', m.pinhole_size) ORDER BY m.speed DESC, m.cycle_time, m.dx, m.dy, m.dz) FROM public.flying_machine_modes m WHERE m.build_id = f.build_id), '[]'::jsonb)) FROM public.flying_machines f WHERE f.build_id = b.id)
 ))
 FROM public.builds b
 -- An expandable or tileable door keeps the measurements of the pictured door here, not in its columns.
@@ -561,6 +562,7 @@ DECLARE
     extender_count integer;
     utility_count integer;
     entrance_count integer;
+    flying_machine_count integer;
     other_count integer;
 BEGIN
     -- Each build has exactly one row in the subtype table named by its category, which is what
@@ -590,24 +592,27 @@ BEGIN
             (SELECT count(*) FROM public.extenders WHERE build_id = target_id),
             (SELECT count(*) FROM public.utilities WHERE build_id = target_id),
             (SELECT count(*) FROM public.entrances WHERE build_id = target_id),
+            (SELECT count(*) FROM public.flying_machines WHERE build_id = target_id),
             (SELECT count(*) FROM public.other_builds WHERE build_id = target_id)
-        INTO door_count, extender_count, utility_count, entrance_count, other_count;
+        INTO door_count, extender_count, utility_count, entrance_count, flying_machine_count, other_count;
 
         expected_table := CASE build_category
             WHEN 'door' THEN 'doors'
             WHEN 'extender' THEN 'extenders'
             WHEN 'utility' THEN 'utilities'
             WHEN 'entrance' THEN 'entrances'
+            WHEN 'flying_machine' THEN 'flying_machines'
             WHEN 'other' THEN 'other_builds'
         END;
 
         IF NOT (
-            door_count + extender_count + utility_count + entrance_count + other_count = CASE WHEN build_category = 'door' THEN 2 ELSE 1 END
+            door_count + extender_count + utility_count + entrance_count + flying_machine_count + other_count = CASE WHEN build_category = 'door' THEN 2 ELSE 1 END
             AND CASE expected_table
                 WHEN 'doors' THEN door_count
                 WHEN 'extenders' THEN extender_count
                 WHEN 'utilities' THEN utility_count
                 WHEN 'entrances' THEN entrance_count
+                WHEN 'flying_machines' THEN flying_machine_count
                 WHEN 'other_builds' THEN other_count
             END = 1
         ) THEN
@@ -615,9 +620,9 @@ BEGIN
                 ERRCODE = 'check_violation',
                 MESSAGE = format(
                     'build %s category %s has subtype counts doors=%s, extenders=%s, utilities=%s, '
-                    'entrances=%s, other_builds=%s',
+                    'entrances=%s, flying_machines=%s, other_builds=%s',
                     target_id, build_category, door_count, extender_count, utility_count, entrance_count,
-                    other_count
+                    flying_machine_count, other_count
                 ),
                 SCHEMA = 'public',
                 TABLE = 'builds',
@@ -2667,7 +2672,7 @@ CREATE TABLE public.builds (
     timing_convention text,
     version_spec jsonb DEFAULT '{"java": {}}'::jsonb NOT NULL,
     record_eligible boolean DEFAULT true NOT NULL,
-    CONSTRAINT builds_category_check CHECK ((category = ANY (ARRAY['door'::text, 'extender'::text, 'utility'::text, 'entrance'::text, 'other'::text]))),
+    CONSTRAINT builds_category_check CHECK ((category = ANY (ARRAY['door'::text, 'extender'::text, 'utility'::text, 'flying_machine'::text, 'entrance'::text, 'other'::text]))),
     CONSTRAINT builds_dimensions_precision CHECK (((NOT dimensions_approximate) OR (COALESCE(width, height, depth) IS NOT NULL))),
     CONSTRAINT builds_display_name_valid CHECK (((display_name IS NULL) OR ((display_name = btrim(display_name)) AND (display_name <> ''::text) AND (char_length(display_name) <= 120)))),
     CONSTRAINT builds_iteration_check CHECK ((((predecessor_id IS NULL) AND (iteration_note IS NULL)) OR ((predecessor_id IS NOT NULL) AND (iteration_note IS NOT NULL) AND ((length(btrim(iteration_note)) >= 1) AND (length(btrim(iteration_note)) <= 500))))),
@@ -4586,6 +4591,103 @@ CREATE TABLE public.extenders (
 --
 
 COMMENT ON TABLE public.extenders IS 'An extender build.';
+
+
+--
+-- Name: flying_machine_modes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.flying_machine_modes (
+    id bigint NOT NULL,
+    build_id bigint NOT NULL,
+    dx integer NOT NULL,
+    dy integer NOT NULL,
+    dz integer NOT NULL,
+    cycle_time numeric NOT NULL,
+    push_limit integer,
+    pinhole_size integer,
+    speed numeric GENERATED ALWAYS AS (((20.0 * (((abs(dx) + abs(dy)) + abs(dz)))::numeric) / cycle_time)) STORED NOT NULL,
+    CONSTRAINT flying_machine_modes_cycle_check CHECK (((cycle_time >= (1)::numeric) AND (cycle_time = trunc(cycle_time)))),
+    CONSTRAINT flying_machine_modes_facts_positive CHECK (((push_limit >= 1) AND (pinhole_size >= 1))),
+    CONSTRAINT flying_machine_modes_moves CHECK (((dx <> 0) OR (dy <> 0) OR (dz <> 0)))
+);
+
+
+--
+-- Name: TABLE flying_machine_modes; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.flying_machine_modes IS 'One movement that a flying machine can repeat. Records rank these, so a saved one keeps its ID.';
+
+
+--
+-- Name: COLUMN flying_machine_modes.dx; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.flying_machine_modes.dx IS 'Blocks moved each cycle, along the axes of the schematic.';
+
+
+--
+-- Name: COLUMN flying_machine_modes.cycle_time; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.flying_machine_modes.cycle_time IS 'Game ticks between repeats. Some machines need more than a bigint holds.';
+
+
+--
+-- Name: COLUMN flying_machine_modes.push_limit; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.flying_machine_modes.push_limit IS 'The most blocks that one piston moves at once.';
+
+
+--
+-- Name: COLUMN flying_machine_modes.pinhole_size; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.flying_machine_modes.pinhole_size IS 'How many cells of a wall across its path must be open for the machine to fit through.';
+
+
+--
+-- Name: COLUMN flying_machine_modes.speed; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.flying_machine_modes.speed IS 'Blocks per second, adding the blocks moved along each axis.';
+
+
+--
+-- Name: flying_machine_modes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.flying_machine_modes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: flying_machine_modes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.flying_machine_modes_id_seq OWNED BY public.flying_machine_modes.id;
+
+
+--
+-- Name: flying_machines; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.flying_machines (
+    build_id bigint NOT NULL
+);
+
+
+--
+-- Name: TABLE flying_machines; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.flying_machines IS 'A machine that keeps moving by itself.';
 
 
 --
@@ -8658,6 +8760,13 @@ ALTER TABLE ONLY public.creator_aliases ALTER COLUMN id SET DEFAULT nextval('pub
 
 
 --
+-- Name: flying_machine_modes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.flying_machine_modes ALTER COLUMN id SET DEFAULT nextval('public.flying_machine_modes_id_seq'::regclass);
+
+
+--
 -- Name: runtime_setting_changes id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -9322,6 +9431,30 @@ ALTER TABLE ONLY public.error_reports
 
 ALTER TABLE ONLY public.extenders
     ADD CONSTRAINT extenders_pkey PRIMARY KEY (build_id);
+
+
+--
+-- Name: flying_machine_modes flying_machine_modes_movement_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.flying_machine_modes
+    ADD CONSTRAINT flying_machine_modes_movement_key UNIQUE (build_id, dx, dy, dz, cycle_time);
+
+
+--
+-- Name: flying_machine_modes flying_machine_modes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.flying_machine_modes
+    ADD CONSTRAINT flying_machine_modes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: flying_machines flying_machines_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.flying_machines
+    ADD CONSTRAINT flying_machines_pkey PRIMARY KEY (build_id);
 
 
 --
@@ -12617,6 +12750,48 @@ CREATE TRIGGER extenders_reject_truncate BEFORE TRUNCATE ON public.extenders FOR
 
 
 --
+-- Name: flying_machine_modes flying_machine_modes_capture_edit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER flying_machine_modes_capture_edit BEFORE INSERT OR DELETE OR UPDATE ON public.flying_machine_modes FOR EACH ROW EXECUTE FUNCTION public.capture_build_edit_trigger();
+
+
+--
+-- Name: flying_machine_modes flying_machine_modes_enqueue_build_change; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER flying_machine_modes_enqueue_build_change AFTER INSERT OR DELETE OR UPDATE ON public.flying_machine_modes FOR EACH ROW EXECUTE FUNCTION public.enqueue_build_change();
+
+
+--
+-- Name: flying_machine_modes flying_machine_modes_reject_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER flying_machine_modes_reject_truncate BEFORE TRUNCATE ON public.flying_machine_modes FOR EACH STATEMENT EXECUTE FUNCTION public.capture_build_edit_trigger();
+
+
+--
+-- Name: flying_machines flying_machines_capture_edit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER flying_machines_capture_edit BEFORE INSERT OR DELETE OR UPDATE ON public.flying_machines FOR EACH ROW EXECUTE FUNCTION public.capture_build_edit_trigger();
+
+
+--
+-- Name: flying_machines flying_machines_category_subtype_check; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER flying_machines_category_subtype_check AFTER INSERT OR DELETE OR UPDATE OF build_id ON public.flying_machines DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.enforce_build_category_subtype();
+
+
+--
+-- Name: flying_machines flying_machines_reject_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER flying_machines_reject_truncate BEFORE TRUNCATE ON public.flying_machines FOR EACH STATEMENT EXECUTE FUNCTION public.capture_build_edit_trigger();
+
+
+--
 -- Name: generic_vote_sessions generic_vote_sessions_kind_subtype_check; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -13707,6 +13882,22 @@ ALTER TABLE ONLY public.entrances
 
 ALTER TABLE ONLY public.extenders
     ADD CONSTRAINT extenders_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
+
+
+--
+-- Name: flying_machine_modes flying_machine_modes_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.flying_machine_modes
+    ADD CONSTRAINT flying_machine_modes_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.flying_machines(build_id) ON DELETE CASCADE;
+
+
+--
+-- Name: flying_machines flying_machines_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.flying_machines
+    ADD CONSTRAINT flying_machines_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
 
 
 --

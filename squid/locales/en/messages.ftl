@@ -1298,6 +1298,8 @@ build-card-field-duplicate = Possible duplicate
 
 build-card-field-images = Images
 
+build-card-field-movements = Movement
+
 build-card-field-opening-formulas = Door size formula
 
 build-card-field-reported-dimensions = Reported dimensions
@@ -2775,6 +2777,8 @@ draft-editor-load-failed = Could not load your draft.
 draft-editor-main-schematic = Use as main schematic
 
 draft-editor-main-schematic-help = Choose which schematic to use for this build's preview and schematic tools. Select that file below, then choose Use as main schematic.
+
+draft-editor-movement = One per line, as X Y Z: 0 0 1 in 10gt, push 12, pinhole 18
 
 draft-editor-no = No
 
@@ -5719,6 +5723,8 @@ submissions-application-forms-extension-length = Extension length
 
 submissions-application-forms-extension-time = Extension time
 
+submissions-application-forms-flying-machine = Flying machine
+
 submissions-application-forms-horizontal = Horizontal
 
 submissions-application-forms-known-patterns = Patterns
@@ -5899,6 +5905,8 @@ submissions-finalization-result-missing = submitted draft has no retained finali
 
 submissions-finalized-build-identity = finalized build identity is invalid
 
+submissions-flight = Movement
+
 submissions-form-revision-protocol = form revision and protocol bounds must be positive and ordered
 
 submissions-i-permission-publish = I have permission to publish this schematic here on these terms.
@@ -5926,6 +5934,10 @@ submissions-min-length-exceed = min_length cannot exceed max_length
 submissions-minecraft-compatibility = Minecraft version
 
 submissions-minimum-exceed-maximum = minimum cannot exceed maximum
+
+submissions-movement-modes = Movements
+
+submissions-movement-modes-help = Every way the machine can keep moving. Squid fills this in if it can fly your schematic.
 
 submissions-name-and-credits = Name and credits
 
@@ -6492,6 +6504,8 @@ vocabulary-build-kind-door = Door
 vocabulary-build-kind-entrance = Entrance
 
 vocabulary-build-kind-extender = Piston extender
+
+vocabulary-build-kind-flying-machine = Flying machine
 
 vocabulary-build-kind-other = Other
 

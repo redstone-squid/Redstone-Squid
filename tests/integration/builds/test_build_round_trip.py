@@ -21,6 +21,7 @@ from squid.core.builds.domain import (
     BuildListFilters,
     BuildStatus,
     DoorOpeningFilter,
+    FlyingMachineSpec,
     OpeningChoice,
     ShowcaseTag,
     StoredDoorOrientation,
@@ -44,10 +45,12 @@ from squid.core.builds.models import (
     Door,
     Entrance,
     Extender,
+    FlyingMachine,
     OtherBuild,
 )
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.messages.domain import MessageRef, MessageSnapshot
+from squid.core.schematics.domain.flight import MovementMode
 from squid.core.settings.models import ServerSetting
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAlias, TagApplicability, TagDefinition
@@ -590,6 +593,55 @@ async def test_round_trip_property(
     loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     _assert_round_trip(build, loaded)
+
+
+async def test_an_edited_flying_machine_keeps_the_rows_of_unchanged_movements(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    account = await _seed_catalogue(migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    slow = MovementMode((0, 0, 1), 10**137)
+    fast, back = MovementMode((0, 0, 1), 10, 12, 18), MovementMode((0, 0, -1), 10)
+    machine = _make_build(BuildKind.OTHER, account)
+    await _resolve_and_save(migrated_session_factory, factory, machine)
+    spec = machine.spec().with_category(BuildKind.FLYING_MACHINE)
+    spec = replace(spec, details=FlyingMachineSpec(modes=(slow, fast)))
+
+    # Detached, as the service stages it: tags of a loaded build would otherwise join the session.
+    loaded = await transact(factory, lambda uow: uow.builds.get(machine.id))
+    assert loaded is not None
+    target = loaded.recategorized(BuildKind.FLYING_MACHINE)
+    target.apply_spec(spec)
+
+    async def moved(uow: SqlAlchemyUnitOfWork) -> None:
+        current = await uow.builds.get_for_update(machine.id)
+        assert current is not None
+        await uow.builds.change_category(current, target)
+
+    async def saved() -> FlyingMachine:
+        build = await transact(factory, lambda uow: uow.builds.get(machine.id))
+        assert isinstance(build, FlyingMachine)
+        return build
+
+    await transact(factory, moved, commit=True)
+    before = await saved()
+    assert before.modes == (fast, slow)
+
+    edited = before.copy_for_edit()
+    faster = replace(fast, push_limit=13)
+    edited.apply_spec(replace(before.spec(), details=FlyingMachineSpec(modes=(faster, back))))
+    await _resolve_and_save(migrated_session_factory, factory, edited)
+
+    after = await saved()
+    assert after.modes == (back, faster)
+    rows = [
+        {row.to_mode().displacement: row.id for row in build.mode_rows if row.cycle_time == 10}
+        for build in (before, after)
+    ]
+    assert rows[1][fast.displacement] == rows[0][fast.displacement]
+    async with factory() as uow:
+        (listed,) = await uow.build_queries.get_summaries((machine.id,))
+    assert "2-way Horizontal Flying Machine 2 b/s" in str(listed)
 
 
 async def test_tracked_status_change_advances_the_revision_once(

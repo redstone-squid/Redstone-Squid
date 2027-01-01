@@ -290,6 +290,7 @@ export type BuildCategoryChange = {
     category: BuildKind;
     door?: DoorChanges | null;
     extender?: ExtenderChanges | null;
+    flying_machine?: FlyingMachineChanges | null;
 };
 
 /**
@@ -327,7 +328,7 @@ export type BuildChanges = {
     server_address?: string | null;
     server_coordinates?: string | null;
     server_command?: string | null;
-    details?: DoorChanges | ExtenderChanges | EntranceChanges;
+    details?: DoorChanges | ExtenderChanges | EntranceChanges | FlyingMachineChanges;
 };
 
 /**
@@ -364,7 +365,7 @@ export type BuildDetail = {
     closing_time_approximate?: boolean;
     timing_convention?: TimingConvention | null;
     scaling?: ExpandableSummary | TileableSummary | null;
-    details: DoorDetails | EntranceDetails | ExtenderDetails | GeneralDetails;
+    details: DoorDetails | EntranceDetails | ExtenderDetails | FlyingMachineDetails | GeneralDetails;
     restrictions: {
         [key: string]: Array<string>;
     };
@@ -436,7 +437,7 @@ export type BuildEditReview = {
     closing_time_approximate?: boolean;
     timing_convention?: TimingConvention | null;
     scaling?: ExpandableSummary | TileableSummary | null;
-    details: DoorDetails | EntranceDetails | ExtenderDetails | GeneralDetails;
+    details: DoorDetails | EntranceDetails | ExtenderDetails | FlyingMachineDetails | GeneralDetails;
     restrictions: {
         [key: string]: Array<string>;
     };
@@ -481,7 +482,7 @@ export type BuildIndexingRequest = {
  *
  * What a build is. The rules define records for every kind but `OTHER`.
  */
-export type BuildKind = 'door' | 'entrance' | 'extender' | 'utility' | 'other';
+export type BuildKind = 'door' | 'entrance' | 'extender' | 'utility' | 'flying_machine' | 'other';
 
 /**
  * BuildLastEdit
@@ -606,7 +607,7 @@ export type BuildSpec = {
     server_address?: string | null;
     server_coordinates?: string | null;
     server_command?: string | null;
-    details?: DoorSpec | EntranceSpec | ExtenderSpec | null;
+    details?: DoorSpec | EntranceSpec | ExtenderSpec | FlyingMachineSpec | null;
 };
 
 /**
@@ -1244,7 +1245,7 @@ export type ComplexOpening = {
  *
  * Control types a submission client may render.
  */
-export type ControlKind = 'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'new_community_tags' | 'showcase_tags' | 'links' | 'compatibility' | 'door_expansion' | 'build';
+export type ControlKind = 'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'new_community_tags' | 'showcase_tags' | 'links' | 'compatibility' | 'door_expansion' | 'movement_modes' | 'build';
 
 /**
  * ControlUse
@@ -2621,6 +2622,28 @@ export type FixedForm = {
 };
 
 /**
+ * FlyingMachineChanges
+ */
+export type FlyingMachineChanges = {
+    modes?: Array<MovementMode>;
+};
+
+/**
+ * FlyingMachineDetails
+ */
+export type FlyingMachineDetails = {
+    category?: 'flying_machine';
+    modes: Array<MovementModeDetails>;
+};
+
+/**
+ * FlyingMachineSpec
+ */
+export type FlyingMachineSpec = {
+    modes?: Array<MovementMode>;
+};
+
+/**
  * FormFieldResponse
  */
 export type FormFieldResponse = {
@@ -3279,6 +3302,36 @@ export type MissingDoorFact = 'tile' | 'opening' | 'volume' | 'limits';
 export type MissingFact = {
     build_id: number;
     field: RecordFact;
+};
+
+/**
+ * MovementMode
+ */
+export type MovementMode = {
+    displacement: [
+        number,
+        number,
+        number
+    ];
+    cycle_time: number;
+    push_limit?: number | null;
+    pinhole_size?: number | null;
+};
+
+/**
+ * MovementModeDetails
+ */
+export type MovementModeDetails = {
+    displacement: [
+        number,
+        number,
+        number
+    ];
+    direction: 'horizontal' | 'vertical' | 'diagonal';
+    cycle_time: number;
+    speed: number;
+    push_limit: number | null;
+    pinhole_size: number | null;
 };
 
 /**
@@ -5219,7 +5272,7 @@ export type ReleaseTransition = {
  * RendererCapabilities
  */
 export type RendererCapabilities = {
-    controls: Array<'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links' | 'compatibility' | 'door_expansion' | 'build'>;
+    controls: Array<'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links' | 'compatibility' | 'door_expansion' | 'movement_modes' | 'build'>;
     capability_identifiers: Array<string>;
 };
 
@@ -7071,7 +7124,7 @@ export type ValidationProblemDetail = {
  *
  * Canonical JSON value expected from a field.
  */
-export type ValueKind = 'string' | 'integer' | 'number' | 'boolean' | 'string_list' | 'game_ticks' | 'credit_list' | 'community_tag_list' | 'showcase_tag_list' | 'compatibility' | 'link_list' | 'door_expansion' | 'partial_date';
+export type ValueKind = 'string' | 'integer' | 'number' | 'boolean' | 'string_list' | 'game_ticks' | 'credit_list' | 'community_tag_list' | 'showcase_tag_list' | 'compatibility' | 'link_list' | 'movement_mode_list' | 'door_expansion' | 'partial_date';
 
 /**
  * ValueType

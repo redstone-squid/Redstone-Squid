@@ -13,6 +13,7 @@
       "entrance": "Entrance",
       "extender": "Piston extender",
       "utility": "Utility",
+      "flying_machine": "Flying machine",
       "other": "Other"
     },
     "version_scope": {
@@ -218,6 +219,7 @@
       "entrance": "入口",
       "extender": "活塞伸缩器",
       "utility": "实用装置",
+      "flying_machine": "Flying machine",
       "other": "其他"
     },
     "version_scope": {

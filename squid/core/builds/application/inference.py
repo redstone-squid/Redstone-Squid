@@ -106,7 +106,7 @@ class InferredBuild(BaseModel):
     timing_convention: TimingConvention | None = Field(
         default=None, description="Convention of the reported door timings, when established by the source."
     )
-    build_category: Literal["Piston Door", "Entrance", "Piston Extender", "Utility"] | None = Field(
+    build_category: Literal["Piston Door", "Entrance", "Piston Extender", "Flying Machine", "Utility"] | None = Field(
         description="Category of the whole primary build. A standalone feedtape is Utility; a piston door using one is Piston Door. "
         "Unrelated preceding doors do not establish this build's category. "
         "Terse posts can still describe builds. Null when the mechanism cannot be identified."
@@ -228,6 +228,8 @@ class InferredBuild(BaseModel):
                 return BuildKind.ENTRANCE
             case "Piston Extender":
                 return BuildKind.EXTENDER
+            case "Flying Machine":
+                return BuildKind.FLYING_MACHINE
             case "Utility":
                 return BuildKind.UTILITY
             case None:

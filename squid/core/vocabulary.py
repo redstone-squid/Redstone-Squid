@@ -38,6 +38,7 @@ BUILD_KINDS: Mapping[BuildKind, Text] = {
     BuildKind.ENTRANCE: tr(t"vocabulary-build-kind-entrance = Entrance"),
     BuildKind.EXTENDER: tr(t"vocabulary-build-kind-extender = Piston extender"),
     BuildKind.UTILITY: tr(t"vocabulary-build-kind-utility = Utility"),
+    BuildKind.FLYING_MACHINE: tr(t"vocabulary-build-kind-flying-machine = Flying machine"),
     BuildKind.OTHER: tr(t"vocabulary-build-kind-other = Other"),
 }
 

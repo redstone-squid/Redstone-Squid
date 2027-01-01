@@ -18,6 +18,7 @@ type RendererControl = Literal[
     "links",
     "compatibility",
     "door_expansion",
+    "movement_modes",
     "build",
 ]
 
@@ -42,6 +43,7 @@ RENDERER_CAPABILITIES: Final = (
     "link_list",
     "release_claims",
     "door_expansion",
+    "movement_modes",
     "build",
 )
 RENDERER_CONTROLS: Final[tuple[RendererControl, ...]] = (
@@ -56,5 +58,6 @@ RENDERER_CONTROLS: Final[tuple[RendererControl, ...]] = (
     "links",
     "compatibility",
     "door_expansion",
+    "movement_modes",
     "build",
 )

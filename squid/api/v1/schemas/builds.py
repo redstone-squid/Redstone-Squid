@@ -28,11 +28,12 @@ from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.expansion_evaluation import ExpansionReview, PointStatus
 from squid.core.builds.domain.measurements import DoorMeasurements, EntranceSpec
 from squid.core.builds.history import BuildLastEdit, HistoryActor
-from squid.core.builds.models import Build, Door, Entrance, Extender
+from squid.core.builds.models import Build, Door, Entrance, Extender, FlyingMachine
 from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.records.domain.categories import CategorySearch
 from squid.core.records.domain.holdings import BuildHoldings, MultiSizeHolding, RestrictionGroup
 from squid.core.schematics.domain.doors.detection import DoorCycle
+from squid.core.schematics.domain.flight import FlightDirection
 from squid.core.tags.domain.models import TagLink
 
 
@@ -274,6 +275,31 @@ class GeneralDetails(BaseModel):
     category: Literal["utility", "other"]
 
 
+class MovementModeDetails(BaseModel):
+    """A movement that a flying machine can repeat."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    displacement: tuple[int, int, int]
+    """Blocks moved each cycle along X, Y and Z."""
+    direction: FlightDirection
+    cycle_time: int
+    """Game ticks between repeats."""
+    speed: float
+    """Blocks per second. Diagonal movement counts the blocks along each axis."""
+    push_limit: int | None
+    pinhole_size: int | None
+    """How many cells of a wall across its path must be open for the machine to fit through."""
+
+
+class FlyingMachineDetails(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    category: Literal["flying_machine"] = "flying_machine"
+    modes: list[MovementModeDetails]
+    """Fastest first."""
+
+
 type OpeningAxisSample = Annotated[int, Field(ge=1, le=2**31 - 1)] | None
 
 
@@ -328,7 +354,8 @@ class DoorExpansionReview(BaseModel):
 
 
 type BuildDetails = Annotated[
-    DoorDetails | EntranceDetails | ExtenderDetails | GeneralDetails, Field(discriminator="category")
+    DoorDetails | EntranceDetails | ExtenderDetails | FlyingMachineDetails | GeneralDetails,
+    Field(discriminator="category"),
 ]
 
 
@@ -374,6 +401,20 @@ def _details(build: Build) -> BuildDetails:
                 retraction_time_approximate=build.retraction_time_approximate,
                 extension_reset_time_approximate=build.extension_reset_time_approximate,
                 retraction_reset_time_approximate=build.retraction_reset_time_approximate,
+            )
+        case FlyingMachine():
+            return FlyingMachineDetails(
+                modes=[
+                    MovementModeDetails(
+                        displacement=mode.displacement,
+                        direction=mode.direction,
+                        cycle_time=mode.cycle_time,
+                        speed=mode.speed,
+                        push_limit=mode.push_limit,
+                        pinhole_size=mode.pinhole_size,
+                    )
+                    for mode in build.modes
+                ]
             )
         case _:
             return GeneralDetails(category=cast(Literal["utility", "other"], build.category.value))

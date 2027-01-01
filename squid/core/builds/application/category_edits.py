@@ -6,12 +6,12 @@ from typing import Protocol, Self
 from pydantic import BaseModel, ConfigDict, model_validator
 from pydantic_core import PydanticCustomError
 
-from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges
+from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges, FlyingMachineChanges
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import PreparedBuildEdit
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.application.services import BuildService, category_issues
-from squid.core.builds.domain import BuildSpec
+from squid.core.builds.domain import BuildSpec, FlyingMachineSpec
 from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundError
 from squid.core.builds.models import Build
@@ -33,6 +33,7 @@ class BuildCategoryChange(BaseModel):
     category: BuildKind
     door: DoorChanges | None = None
     extender: ExtenderChanges | None = None
+    flying_machine: FlyingMachineChanges | None = None
 
     @model_validator(mode="after")
     def validate_details(self) -> Self:
@@ -42,12 +43,17 @@ class BuildCategoryChange(BaseModel):
         if self.extender is not None and self.category is not BuildKind.EXTENDER:
             msg = "Extender details must match the selected category."
             raise PydanticCustomError(_INVALID_VALUE, msg)
+        if self.flying_machine is not None and self.category is not BuildKind.FLYING_MACHINE:
+            msg = "Flying machine details must match the selected category."
+            raise PydanticCustomError(_INVALID_VALUE, msg)
         return self
 
     def spec(self, current: Build) -> BuildSpec:
         """The shared facts of `current` with the supplied ones for the new category. Unknown facts stay empty."""
         spec = current.spec().with_category(self.category)
         changes = self.door if self.door is not None else self.extender
+        if self.flying_machine is not None:
+            return replace(spec, details=FlyingMachineSpec(modes=tuple(self.flying_machine.modes)))
         if changes is None:
             return spec
         assert spec.details is not None

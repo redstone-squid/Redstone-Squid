@@ -20,9 +20,14 @@ About one machine in ten has too many start positions or too long a cycle to mea
 seconds we allow. An upload also cannot say how to start the machine, which 3 of 32 sampled machines
 needed. Both stay unmeasured.
 
+- `BuildKind.FLYING_MACHINE` keeps its movements in `flying_machine_modes`. Engine results prefill the
+  submission form but never change a saved build. Speed adds the blocks moved along each axis, as FMDB
+  does, and diagonal machines will rank separately. An edit keeps the row of an unchanged movement, so
+  that a record can point at it.
+
 ## Next
 
-1. Add `BuildKind.FLYING_MACHINE` with a table of movement modes.
+1. Show and edit movements on the website. Until then only Discord can submit a flying machine.
 2. Let a submitter give start steps: use a control, or update or power a block at some tick.
 3. Fly machines in Nucleation too. A flying machine never rests, so its run ends when the blocks
    repeat in another place.

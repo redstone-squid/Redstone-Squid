@@ -5,6 +5,7 @@ from typing import Literal
 from uuid import UUID
 
 from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.domain.spec import FlyingMachineSpec
 from squid.core.builds.form import match_choice
 from squid.core.builds.form.fields import is_empty
 from squid.core.errors import JSONValue
@@ -186,6 +187,14 @@ class SchematicSubmissionInference:
                             "Declared schematic data version; this does not establish version compatibility.",
                         )
                     )
+        if draft.snapshot.category == "flying_machine" and analysis.flight is not None and analysis.flight.modes:
+            candidates.append(
+                SchematicFieldSuggestion(
+                    "movement_modes",
+                    FlyingMachineSpec(modes=analysis.flight.modes).to_answer(),
+                    "Measured by flying the schematic in FMDB's simulators.",
+                )
+            )
         detections, patterns = self.detect(analysis)
         if draft.snapshot.category == "door":
             candidates.extend(

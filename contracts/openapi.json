@@ -70701,6 +70701,16 @@
                 "type": "null"
               }
             ]
+          },
+          "flying_machine": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FlyingMachineChanges"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -70976,6 +70986,9 @@
               },
               {
                 "$ref": "#/components/schemas/EntranceChanges"
+              },
+              {
+                "$ref": "#/components/schemas/FlyingMachineChanges"
               }
             ]
           }
@@ -71185,6 +71198,9 @@
               },
               {
                 "$ref": "#/components/schemas/ExtenderDetails"
+              },
+              {
+                "$ref": "#/components/schemas/FlyingMachineDetails"
               },
               {
                 "$ref": "#/components/schemas/GeneralDetails"
@@ -71654,6 +71670,9 @@
                 "$ref": "#/components/schemas/ExtenderDetails"
               },
               {
+                "$ref": "#/components/schemas/FlyingMachineDetails"
+              },
+              {
                 "$ref": "#/components/schemas/GeneralDetails"
               }
             ]
@@ -71934,6 +71953,7 @@
           "entrance",
           "extender",
           "utility",
+          "flying_machine",
           "other"
         ],
         "title": "BuildKind",
@@ -72551,6 +72571,9 @@
               },
               {
                 "$ref": "#/components/schemas/ExtenderSpec"
+              },
+              {
+                "$ref": "#/components/schemas/FlyingMachineSpec"
               },
               {
                 "type": "null"
@@ -74826,6 +74849,7 @@
           "links",
           "compatibility",
           "door_expansion",
+          "movement_modes",
           "build"
         ],
         "title": "ControlKind",
@@ -79955,6 +79979,54 @@
         "required": [],
         "title": "FixedForm"
       },
+      "FlyingMachineChanges": {
+        "properties": {
+          "modes": {
+            "items": {
+              "$ref": "#/components/schemas/MovementMode"
+            },
+            "type": "array",
+            "maxItems": 100
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "FlyingMachineChanges"
+      },
+      "FlyingMachineDetails": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "const": "flying_machine",
+            "default": "flying_machine"
+          },
+          "modes": {
+            "items": {
+              "$ref": "#/components/schemas/MovementModeDetails"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "modes"
+        ],
+        "title": "FlyingMachineDetails"
+      },
+      "FlyingMachineSpec": {
+        "properties": {
+          "modes": {
+            "items": {
+              "$ref": "#/components/schemas/MovementMode"
+            },
+            "type": "array",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "FlyingMachineSpec"
+      },
       "FormFieldResponse": {
         "properties": {
           "id": {
@@ -82293,6 +82365,115 @@
           "field"
         ],
         "title": "MissingFact"
+      },
+      "MovementMode": {
+        "properties": {
+          "displacement": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "cycle_time": {
+            "type": "integer"
+          },
+          "push_limit": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pinhole_size": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "cycle_time",
+          "displacement"
+        ],
+        "title": "MovementMode"
+      },
+      "MovementModeDetails": {
+        "properties": {
+          "displacement": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "horizontal",
+              "vertical",
+              "diagonal"
+            ]
+          },
+          "cycle_time": {
+            "type": "integer"
+          },
+          "speed": {
+            "type": "number"
+          },
+          "push_limit": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pinhole_size": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "cycle_time",
+          "direction",
+          "displacement",
+          "pinhole_size",
+          "push_limit",
+          "speed"
+        ],
+        "title": "MovementModeDetails"
       },
       "MultiSizeHolding": {
         "properties": {
@@ -89298,6 +89479,7 @@
                 "links",
                 "compatibility",
                 "door_expansion",
+                "movement_modes",
                 "build"
               ]
             },
@@ -95803,6 +95985,7 @@
           "showcase_tag_list",
           "compatibility",
           "link_list",
+          "movement_mode_list",
           "door_expansion",
           "partial_date"
         ],

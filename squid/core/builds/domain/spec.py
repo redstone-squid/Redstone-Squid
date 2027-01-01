@@ -13,6 +13,7 @@ from typing import Annotated, Self
 from urllib.parse import urlsplit
 
 from pydantic import Discriminator, Tag, TypeAdapter
+from pydantic import ValidationError as PydanticValidationError
 
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.door_form import DoorFormKind
@@ -30,6 +31,7 @@ from squid.core.builds.domain.timing import EXTENDER_TIMINGS, TimingConvention
 from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.errors import JSONValue, ValidationError
+from squid.core.schematics.domain.flight import MovementMode
 from squid.core.tags.domain.official import Trait
 from squid.core.tags.official import OFFICIAL_TAGS
 
@@ -139,21 +141,56 @@ class ExtenderSpec:
                 object.__setattr__(self, f"{name}_approximate", False)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FlyingMachineSpec:
+    """The movements a flying machine can repeat, fastest first."""
+
+    modes: tuple[MovementMode, ...] = ()
+
+    def __post_init__(self) -> None:
+        if len({(mode.displacement, mode.cycle_time) for mode in self.modes}) < len(self.modes):
+            msg = "Two movements of a flying machine have the same displacement and cycle."
+            raise ValueError(msg)
+        ordered = sorted(self.modes, key=lambda mode: (-mode.speed, mode.cycle_time, mode.displacement))
+        object.__setattr__(self, "modes", tuple(ordered))
+
+    @classmethod
+    def from_answer(cls, value: JSONValue) -> FlyingMachineSpec:
+        """Read the form's `movement_mode_list` value.
+
+        Raises:
+            ValidationError: `value` is not a list of movements, or two are the same.
+        """
+        try:
+            return _FLYING_MACHINE.validate_python({"modes": value})
+        except PydanticValidationError as error:
+            raise ValidationError(str(error)) from error
+
+    def to_answer(self) -> JSONValue:
+        return _FLYING_MACHINE.dump_python(self, mode="json")["modes"]
+
+
+_FLYING_MACHINE = TypeAdapter(FlyingMachineSpec)
+
+
 def _category_tag(value: object) -> str:
-    # Stored details carry no kind, but only an extender has an extension length and only a
-    # door has an orientation among the entrance fields.
+    # Stored details carry no kind, but only an extender has an extension length, only a flying
+    # machine has modes, and only a door has an orientation among the entrance fields.
     keys = {field.name for field in fields(value)} if is_dataclass(value) else value
     if not isinstance(keys, set | dict):
         return "door"
     if "extension_length" in keys:
         return "extender"
+    if "modes" in keys:
+        return "flying_machine"
     return "door" if "orientation" in keys else "entrance"
 
 
 type CategorySpec = Annotated[
     Annotated[DoorSpec, Tag("door")]
     | Annotated[EntranceSpec, Tag("entrance")]
-    | Annotated[ExtenderSpec, Tag("extender")],
+    | Annotated[ExtenderSpec, Tag("extender")]
+    | Annotated[FlyingMachineSpec, Tag("flying_machine")],
     Discriminator(_category_tag),
 ]
 
@@ -306,6 +343,10 @@ class BuildSpec:
     def extender(self) -> ExtenderSpec | None:
         return self.details if isinstance(self.details, ExtenderSpec) else None
 
+    @property
+    def flying_machine(self) -> FlyingMachineSpec | None:
+        return self.details if isinstance(self.details, FlyingMachineSpec) else None
+
     @classmethod
     def from_json(cls, value: object) -> Self:
         """Decode a spec stored by `to_json`."""
@@ -335,7 +376,9 @@ def _is_trapdoor(name: str) -> bool:
     return (tag := OFFICIAL_TAGS.named(name)) is not None and tag.has(Trait.TRAPDOOR)
 
 
-def _details_type(category: BuildKind | None) -> type[EntranceSpec] | type[ExtenderSpec] | None:
+def _details_type(
+    category: BuildKind | None,
+) -> type[EntranceSpec] | type[ExtenderSpec] | type[FlyingMachineSpec] | None:
     match category:
         case BuildKind.DOOR:
             return DoorSpec
@@ -343,6 +386,8 @@ def _details_type(category: BuildKind | None) -> type[EntranceSpec] | type[Exten
             return EntranceSpec
         case BuildKind.EXTENDER:
             return ExtenderSpec
+        case BuildKind.FLYING_MACHINE:
+            return FlyingMachineSpec
         case _:
             return None
 

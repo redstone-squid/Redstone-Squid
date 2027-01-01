@@ -2,14 +2,17 @@
 
 import re
 from collections import defaultdict
+from collections.abc import Sequence
+from math import gcd
 
 from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.expansion_titles import OpeningTitle
 from squid.core.builds.domain.measurements import Dimensions
-from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild, Utility
+from squid.core.builds.models import Build, Door, Entrance, Extender, FlyingMachine, OtherBuild, Utility
 from squid.core.catalogue.domain import DoorCategory, ExtenderCategory, FormattedTitle, RulesTitleFormatter, TitleTag
 from squid.core.catalogue.domain.titles import TitleTerm
+from squid.core.schematics.domain.flight import MovementMode
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.domain.official import Expansion
 from squid.core.tags.official import OFFICIAL_TAGS
@@ -99,6 +102,15 @@ def format_build_category(build: Build) -> FormattedTitle:
                     miscellaneous_restrictions=miscellaneous,
                 )
             )
+        case FlyingMachine():
+            return formatter.format_generic(
+                _flying_machine_noun(build.modes),
+                wiring=wiring,
+                animated=tuple(terms["animated_restrictions"]),
+                patterns=patterns,
+                components=components,
+                miscellaneous=miscellaneous,
+            )
         case Utility() | Entrance() | OtherBuild():
             return formatter.format_generic(
                 None if patterns and isinstance(build, Entrance | Utility) else build.category.value.capitalize(),
@@ -114,6 +126,21 @@ def format_build_category(build: Build) -> FormattedTitle:
         case _:
             msg = f"Title grammar does not support {build.category or 'uncategorized builds'}."
             raise NotImplementedError(msg)
+
+
+def _flying_machine_noun(modes: Sequence[MovementMode]) -> str:
+    """Such as `2-way Horizontal Flying Machine 5 b/s`. The speed is the fastest mode's."""
+    if not modes:
+        return "Flying Machine"
+    directions = {mode.direction.capitalize() for mode in modes}
+    ways = len({tuple(step // gcd(*mode.displacement) for step in mode.displacement) for mode in modes})
+    return " ".join(
+        (
+            *((f"{ways}-way",) if ways > 1 else ()),
+            *(directions if len(directions) == 1 else ()),
+            f"Flying Machine {max(mode.speed for mode in modes):.3g} b/s",
+        )
+    )
 
 
 def _opening_size(opening: Dimensions) -> str:

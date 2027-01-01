@@ -10,6 +10,7 @@ DECLARE
     extender_count integer;
     utility_count integer;
     entrance_count integer;
+    flying_machine_count integer;
     other_count integer;
 BEGIN
     -- Each build has exactly one row in the subtype table named by its category, which is what
@@ -39,24 +40,27 @@ BEGIN
             (SELECT count(*) FROM public.extenders WHERE build_id = target_id),
             (SELECT count(*) FROM public.utilities WHERE build_id = target_id),
             (SELECT count(*) FROM public.entrances WHERE build_id = target_id),
+            (SELECT count(*) FROM public.flying_machines WHERE build_id = target_id),
             (SELECT count(*) FROM public.other_builds WHERE build_id = target_id)
-        INTO door_count, extender_count, utility_count, entrance_count, other_count;
+        INTO door_count, extender_count, utility_count, entrance_count, flying_machine_count, other_count;
 
         expected_table := CASE build_category
             WHEN 'door' THEN 'doors'
             WHEN 'extender' THEN 'extenders'
             WHEN 'utility' THEN 'utilities'
             WHEN 'entrance' THEN 'entrances'
+            WHEN 'flying_machine' THEN 'flying_machines'
             WHEN 'other' THEN 'other_builds'
         END;
 
         IF NOT (
-            door_count + extender_count + utility_count + entrance_count + other_count = CASE WHEN build_category = 'door' THEN 2 ELSE 1 END
+            door_count + extender_count + utility_count + entrance_count + flying_machine_count + other_count = CASE WHEN build_category = 'door' THEN 2 ELSE 1 END
             AND CASE expected_table
                 WHEN 'doors' THEN door_count
                 WHEN 'extenders' THEN extender_count
                 WHEN 'utilities' THEN utility_count
                 WHEN 'entrances' THEN entrance_count
+                WHEN 'flying_machines' THEN flying_machine_count
                 WHEN 'other_builds' THEN other_count
             END = 1
         ) THEN
@@ -64,9 +68,9 @@ BEGIN
                 ERRCODE = 'check_violation',
                 MESSAGE = format(
                     'build %s category %s has subtype counts doors=%s, extenders=%s, utilities=%s, '
-                    'entrances=%s, other_builds=%s',
+                    'entrances=%s, flying_machines=%s, other_builds=%s',
                     target_id, build_category, door_count, extender_count, utility_count, entrance_count,
-                    other_count
+                    flying_machine_count, other_count
                 ),
                 SCHEMA = 'public',
                 TABLE = 'builds',
