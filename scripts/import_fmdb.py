@@ -22,6 +22,7 @@ from dataclasses import dataclass, replace
 from itertools import groupby
 from pathlib import Path
 from typing import Self
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
@@ -59,6 +60,7 @@ FIRST_RELEASES = {
     "1.15+": "1.15.0",
 }
 """The first release with every block in the machine, which is all that FMDB's "assumed version" means."""
+FMDB_HOST = "flying-machine-db.vercel.app"
 ENGINE_RELEASES = ("1.8.9", "1.12.2", "1.15.2", "26.3.0")
 """The releases that FMDB's engines imitate."""
 
@@ -171,6 +173,13 @@ class FmdbMachine(FmdbRecord):
         link = MediaLink.guess(self.source_url) if self.source_url else None
         return link if link is not None and link.media_type == "video" else None
 
+    @property
+    def completion_evidence(self) -> str | None:
+        """The message or post that dates the machine. FMDB's own pages are left out, as every build links to one."""
+        if not self.source_url or self.video is not None or urlsplit(self.source_url).hostname == FMDB_HOST:
+            return None
+        return self.source_url
+
     def flight(self) -> FlightDetection | None:
         """What FMDB's engines saw, or None for the machines that were measured by hand."""
         if not self.engine_results:
@@ -197,6 +206,7 @@ class FmdbMachine(FmdbRecord):
                 or (Credit(who=NoOne(CreditKind.UNKNOWN)),),
                 links=(self.video,) if self.video is not None else (),
                 completion_time=str(CompletionDate(created.year, created.month, created.day)) if created else None,
+                completion_evidence=self.completion_evidence,
                 details=FlyingMachineSpec(modes=tuple(mode.to_mode() for mode in self.modes)),
             )
         )
@@ -275,9 +285,15 @@ def report(machines: list[FmdbMachine]) -> Iterator[str]:
         if (reading := unclear.get(machine.id)) is not None:
             imported = str(reading.spec.java) or "Java, versions unknown"
             yield f"| FM-{machine.id} | {machine.first_version} | {imported} | {reading.doubt} |"
-    others = [machine for machine in machines if machine.source_url and machine.video is None]
-    yield f"\n## Sources that are not videos ({len(others)})\n"
-    yield from (f"- FM-{machine.id}: {machine.source_url}" for machine in others)
+    evidence = [machine for machine in machines if machine.completion_evidence]
+    own_pages = [
+        machine
+        for machine in machines
+        if machine.source_url and machine.video is None and not machine.completion_evidence
+    ]
+    for label, sources in (("Sources saved as completion evidence", evidence), ("Sources left out", own_pages)):
+        yield f"\n## {label} ({len(sources)})\n"
+        yield from (f"- FM-{machine.id}: {machine.source_url}" for machine in sources)
     for label, missing in (
         ("No designer", [machine.id for machine in machines if not machine.designers]),
         ("No date", [machine.id for machine in machines if machine.creation_date is None]),
