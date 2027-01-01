@@ -11,6 +11,7 @@ export type PostFile = {
   /** Only a ready file can be published on a build. */
   state: IssueAttachment["state"];
   src: string;
+  candidates: number[];
   build: number;
   revision: number;
 };
@@ -31,22 +32,26 @@ export const fileField = (identity: string) => `file-${identity}`;
 export const reasonField = (identity: string) => `reason-${identity}`;
 
 /** Each file the builds of a post share, once. */
-export const postFiles = (issues: CatalogueIssue[]): PostFile[] =>
-  new Map(
-    issues.flatMap(({ id, revision, attachments }) =>
-      attachments.map(({ identity, filename, mime, state }, index): [string, PostFile] => [
+export function postFiles(issues: CatalogueIssue[]): PostFile[] {
+  const files = new Map<string, PostFile>();
+  for (const { id, revision, attachments } of issues) {
+    for (const [index, { identity, filename, mime, state }] of attachments.entries()) {
+      const existing = files.get(identity);
+      if (existing) {
+        existing.candidates.push(id);
+        continue;
+      }
+      files.set(identity, {
         identity,
-        {
-          identity,
-          filename,
-          mime,
-          state,
-          src: originalFileRoute.href({ query: { build: id, index, revision } }),
-          build: id,
-          revision,
-        },
-      ]),
-    ),
-  )
-    .values()
-    .toArray();
+        filename,
+        mime,
+        state,
+        src: originalFileRoute.href({ query: { build: id, index, revision } }),
+        candidates: [id],
+        build: id,
+        revision,
+      });
+    }
+  }
+  return files.values().toArray();
+}

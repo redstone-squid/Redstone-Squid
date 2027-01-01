@@ -150,7 +150,7 @@ function refused(caught: unknown, form: PostedForm): Failure {
   if (error.status === 401) throw error;
   return {
     message:
-      (error.status === 409 && !error.problem) || error.status === 412
+      (error.status === 409 && !error.problem) || error.conflict
         ? m.workspaceStale()
         : errorMessage(error),
     status: error.status,
@@ -161,10 +161,12 @@ function refused(caught: unknown, form: PostedForm): Failure {
 /** What the files posted for each build decide: publish it there, or say why not. */
 function sortedFiles(issues: CatalogueIssue[], form: PostedForm): ReviewPatch[] {
   const assigned = new Map(
-    postFiles(issues).map(({ identity }) => [
-      identity,
-      form.texts(fileField(identity)).map(Number),
-    ]),
+    postFiles(issues).map(({ identity, candidates }) => {
+      const selected = form.texts(fileField(identity)).map(Number);
+      if (selected.some((id) => id !== NEW_BUILD && !candidates.includes(id)))
+        throw new ApiError(409);
+      return [identity, selected] as const;
+    }),
   );
   return issues.flatMap(({ id, revision, attachments }) => {
     const assign: string[] = [];
@@ -203,7 +205,7 @@ export async function loadFiles(context: Context) {
             candidate.builds.length === ids.length &&
             candidate.builds.every((id, i) => id === ids[i]),
         ) + 1;
-  const current = position || Math.min(page, Math.max(groups.length, 1));
+  const current = position === 0 ? Math.min(page, Math.max(groups.length, 1)) : position;
   const beyond = cleanup.beyond(groups.length);
   if (!form && beyond) return beyond;
   const group = groups[current - 1];
@@ -249,7 +251,8 @@ export async function loadFiles(context: Context) {
       }
       // The boxes were ticked against these revisions, and the queue may have moved since.
       const shown = issues.map(({ id, revision }) => `${id}:${revision}`);
-      if (!position || !shown.length || posted.join() !== shown.join()) throw new ApiError(409);
+      if (position === 0 || shown.length === 0 || posted.join() !== shown.join())
+        throw new ApiError(409);
       const changes = sortedFiles(issues, form);
       const split = issues.find(({ id }) => String(id) === form.text("split"));
       // The draft comes first: it can only take files while they are unsorted.
@@ -275,7 +278,7 @@ export async function loadFiles(context: Context) {
             );
       if (changes.length === 0 && draft !== undefined)
         return context.redirect(at(current, { draft: draft.draft_id }), 303);
-      if (changes.length === 0) return context.redirect(cleanup.at(page + 1), 303);
+      if (changes.length === 0) throw new ApiError(400);
       const receipt = await save(client, writes, changes);
       // A post leaves the queue once every file is sorted, which brings the next one here.
       const decided = changes.reduce(

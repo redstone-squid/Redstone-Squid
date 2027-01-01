@@ -32,6 +32,7 @@
       mime: "image/webp",
       state: identity === "one" ? ("ready" as const) : ("processing" as const),
       src: "/fixtures/copper-door.svg",
+      candidates: [1, 2],
       build: 1,
       revision: 1,
     }))}

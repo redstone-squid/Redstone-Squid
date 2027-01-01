@@ -56,10 +56,12 @@
   const choices = $state(
     untrack(() =>
       Object.fromEntries(
-        files.map(({ identity }) => [
+        files.map(({ identity, candidates }) => [
           identity,
           {
-            builds: (chosen[fileField(identity)] ?? []).map(Number),
+            builds: (chosen[fileField(identity)] ?? [])
+              .map(Number)
+              .filter((id) => id === NEW_BUILD || candidates.includes(id)),
             reason: chosen[reasonField(identity)]?.[0] ?? "",
           },
         ]),
@@ -205,7 +207,7 @@
                     label={hydrated
                       ? buildTitle(build)
                       : m.filesOnBuild({ number: index + 1, build: buildTitle(build) })}
-                    disabled={item.state !== "ready"}
+                    disabled={item.state !== "ready" || !item.candidates.includes(build.id)}
                     checked={choices[item.identity]?.builds.includes(build.id) ?? false}
                     onchange={({ currentTarget }) =>
                       toggle(item.identity, build.id, currentTarget.checked)}
@@ -286,8 +288,13 @@
         >
       </Layout>
       <Layout pattern="cluster" gap="sm">
-        <Button type="submit" name="action" value="save" variant="primary" size="sm"
-          >{m.workspaceSave()}</Button
+        <Button
+          type="submit"
+          disabled={hydrated && left === files.length && !original}
+          name="action"
+          value="save"
+          variant="primary"
+          size="sm">{m.workspaceSave()}</Button
         >
         {#if hydrated}<span role="status"
             ><Text as="span" size="sm" tone="muted"
