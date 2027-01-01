@@ -18,7 +18,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from whenever import Instant
 
 from squid.core.persistence.base import Base
@@ -206,8 +206,9 @@ class BuildSchematic(Base, kw_only=True):
 
     lattice: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True), default=None)
     """The highest-coverage repeating unit cell found, if the build has one."""
-    door_cycle: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True), default=None)
-    """Simulated door timing and the control uses behind it. It never changes the build's declared timing."""
+    simulations: Mapped[list[SchematicSimulation]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, lazy="selectin", default_factory=list, repr=False
+    )
 
     visibility: Mapped[str] = mapped_column(
         Text,
@@ -244,6 +245,28 @@ class BuildSchematic(Base, kw_only=True):
         InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now
     )
     """When the file was first attached to this build; reanalysis leaves it unchanged."""
+
+
+class SchematicSimulation(Base, kw_only=True):
+    """What one engine observed when it ran an attached schematic. It never changes what the build declares."""
+
+    __tablename__ = "schematic_simulations"
+    __table_args__ = (CheckConstraint("kind IN ('door')", name="schematic_simulations_kind_check"),)
+
+    schematic_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("build_schematics.id", name="schematic_simulations_schematic_id_fkey", ondelete="CASCADE"),
+        primary_key=True,
+        init=False,
+    )
+    kind: Mapped[str] = mapped_column(Text, primary_key=True)
+    """What the run was read as, which decides the shape of `result`."""
+    engine: Mapped[str] = mapped_column(Text, primary_key=True)
+    """The simulator, such as `nucleation`. Each keeps its own result, so they can be compared."""
+    engine_version: Mapped[str] = mapped_column(Text, nullable=False)
+    """The simulator's release, written like `build_schematics.analyzer_version`."""
+    result: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
+    """For a door, its timing and the control uses that reproduce it."""
 
 
 class SchematicPreviewObject(Base, kw_only=True):

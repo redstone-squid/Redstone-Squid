@@ -171,7 +171,7 @@ class SchematicRepository(Protocol):
         """Shortlist schematics of comparable size for pairwise near-duplicate ranking."""
         ...
 
-    async def record_door_cycle(self, schematic_id: int, cycle: DoorCycle) -> None:
+    async def record_door_cycle(self, schematic_id: int, cycle: DoorCycle, *, engine_version: str) -> None:
         """Replace one attachment's simulated door timing."""
         ...
 

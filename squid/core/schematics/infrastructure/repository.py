@@ -20,7 +20,7 @@ from squid.core.schematics.domain.models import (
 )
 from squid.core.schematics.infrastructure.mapping import door_cycle_to_json, to_row_values, to_stored_schematic
 from squid.core.schematics.infrastructure.preview_publisher import PostgresSchematicPreviewRepository
-from squid.core.schematics.models import BuildSchematic, SchematicFile
+from squid.core.schematics.models import BuildSchematic, SchematicFile, SchematicSimulation
 
 _FINGERPRINT_COLUMNS = {
     FingerprintPreset.STRUCTURAL: BuildSchematic.fingerprint_structural,
@@ -109,10 +109,11 @@ class PostgresSchematicRepository:
                 .values(is_primary=False)
             )
         schematic_id = await session.scalar(statement)
+        assert schematic_id is not None
+        await self._record_analyzed_door(schematic_id, analysis)
         if primary:
             await self._previews.featured_attachment_changed(build_id)
         await session.flush()
-        assert schematic_id is not None
         return schematic_id
 
     async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]:
@@ -175,6 +176,7 @@ class PostgresSchematicRepository:
                 redrawn.append(row.build_id)
             for column, value in to_row_values(analysis).items():
                 setattr(row, column, value)
+            await self._record_analyzed_door(row.id, analysis)
         await session.flush()
         for build_id in redrawn:
             await self._previews.queue_render(build_id)
@@ -279,12 +281,21 @@ class PostgresSchematicRepository:
         )
         return await self._fetch(statement.order_by(func.abs(BuildSchematic.block_count - blocks)).limit(limit))
 
-    async def record_door_cycle(self, schematic_id: int, cycle: DoorCycle) -> None:
-        session = self._active_session()
-        await session.execute(
-            update(BuildSchematic).where(BuildSchematic.id == schematic_id).values(door_cycle=door_cycle_to_json(cycle))
+    async def record_door_cycle(self, schematic_id: int, cycle: DoorCycle, *, engine_version: str) -> None:
+        measured = {"engine_version": engine_version, "result": door_cycle_to_json(cycle)}
+        await self._active_session().execute(
+            insert(SchematicSimulation)
+            .values(schematic_id=schematic_id, kind="door", engine="nucleation", **measured)
+            .on_conflict_do_update(
+                index_elements=[SchematicSimulation.schematic_id, SchematicSimulation.kind, SchematicSimulation.engine],
+                set_=measured,
+            )
         )
-        await session.flush()
+
+    async def _record_analyzed_door(self, schematic_id: int, analysis: SchematicAnalysis) -> None:
+        """Store the door timing of an analysis. Without one, keep the timing of a control that someone chose."""
+        if analysis.door is not None and analysis.door.cycle is not None:
+            await self.record_door_cycle(schematic_id, analysis.door.cycle, engine_version=analysis.analyzer_version)
 
     @staticmethod
     def _joined() -> Select[BuildSchematic, str, int]:

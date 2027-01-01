@@ -58,7 +58,7 @@ class SchematicMetadataRepository(Protocol):
     async def find_metric_neighbours(
         self, metrics: SchematicMetrics, *, tolerance: float, limit: int = 25, scope: DuplicateScope = ALL_BUILDS
     ) -> list[StoredSchematic]: ...
-    async def record_door_cycle(self, schematic_id: int, cycle: DoorCycle) -> None: ...
+    async def record_door_cycle(self, schematic_id: int, cycle: DoorCycle, *, engine_version: str) -> None: ...
 
 
 class SchematicStorageService:
@@ -208,9 +208,9 @@ class SchematicStorageService:
                 metrics, tolerance=tolerance, limit=limit, scope=scope
             )
 
-    async def record_door_cycle(self, schematic_id: int, cycle: DoorCycle) -> None:
+    async def record_door_cycle(self, schematic_id: int, cycle: DoorCycle, *, engine_version: str) -> None:
         async with self._uow_factory() as uow:
-            await uow.schematic_metadata.record_door_cycle(schematic_id, cycle)
+            await uow.schematic_metadata.record_door_cycle(schematic_id, cycle, engine_version=engine_version)
             await uow.commit()
 
 

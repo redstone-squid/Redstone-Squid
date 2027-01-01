@@ -1684,6 +1684,7 @@ export type DoorDetection = {
     candidates?: Array<DoorCandidate>;
     reason?: string;
     cycle?: DoorCycle | null;
+    engine_version?: string;
 };
 
 /**

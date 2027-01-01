@@ -154,6 +154,8 @@ class DoorDetection:
     reason: str = ""
     cycle: DoorCycle | None = None
     """Missing when the door could not be opened and closed by one control."""
+    engine_version: str = ""
+    """The engine release that measured `cycle`, or empty without one."""
 
 
 def detect_cycle(initial: World, actuated: World, returned: World, full_blocks: Set[str]) -> DoorDetection:

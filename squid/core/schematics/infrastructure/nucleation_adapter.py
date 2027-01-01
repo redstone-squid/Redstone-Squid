@@ -403,7 +403,8 @@ def detect_door(data: bytes, *, source_format: SchematicFormat, control: Vector3
     repeats = all(initial.get(p) == returned.get(p) for hall in door.candidates for p in hall.interior)
     if audit.missing_total or not all(movements) or not repeats:
         return door
-    return replace(door, cycle=DoorCycle.measure((uses[0], uses[1]), (movements[0], movements[1]), door.candidates))
+    cycle = DoorCycle.measure((uses[0], uses[1]), (movements[0], movements[1]), door.candidates)
+    return replace(door, cycle=cycle, engine_version=analyzer_version())
 
 
 def autostack(data: bytes, *, lattice: AutostackLattice, counts: tuple[int, ...]) -> bytes:

@@ -3003,7 +3003,6 @@ CREATE TABLE public.build_schematics (
     withdrawn_at timestamp with time zone,
     uploaded_by_account_id integer,
     block_counts jsonb,
-    door_cycle jsonb,
     CONSTRAINT build_schematics_block_count_check CHECK ((block_count <= bounding_volume)),
     CONSTRAINT build_schematics_bounding_volume_check CHECK ((bounding_volume = (((width)::bigint * height) * length))),
     CONSTRAINT build_schematics_license_check CHECK (((license_code IS NULL) OR (license_code = ANY (ARRAY['cc_by_4_0'::text, 'cc_by_nc_4_0'::text, 'cc0_1_0'::text, 'all_rights_reserved'::text])))),
@@ -3178,13 +3177,6 @@ COMMENT ON COLUMN public.build_schematics.uploaded_by_account_id IS 'Account tha
 --
 
 COMMENT ON COLUMN public.build_schematics.block_counts IS 'Non-air blocks per block state, or None for attachments analyzed before counts were stored.';
-
-
---
--- Name: COLUMN build_schematics.door_cycle; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.build_schematics.door_cycle IS 'Simulated door timing and the control uses behind it. It never changes the build''s declared timing.';
 
 
 --
@@ -7013,6 +7005,55 @@ ALTER SEQUENCE public.schematic_renders_id_seq OWNED BY public.schematic_renders
 
 
 --
+-- Name: schematic_simulations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.schematic_simulations (
+    schematic_id bigint NOT NULL,
+    kind text NOT NULL,
+    engine text NOT NULL,
+    engine_version text NOT NULL,
+    result jsonb NOT NULL,
+    CONSTRAINT schematic_simulations_kind_check CHECK ((kind = 'door'::text))
+);
+
+
+--
+-- Name: TABLE schematic_simulations; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.schematic_simulations IS 'What one engine observed when it ran an attached schematic. It never changes what the build declares.';
+
+
+--
+-- Name: COLUMN schematic_simulations.kind; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.schematic_simulations.kind IS 'What the run was read as, which decides the shape of `result`.';
+
+
+--
+-- Name: COLUMN schematic_simulations.engine; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.schematic_simulations.engine IS 'The simulator, such as `nucleation`. Each keeps its own result, so they can be compared.';
+
+
+--
+-- Name: COLUMN schematic_simulations.engine_version; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.schematic_simulations.engine_version IS 'The simulator''s release, written like `build_schematics.analyzer_version`.';
+
+
+--
+-- Name: COLUMN schematic_simulations.result; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.schematic_simulations.result IS 'For a door, its timing and the control uses that reproduce it.';
+
+
+--
 -- Name: search_document_contents; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -10017,6 +10058,14 @@ ALTER TABLE ONLY public.schematic_renders
 
 ALTER TABLE ONLY public.schematic_renders
     ADD CONSTRAINT schematic_renders_schematic_recipe_key UNIQUE (build_schematic_id, recipe_hash);
+
+
+--
+-- Name: schematic_simulations schematic_simulations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.schematic_simulations
+    ADD CONSTRAINT schematic_simulations_pkey PRIMARY KEY (schematic_id, kind, engine);
 
 
 --
@@ -14258,6 +14307,14 @@ ALTER TABLE ONLY public.schematic_renders
 
 ALTER TABLE ONLY public.schematic_renders
     ADD CONSTRAINT schematic_renders_object_key_fkey FOREIGN KEY (object_key) REFERENCES public.schematic_preview_objects(object_key) ON DELETE RESTRICT;
+
+
+--
+-- Name: schematic_simulations schematic_simulations_schematic_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.schematic_simulations
+    ADD CONSTRAINT schematic_simulations_schematic_id_fkey FOREIGN KEY (schematic_id) REFERENCES public.build_schematics(id) ON DELETE CASCADE;
 
 
 --

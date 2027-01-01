@@ -35,7 +35,6 @@ CREATE TABLE public.build_schematics (
     withdrawn_at timestamp with time zone,
     uploaded_by_account_id integer,
     block_counts jsonb,
-    door_cycle jsonb,
     CONSTRAINT build_schematics_block_count_check CHECK ((block_count <= bounding_volume)),
     CONSTRAINT build_schematics_bounding_volume_check CHECK ((bounding_volume = (((width)::bigint * height) * length))),
     CONSTRAINT build_schematics_license_check CHECK (((license_code IS NULL) OR (license_code = ANY (ARRAY['cc_by_4_0'::text, 'cc_by_nc_4_0'::text, 'cc0_1_0'::text, 'all_rights_reserved'::text])))),
@@ -100,8 +99,6 @@ COMMENT ON COLUMN public.build_schematics.visibility IS 'Explicit download choic
 COMMENT ON COLUMN public.build_schematics.uploaded_by_account_id IS 'Account that supplied the file, which can differ from the account attesting publication rights.';
 
 COMMENT ON COLUMN public.build_schematics.block_counts IS 'Non-air blocks per block state, or None for attachments analyzed before counts were stored.';
-
-COMMENT ON COLUMN public.build_schematics.door_cycle IS 'Simulated door timing and the control uses behind it. It never changes the build''s declared timing.';
 
 ALTER TABLE ONLY public.build_schematics ALTER COLUMN id SET DEFAULT nextval('public.build_schematics_id_seq'::regclass);
 

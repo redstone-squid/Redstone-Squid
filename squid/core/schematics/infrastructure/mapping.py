@@ -32,14 +32,9 @@ def door_cycle_to_json(cycle: DoorCycle) -> dict[str, Any]:
 
 
 def to_row_values(analysis: SchematicAnalysis) -> dict[str, Any]:
-    """Flatten an analysis into the denormalised columns of `build_schematics`.
-
-    An analysis that could not time the door leaves `door_cycle` out, so an update keeps the timing
-    of a control that someone chose.
-    """
+    """Flatten an analysis into the denormalised columns of `build_schematics`."""
     metrics = analysis.metrics
     fingerprints = analysis.fingerprints
-    cycle = analysis.door.cycle if analysis.door is not None else None
     return {
         "width": metrics.dimensions.width,
         "height": metrics.dimensions.height,
@@ -64,7 +59,7 @@ def to_row_values(analysis: SchematicAnalysis) -> dict[str, Any]:
         "analyzer_version": analysis.analyzer_version,
         "analysis_schema_version": analysis.analysis_schema_version,
         "lattice": _lattice_to_json(analysis.lattice),
-    } | ({} if cycle is None else {"door_cycle": door_cycle_to_json(cycle)})
+    }
 
 
 def to_stored_schematic(row: BuildSchematic, *, source_format: str, byte_size: int) -> StoredSchematic:
@@ -135,7 +130,9 @@ def _to_stored_schematic(row: BuildSchematic, *, source_format: str, byte_size: 
             analysis_schema_version=row.analysis_schema_version,
             lattice=_lattice_from_json(row.lattice),
         ),
-        door_cycle=None if row.door_cycle is None else _DOOR_CYCLE.validate_python(row.door_cycle),
+        door_cycle=next(
+            (_DOOR_CYCLE.validate_python(run.result) for run in row.simulations if run.kind == "door"), None
+        ),
     )
 
 

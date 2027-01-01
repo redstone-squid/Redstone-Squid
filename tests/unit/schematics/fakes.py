@@ -334,7 +334,8 @@ class FakeSchematicStore(ActorBound):
         del older_than, limit
         return 0
 
-    async def record_door_cycle(self, schematic_id: int, cycle: DoorCycle) -> None:
+    async def record_door_cycle(self, schematic_id: int, cycle: DoorCycle, *, engine_version: str) -> None:
+        del engine_version
         self.door_cycles[schematic_id] = cycle
 
 

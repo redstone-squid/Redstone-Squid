@@ -347,7 +347,7 @@ async def test_a_door_timing_survives_an_analysis_that_cannot_time_the_door(
     schematic_id = await worker.record_analysis(1, digest, make_analysis(), primary=True)
     cycle = DoorCycle((ControlUse(0, (7, 3, 0)), ControlUse(9, (7, 3, 0))), opening_time=6, closing_time=7)
 
-    await worker.record_door_cycle(schematic_id, cycle)
+    await worker.record_door_cycle(schematic_id, cycle, engine_version="nucleation-test")
     await worker.record_analysis(1, digest, make_analysis(), primary=True)
 
     stored = await worker.get_featured(1)

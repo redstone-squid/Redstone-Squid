@@ -629,7 +629,7 @@ class SchematicService:
                 end_user_action=tr(t"schematics-door-not-timed-action = Try another lever or button."),
                 developer_action=door.reason,
             )
-        await self._store.record_door_cycle(stored.id, door.cycle)
+        await self._store.record_door_cycle(stored.id, door.cycle, engine_version=door.engine_version)
         return door.cycle
 
     def _vet(self, data: bytes, *, filename: str) -> SchematicFormat:

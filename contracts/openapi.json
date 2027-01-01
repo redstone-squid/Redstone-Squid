@@ -76312,6 +76312,10 @@
                 "type": "null"
               }
             ]
+          },
+          "engine_version": {
+            "type": "string",
+            "default": ""
           }
         },
         "type": "object",
