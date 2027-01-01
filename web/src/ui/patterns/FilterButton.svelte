@@ -29,8 +29,11 @@
     /** Room for a grid or two columns of fields. */
     wide?: boolean;
     folded?: boolean;
-    /** Drawn as the last choice of a `SegmentedControl`, whose other choices replace it. */
-    segment?: boolean;
+    /**
+     * `box` suits a named `FilterRow`. `segment` is the last choice of a `SegmentedControl`,
+     * whose other choices replace it.
+     */
+    shape?: "pill" | "box" | "segment";
     onopen?: () => void;
     children: Snippet;
   };
@@ -43,7 +46,7 @@
     labels,
     wide = false,
     folded = false,
-    segment = false,
+    shape = "pill",
     onopen,
     children,
   }: Props = $props();
@@ -55,10 +58,10 @@
   data-folded={folded && !active ? "" : undefined}
   class={cn(
     "inline-flex max-w-full min-w-0 items-center text-sm",
-    segment
+    shape === "segment"
       ? ["rounded-xs", active ? "forced-highlight bg-selected" : "text-fg-muted"]
       : [
-          "rounded-full border",
+          shape === "box" ? "rounded-sm border" : "rounded-full border",
           active
             ? "border-accent forced-highlight bg-accent-soft"
             : muted
@@ -72,7 +75,8 @@
     popovertarget={id}
     class={cn(
       "relative flex min-w-0 cursor-pointer items-center gap-1.5 ps-3 hover:text-fg pointer-coarse:hit-area",
-      segment ? "min-h-7.5 rounded-xs" : "min-h-control-sm rounded-full",
+      shape === "segment" ? "min-h-7.5 rounded-xs" : "min-h-control-sm",
+      shape === "box" ? "rounded-sm" : shape === "pill" && "rounded-full",
       "focus-visible:outline-3 focus-visible:outline-focus",
       clearable ? "pe-1" : "pe-2.5",
     )}

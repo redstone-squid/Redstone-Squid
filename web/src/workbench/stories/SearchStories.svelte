@@ -12,7 +12,6 @@
   import OtherCatalogues from "@/features/catalogue/OtherCatalogues.svelte";
   import BuildScopePicker from "@/features/catalogue/builds/BuildScopePicker.svelte";
   import LinkPreviewCard from "@/features/catalogue/link-previews/LinkPreviewCard.svelte";
-  import PopularFilters from "@/features/catalogue/records/PopularFilters.svelte";
   import RecordCriterionPicker from "@/features/catalogue/records/RecordCriterionPicker.svelte";
   import RecordScopePicker from "@/features/catalogue/records/RecordScopePicker.svelte";
   import BaselineHint from "@/features/catalogue/search/BaselineHint.svelte";
@@ -119,10 +118,6 @@
     state={doorRecords}
     criteria={["smallest", "fastest", "first", "frontier"]}
   />
-</Story>
-
-<Story name="PopularFilters" source="features/catalogue/records/PopularFilters.svelte">
-  <PopularFilters url={listing} filters={doorRecords} />
 </Story>
 
 <Story

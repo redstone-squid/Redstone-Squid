@@ -8,17 +8,19 @@
   import { pageQueryClient } from "@/ui/lib/query-client";
   import FilterBar from "@/ui/patterns/FilterBar.svelte";
   import CatalogueFilterFields from "@/features/catalogue/filters/CatalogueFilterFields.svelte";
-  import PopularFilters from "./PopularFilters.svelte";
   import {
     hasRecordFilters,
     readRecordsState,
     recordsFilterQuery,
+    recordsRoute,
+    restrictionQuery,
     type RecordsState,
   } from "./records-route";
 
   /**
    * The records listing's search, criterion and filters. Doors show their sizes, types and
-   * popular restrictions in named rows, each one click to apply; every other filter is a pill.
+   * restrictions in named rows, with a menu for each kind of restriction and popular ones a click
+   * away; every other filter is a pill.
    * Creator, tags and measurements follow a "More filters" toggle, folded away unless in use.
    * What is offered depends only on the build kind, so it stays put as filters change. A pill whose other filters leave nothing to choose
    * is muted but still opens and says so. Door types, patterns and restrictions keep
@@ -105,7 +107,9 @@
     {openingError}
     criterion={props.criterion}
     searchLabel={props.searchable ? m.recordsSearch() : undefined}
-  >
-    {#snippet popular()}<PopularFilters {url} {filters} />{/snippet}
-  </CatalogueFilterFields>
+    restrictionHref={(restrictions) =>
+      recordsRoute(filters.edition)
+        .at(url)
+        .update({ ...restrictionQuery({ ...filters, restrictions }, filters), page: null })}
+  />
 </FilterBar>

@@ -6,6 +6,7 @@ import RecordFilters from "@/features/catalogue/records/RecordFilters.svelte";
 import { readRecordsState, recordsFilterQuery } from "@/features/catalogue/records/records-route";
 import type { RecordCategoryChoices } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
+import { restrictionTypeLabel } from "@/locales/vocabulary.gen";
 import { pageQueryClient } from "@/ui/lib/query-client";
 
 const apiBaseUrl = "https://api.test";
@@ -141,14 +142,14 @@ it.each([
   [
     "restriction_match=exact&opening=3-5x4",
     () => [
-      `${m.recordsFilterAllRestrictions()} ${m.recordsFilterUnrestricted()}`,
+      `${m.recordsFilterLocation()} ${m.recordsFilterNone()}`,
       `${m.doorOpeningOther()} 3-5×4`,
     ],
   ],
   [
     "restriction=flush&tag=a&tag=b&tag=c&creator=9&pattern=regular&pattern=funnel&pattern=x",
     () => [
-      `${m.recordsFilterAllRestrictions()} Flush`,
+      `${restrictionTypeLabel("wiring-placement") ?? ""} Flush`,
       `${m.recordsTags()} ${m.recordsFilterTagCount({ count: 3 })}`,
       `${m.recordsFilterCreator()} ${m.recordsFilterUnknownCreator()}`,
       `${m.recordsFilterPattern()} ${m.recordsFilterPatternCount({ count: 3 })}`,
@@ -223,7 +224,7 @@ it("adds and removes a popular restriction, back to the plain address", async ()
   );
   expect(
     screen.getByRole("button", {
-      name: `${m.recordsFilterAllRestrictions()} ${m.recordsFilterDefaultsShort()}`,
+      name: `${m.recordsFilterLocation()} ${m.recordsFilterDefaultsShort()}`,
     }),
   ).toBeVisible();
   cleanup();
@@ -245,6 +246,6 @@ it("keeps pills and options in place when the other filters rule them out", asyn
   // A chosen option stays enabled so it can be unchecked.
   expect(option("Regular")).toBeEnabled();
   expect(option("Flush")).toBeDisabled();
-  // The pattern and restriction panels say why nothing can be chosen.
-  expect(screen.getAllByText(m.recordsFilterNoneLeft())).toHaveLength(2);
+  // The pattern panel and the four restriction panels say why nothing can be chosen.
+  expect(screen.getAllByText(m.recordsFilterNoneLeft())).toHaveLength(5);
 });

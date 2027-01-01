@@ -90,7 +90,7 @@
   <SegmentedControl {label} items={picks}>
     {#snippet more()}
       <FilterButton
-        segment
+        shape="segment"
         label={m.doorOpeningOther()}
         value={typed ? openingLabel(opening) : undefined}
         active={typed}

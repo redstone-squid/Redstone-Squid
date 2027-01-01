@@ -11,18 +11,41 @@ const DEFAULT_TERMS = [m.recordsTermNotLocational, m.recordsTermNotDirectional];
  * The restrictions people look for most, in the order a name lists them. `term` is how the
  * catalogue writes the restriction after a name; the records page puts `name` in front instead.
  */
-const POPULAR: { slug: string; name: () => string; term?: () => string }[] = [
-  { slug: "no-slime-blocks", name: m.recordsSlimeless, term: m.recordsTermNoSlimeBlocks },
-  { slug: "no-observers", name: m.recordsObserverless, term: m.recordsTermNoObservers },
-  { slug: "expandable", name: m.recordsExpandable, term: m.recordsExpandable },
-  { slug: "full-seamless", name: m.recordsFullSeamless },
-  { slug: "dentless", name: m.recordsDentless },
-  { slug: "full-floor-hipster", name: m.recordsHipster },
+const POPULAR: {
+  slug: string;
+  kind: "component" | "wiring-placement";
+  name: () => string;
+  term?: () => string;
+}[] = [
+  {
+    slug: "no-slime-blocks",
+    kind: "component",
+    name: m.recordsSlimeless,
+    term: m.recordsTermNoSlimeBlocks,
+  },
+  {
+    slug: "no-observers",
+    kind: "component",
+    name: m.recordsObserverless,
+    term: m.recordsTermNoObservers,
+  },
+  {
+    slug: "expandable",
+    kind: "wiring-placement",
+    name: m.recordsExpandable,
+    term: m.recordsExpandable,
+  },
+  { slug: "full-seamless", kind: "wiring-placement", name: m.recordsFullSeamless },
+  { slug: "dentless", kind: "wiring-placement", name: m.recordsDentless },
+  { slug: "full-floor-hipster", kind: "wiring-placement", name: m.recordsHipster },
 ];
 
 /** The records page's own names for popular restrictions, by slug in naming order. */
 export const popularRestrictions = (): Map<string, string> =>
   new Map(POPULAR.map(({ slug, name }) => [slug, name()]));
+
+/** The popular restrictions' kinds, for a page whose choices have not loaded. */
+export const popularRestrictionKinds = POPULAR.map(({ slug, kind }) => [slug, kind] as const);
 
 type Restricted = Pick<CatalogueFilters, "restrictions" | "restrictionMatch">;
 

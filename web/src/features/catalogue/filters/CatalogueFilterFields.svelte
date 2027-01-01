@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import { partition } from "es-toolkit";
   import type { ComponentProps, Snippet } from "svelte";
   import { integer, lowercase } from "@/navigation/query";
@@ -18,7 +19,7 @@
     extenderDirectionLabel,
     restrictionTypeLabel,
   } from "@/locales/vocabulary.gen";
-  import Link from "@/ui/content/Link.svelte";
+  import Button from "@/ui/actions/Button.svelte";
   import Text from "@/ui/content/Text.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
   import type { ChoiceOption } from "@/ui/forms/field";
@@ -28,13 +29,18 @@
   import FilterRow from "@/ui/patterns/FilterRow.svelte";
   import FilterRows from "@/ui/patterns/FilterRows.svelte";
   import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
+  import FilterTags from "@/ui/patterns/FilterTags.svelte";
   import SearchBox from "@/ui/patterns/SearchBox.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
   import FieldGroup from "@/ui/forms/FieldGroup.svelte";
   import { metricLabel } from "@/features/catalogue/measurements";
   import { searchFieldLabel } from "@/locales/vocabulary.gen";
   import OpeningFilter from "./OpeningFilter.svelte";
-  import { DEFAULT_RESTRICTIONS, popularRestrictions } from "./restriction-names";
+  import {
+    DEFAULT_RESTRICTIONS,
+    popularRestrictionKinds,
+    popularRestrictions,
+  } from "./restriction-names";
   import {
     ATTACHMENTS,
     DOOR_TYPES,
@@ -79,8 +85,8 @@
     moreOpen?: boolean;
     /** Shown between the search and the filters. */
     criterion?: Snippet;
-    /** Common restrictions as one-click links. Doors then lay out their filters in named rows. */
-    popular?: Snippet;
+    /** The listing with these restrictions. Doors then lay out their filters in named rows. */
+    restrictionHref?: (restrictions: string[]) => string;
   };
   let {
     url,
@@ -98,7 +104,7 @@
     creatorList,
     moreOpen = false,
     criterion,
-    popular,
+    restrictionHref,
   }: Props = $props();
   type NameOptions = { match?: SetMatchMode; name?: (value: string) => string };
   const nav = $derived(defineRoute(url.pathname, { ...filterFields, page: integer }).at(url));
@@ -106,11 +112,13 @@
   const form = (fields: Parameters<typeof nav.form>[0]) => nav.form(fields, { page: null });
   type Filter = Pick<
     ComponentProps<typeof FilterButton>,
-    "label" | "value" | "active" | "muted" | "folded" | "onopen"
+    "label" | "value" | "active" | "muted" | "folded" | "shape" | "onopen"
   > & {
     fields: Parameters<typeof form>[0];
-    /** The pill's text, when its row already names the filter. */
-    pill?: string;
+    /** The fields' other values, which the panel doesn't show but must keep. */
+    kept?: [string, string][];
+    /** Where clearing leads, when that is not just without `fields`. */
+    clearHref?: string;
     /** The panel's heading, when it says more than the pill. */
     title?: string;
   };
@@ -199,12 +207,10 @@
     ];
   });
   // Doors on the records page show their choices in named rows, others as pills.
-  const rows = $derived(kind === "door" && popular !== undefined);
-  // What the restrictions pill has to say: in rows, the popular ones beside it speak for themselves.
-  const unsaid = $derived.by(() => {
-    const picked = filters.restrictions.filter((slug) => !DEFAULT_RESTRICTIONS.includes(slug));
-    return rows ? picked.filter((slug) => !popularRestrictions().has(slug)) : picked;
-  });
+  const rows = $derived(kind === "door" && restrictionHref !== undefined);
+  const unsaid = $derived(
+    filters.restrictions.filter((slug) => !DEFAULT_RESTRICTIONS.includes(slug)),
+  );
   // The pill abbreviates the records page's defaults, so it has room for what was picked.
   const restrictionText = $derived.by(() => {
     const { restrictions, restrictionMatch } = filters;
@@ -226,6 +232,87 @@
       ? filters.restrictions.length > 0 || filters.restrictionMatch === "exact"
       : url.searchParams.has("restriction") || url.searchParams.has("restriction_match"),
   );
+  // The one-click restrictions under the menus.
+  const quickRestrictions = $derived(
+    [
+      "full-seamless",
+      "no-slime-blocks",
+      "no-observers",
+      "dentless",
+      "full-floor-hipster",
+      "expandable",
+    ].map((slug) => {
+      const current = filters.restrictions.includes(slug);
+      return {
+        label: names.get(slug) ?? slug,
+        current,
+        href:
+          restrictionHref?.(
+            current
+              ? filters.restrictions.filter((other) => other !== slug)
+              : [...filters.restrictions, slug],
+          ) ?? "",
+      };
+    }),
+  );
+  // Rows give each kind of restriction its own menu. Location and direction are the only
+  // miscellaneous restrictions, so that menu is named after them and holds the page's defaults.
+  const restrictionMenus = $derived.by(() => {
+    const kinds = new Map([
+      ...DEFAULT_RESTRICTIONS.map((slug) => [slug, "miscellaneous"] as const),
+      ...popularRestrictionKinds,
+      ...choices.restrictions.map((option) => [option.value, option.restriction_type] as const),
+    ]);
+    const exact = filters.restrictionMatch === "exact";
+    const common = new Set([...DEFAULT_RESTRICTIONS, ...popularRestrictions().keys()]);
+    return (["wiring-placement", "component", "animated", "miscellaneous", null] as const).flatMap(
+      (type) => {
+        const inMenu = (slug: string) => (kinds.get(slug) ?? null) === type;
+        const [chosen, others] = partition(filters.restrictions, inMenu);
+        const list = choices.restrictions.filter(({ value }) => inMenu(value));
+        // A less common restriction has no known kind until the choices load.
+        if (type === null && chosen.length === 0) return [];
+        const location = type === "miscellaneous";
+        const usual =
+          location &&
+          chosen.length === DEFAULT_RESTRICTIONS.length &&
+          DEFAULT_RESTRICTIONS.every((slug) => chosen.includes(slug));
+        const [first, rest] = partition(
+          options(list, chosen, { counted: !exact }).map((option) => ({
+            ...option,
+            label: names.get(option.value) ?? option.label,
+            group: undefined,
+          })),
+          ({ value }) => common.has(value),
+        );
+        return [
+          {
+            type,
+            label: location
+              ? m.recordsFilterLocation()
+              : type === null
+                ? m.recordsFilterOtherRestrictions()
+                : (restrictionTypeLabel(type) ?? type),
+            options: [...first, ...rest],
+            chosen,
+            others,
+            value: usual
+              ? m.recordsFilterDefaultsShort()
+              : chosen.length === 0 && exact
+                ? m.recordsFilterNone()
+                : named(chosen, (count) => m.recordsFilterRestrictionCount({ count }), {
+                    match: filters.restrictionMatch,
+                  }),
+            active: !usual && (chosen.length > 0 || (location && exact)),
+            empty: exhausted(list),
+            clearHref: restrictionHref?.(
+              location && exact ? [...DEFAULT_RESTRICTIONS, ...others] : others,
+            ),
+          },
+        ];
+      },
+    );
+  });
   // Chosen creators come first, rather than somewhere in hundreds of names.
   const creatorOptions = $derived(
     options(
@@ -311,19 +398,19 @@
 
 <!-- One filter as a pill whose panel edits `fields`, the query fields that clearing it removes. -->
 {#snippet filter(
-  { fields, label, pill = label, title = label, ...state }: Filter,
+  { fields, label, title = label, kept = [], clearHref, ...state }: Filter,
   children: Snippet,
 )}
   {@const destination = form(fields)}
   <FilterButton
-    label={pill}
+    {label}
     {...state}
-    clearHref={go(Object.fromEntries(fields.map((field) => [field, null])))}
+    clearHref={clearHref ?? go(Object.fromEntries(fields.map((field) => [field, null])))}
     labels={{ clear: m.recordsFilterClear({ filter: label }) }}
   >
     <FilterPanel
       action={destination.action}
-      hidden={destination.hidden}
+      hidden={[...destination.hidden, ...kept]}
       {title}
       applyLabel={m.recordsFilterApply()}
       {children}
@@ -410,23 +497,28 @@
   {@render note(empty.pattern)}
 {/snippet}
 
-{#snippet restrictionFields()}
+{#snippet restrictionFields(
+  label = m.recordsFilterRestrictions(),
+  offered = restrictionOptions,
+  value = filters.restrictions,
+  none = empty.restrictions,
+)}
   {@render match("restriction_match", filters.restrictionMatch, builds ? "all" : null)}
-  {#if restrictionOptions.length > 0}
+  {#if offered.length > 0}
     <ChoiceGroup
       type="checkbox"
       name="restriction"
-      label={m.recordsFilterRestrictions()}
+      {label}
       labelVisibility="hidden"
       hint={filters.restrictionMatch === "exact"
         ? m.recordsFilterRestrictionsExactHint()
         : m.recordsFilterRestrictionsTiersHint()}
-      options={restrictionOptions}
-      value={filters.restrictions}
+      options={offered}
+      {value}
       search={search(m.recordsFilterSearchRestrictions())}
     />
   {/if}
-  {@render note(empty.restrictions)}
+  {@render note(none)}
 {/snippet}
 
 {#snippet creatorFields()}
@@ -505,13 +597,34 @@
     {
       fields: ["restriction", "restriction_match"],
       label: m.recordsFilterRestrictions(),
-      pill: rows ? m.recordsFilterAllRestrictions() : undefined,
       value: restrictionText,
-      active: restricted && !(rows && restrictionText === m.recordsFilterDefaultsShort()),
+      active: restricted,
       muted: empty.restrictions,
     },
     restrictionFields,
   )}
+{/snippet}
+
+{#snippet restrictionRow()}
+  {#each restrictionMenus as menu (menu.type)}
+    {#snippet fields()}
+      {@render restrictionFields(menu.label, menu.options, menu.chosen, menu.empty)}
+    {/snippet}
+    {@render filter(
+      {
+        fields: ["restriction", "restriction_match"],
+        kept: menu.others.map((slug) => ["restriction", slug]),
+        shape: "box",
+        label: menu.label,
+        value: menu.value,
+        active: menu.active,
+        muted: menu.empty && menu.chosen.length === 0,
+        clearHref: menu.clearHref,
+      },
+      fields,
+    )}
+  {/each}
+  <FilterTags label={m.recordsPopular()} items={quickRestrictions} />
 {/snippet}
 
 {#snippet foldedFilters()}
@@ -598,8 +711,14 @@
     ontoggle={remember}
   />
   {#if filtered}
-    <Link href={go(builds ? { ...NO_FILTERS, q: null } : NO_FILTERS)} variant="standalone"
-      >{builds ? m.buildsClearFilters() : m.recordsClearFilters()}</Link
+    <!-- At the row's end, so it stays put as the pills change width. -->
+    <Button
+      href={go(builds ? { ...NO_FILTERS, q: null } : NO_FILTERS)}
+      variant="quiet"
+      size="sm"
+      icon={RotateCcw}
+      class="ms-auto text-fg-muted"
+      >{builds ? m.buildsClearFilters() : m.recordsClearFilters()}</Button
     >
   {/if}
 {/snippet}
@@ -627,10 +746,7 @@
     <FilterRow label={m.recordsFilterDoorType()}>
       <SegmentedControl label={m.recordsFilterDoorType()} items={doorTypes} />
     </FilterRow>
-    <FilterRow label={m.recordsFilterRestrictions()}>
-      {@render popular?.()}
-      {@render restrictionFilter()}
-    </FilterRow>
+    <FilterRow label={m.recordsFilterRestrictions()} children={restrictionRow} />
     <FilterRow>
       {@render patternFilter()}
       {@render foldedFilters()}
