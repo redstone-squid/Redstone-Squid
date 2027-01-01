@@ -47,6 +47,8 @@ site/
 .agents/
 .aws/
 .codex/
+.claude/
+*-review.md
 .deploy/
 .cache/
 schema/
