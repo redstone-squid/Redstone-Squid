@@ -2,10 +2,12 @@ import type {
   AttachmentKind,
   BuildKind,
   CategorySearch,
+  Flight,
   SetMatchMode,
 } from "@/generated/types.gen";
 import {
   type QueryState,
+  decimal,
   fromLowercase,
   integer,
   lowercase,
@@ -39,6 +41,18 @@ export const EXTENDER_DIRECTIONS = [
 ] as const satisfies readonly NonNullable<CategorySearch["extender_direction"]>[];
 type ExtenderDirection = (typeof EXTENDER_DIRECTIONS)[number];
 
+/** What a flying machine can do, in choice order. */
+export const FLIGHTS = [
+  "Horizontal",
+  "2-way Horizontal",
+  "4-way Horizontal",
+  "Upward",
+  "Downward",
+  "2-way Vertical",
+  "Diagonal",
+  "2-way Diagonal",
+] as const satisfies readonly Flight[];
+
 /** Media a listing can require, in choice order. */
 export const ATTACHMENTS = [
   "image",
@@ -47,8 +61,7 @@ export const ATTACHMENTS = [
 ] as const satisfies readonly AttachmentKind[];
 
 const SIZE = ["width", "height", "depth", "volume"] as const;
-const EXTENDER_SIZE = ["length", ...SIZE] as const;
-const ENTRANCE_SPEED = [
+const ENTRANCE_TIMINGS = [
   "opening_time",
   "closing_time",
   "visible_opening_time",
@@ -56,33 +69,55 @@ const ENTRANCE_SPEED = [
   "opening_reset_time",
   "closing_reset_time",
 ] as const;
-const EXTENDER_SPEED = [
+const EXTENDER_TIMINGS = [
   "extension_time",
   "retraction_time",
   "extension_reset_time",
   "retraction_reset_time",
 ] as const;
-export const MEASUREMENTS = [...EXTENDER_SIZE, ...ENTRANCE_SPEED, ...EXTENDER_SPEED] as const;
+/** What a flying machine's movements must fit to count. */
+export const MOVEMENT = ["speed", "push_limit", "pinhole_size"] as const;
+/** The measurements that only one kind of build has among its main filters. */
+export const KIND_MEASUREMENTS = ["length", ...MOVEMENT] as const;
+export const MEASUREMENTS = [
+  "length",
+  ...SIZE,
+  ...ENTRANCE_TIMINGS,
+  ...EXTENDER_TIMINGS,
+  ...MOVEMENT,
+] as const;
 export type Measurement = (typeof MEASUREMENTS)[number];
 export type Bound = `${Measurement}_${"min" | "max"}`;
 export const boundsFor = (measures: readonly Measurement[]): Bound[] =>
   measures.flatMap((m) => [`${m}_min`, `${m}_max`] as const);
-export function measurementsFor(kind: BuildKind | "all") {
-  const speed =
-    kind === "all"
-      ? [...ENTRANCE_SPEED, ...EXTENDER_SPEED]
-      : kind === "extender"
-        ? EXTENDER_SPEED
-        : kind === "utility" || kind === "flying_machine"
-          ? []
-          : ENTRANCE_SPEED;
-  return { size: kind === "extender" ? EXTENDER_SIZE : SIZE, speed };
+/** The measurements a kind of build has. `own` ones matter most and sit with its main filters. */
+export function measurementsFor(kind: BuildKind | "all"): {
+  own: readonly Measurement[];
+  size: readonly Measurement[];
+  timings: readonly Measurement[];
+} {
+  switch (kind) {
+    case "all": {
+      return { own: [], size: SIZE, timings: [...ENTRANCE_TIMINGS, ...EXTENDER_TIMINGS] };
+    }
+    case "extender": {
+      return { own: ["length"], size: SIZE, timings: EXTENDER_TIMINGS };
+    }
+    case "flying_machine": {
+      return { own: MOVEMENT, size: SIZE, timings: [] };
+    }
+    case "utility": {
+      return { own: [], size: SIZE, timings: [] };
+    }
+    default: {
+      return { own: [], size: SIZE, timings: ENTRANCE_TIMINGS };
+    }
+  }
 }
 const bounds = boundsFor(MEASUREMENTS);
-const boundFields = Object.fromEntries(bounds.map((key) => [key, integer])) as Record<
-  Bound,
-  typeof integer
->;
+const boundFields = Object.fromEntries(
+  bounds.map((key) => [key, key.startsWith("speed_") ? decimal : integer]),
+) as Record<Bound, typeof integer>;
 export type CatalogueFilters = {
   /** The door opening expression to list, such as `3x3`; empty for any, and for other kinds. */
   opening: string;
@@ -90,6 +125,8 @@ export type CatalogueFilters = {
   doorType: DoorType | null;
   /** The extender direction to list; null for any, and always null for other kinds. */
   direction: ExtenderDirection | null;
+  /** The flying machine category to list; null for any, and always null for other kinds. */
+  flight: Flight | null;
   patterns: string[];
   patternMatch: SetMatchMode;
   /**
@@ -115,6 +152,7 @@ export function hasFilters(state: CatalogueFilters): boolean {
     state.opening !== "" ||
     state.doorType !== null ||
     state.direction !== null ||
+    state.flight !== null ||
     state.patterns.length > 0 ||
     state.restrictionMatch === "exact" ||
     state.restrictions.length > 0 ||
@@ -129,6 +167,7 @@ const filters = {
   opening: trimmedText,
   door_type: oneOf(DOOR_TYPES.map(lowercase)),
   direction: oneOf(EXTENDER_DIRECTIONS.map(lowercase)),
+  flight: oneOf(FLIGHTS.map(lowercase)),
   pattern: repeated,
   pattern_match: oneOf(["all", "exact"]),
   restriction: repeated,
@@ -159,9 +198,9 @@ export function readCatalogueFilters(
   query: QueryState<typeof filterFields>,
   kind: BuildKind | "all" | null,
 ): CatalogueFilters {
-  const { size, speed } = measurementsFor(kind ?? "all");
+  const { own, size, timings } = measurementsFor(kind ?? "all");
   const measurements: CatalogueFilters["measurements"] = {};
-  for (const bound of boundsFor([...size, ...speed])) {
+  for (const bound of boundsFor([...own, ...size, ...timings])) {
     const value = query[bound];
     if (value !== undefined && value >= 0) measurements[bound] = value;
   }
@@ -171,8 +210,10 @@ export function readCatalogueFilters(
     doorType: kind === "door" ? (fromLowercase(DOOR_TYPES, query.door_type) ?? null) : null,
     direction:
       kind === "extender" ? (fromLowercase(EXTENDER_DIRECTIONS, query.direction) ?? null) : null,
-    patterns: [...new Set(query.pattern)],
-    patternMatch: query.pattern_match ?? "any",
+    flight: kind === "flying_machine" ? (fromLowercase(FLIGHTS, query.flight) ?? null) : null,
+    // Flying machines have no patterns.
+    patterns: kind === "flying_machine" ? [] : [...new Set(query.pattern)],
+    patternMatch: (kind === "flying_machine" ? undefined : query.pattern_match) ?? "any",
     restrictions: [...new Set(query.restriction)],
     restrictionMatch: query.restriction_match ?? "all",
     tags: [...new Set(query.tag)],
@@ -188,6 +229,7 @@ export function catalogueFilterQuery(state: CatalogueFilters) {
     opening: state.opening === "" ? undefined : state.opening,
     door_orientation: state.doorType === null ? undefined : [state.doorType],
     extender_direction: state.direction === null ? undefined : [state.direction],
+    flight: state.flight ?? undefined,
     tag_slug: state.tags.length > 0 ? state.tags : undefined,
     pattern_slug: state.patterns.length > 0 ? state.patterns : undefined,
     pattern_match:

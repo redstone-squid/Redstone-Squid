@@ -1,4 +1,4 @@
-import type { CatalogueName, FormalHeading } from "@/generated/types.gen";
+import type { CatalogueName, FormalHeading, RecordFilterOption } from "@/generated/types.gen";
 import { formatAlternatives } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import type { BUILD_KINDS, CatalogueFilters } from "./catalogue-filters";
@@ -6,6 +6,14 @@ import type { BUILD_KINDS, CatalogueFilters } from "./catalogue-filters";
 /** What the records page lists until the visitor picks restrictions: exactly these. */
 export const DEFAULT_RESTRICTIONS: readonly string[] = ["not-locational", "not-directional"];
 const DEFAULT_TERMS = [m.recordsTermNotLocational, m.recordsTermNotDirectional];
+
+/** Restriction types, broadest first. */
+export const RESTRICTION_TYPES = [
+  "wiring-placement",
+  "component",
+  "animated",
+  "miscellaneous",
+] as const satisfies readonly NonNullable<RecordFilterOption["restriction_type"]>[];
 
 /**
  * The restrictions people look for most, in the order a name lists them. `term` is how the
@@ -38,6 +46,9 @@ const POPULAR: {
   { slug: "full-seamless", kind: "wiring-placement", name: m.recordsFullSeamless },
   { slug: "dentless", kind: "wiring-placement", name: m.recordsDentless },
   { slug: "full-floor-hipster", kind: "wiring-placement", name: m.recordsHipster },
+  { slug: "slimeless", kind: "component", name: m.recordsNoSlimeOrHoney },
+  { slug: "push-only", kind: "component", name: m.recordsPushOnly },
+  { slug: "no-entities", kind: "component", name: m.recordsNoEntities },
 ];
 
 /** The records page's own names for popular restrictions, by slug in naming order. */

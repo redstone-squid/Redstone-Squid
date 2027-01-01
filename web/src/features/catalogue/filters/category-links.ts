@@ -13,10 +13,15 @@ const categoryQuery = (search: CategorySearch) => ({
   opening: search.opening ?? undefined,
   door_type: search.door_orientation == null ? undefined : lowercase(search.door_orientation),
   direction: search.extender_direction == null ? undefined : lowercase(search.extender_direction),
+  flight: search.flight == null ? undefined : lowercase(search.flight),
   length_min: search.length ?? undefined,
   length_max: search.length ?? undefined,
   pattern: search.pattern_slug,
-  pattern_match: search.pattern_match === "any" ? undefined : search.pattern_match,
+  // Flying machines have no patterns to match.
+  pattern_match:
+    search.pattern_match === "any" || (search.pattern_slug ?? []).length === 0
+      ? undefined
+      : search.pattern_match,
   restriction: search.restriction_slug,
 });
 
@@ -38,10 +43,10 @@ export const categoryRecordsHref = (search: CategorySearch): string =>
   recordsRoute(search.edition).href({
     query: {
       ...categoryQuery(search),
-      ...restrictionQuery({
-        restrictions: search.restriction_slug ?? [],
-        restrictionMatch: "exact",
-      }),
+      ...restrictionQuery(
+        { restrictions: search.restriction_slug ?? [], restrictionMatch: "exact" },
+        { kind: kindTab(search.category) ?? "all", q: "", creators: [], tags: [] },
+      ),
       view: "table",
     },
   });

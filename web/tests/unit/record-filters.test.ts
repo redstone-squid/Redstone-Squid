@@ -25,6 +25,8 @@ const choices: RecordCategoryChoices = {
   openings: ["1x1", "nxn"],
   door_orientations: ["Door"],
   extender_directions: [],
+  extender_lengths: [],
+  flights: [],
   patterns: [
     { value: "regular", name: "Regular", restriction_type: null },
     { value: "funnel", name: "Funnel", restriction_type: null },

@@ -88,8 +88,6 @@
         (option) => option.builds !== 0 || filters.tags.includes(option.value),
       ),
       creators: creators ?? data.choices.creators ?? [],
-      door_orientations: data.choices.door_orientations ?? [],
-      extender_directions: data.choices.extender_directions ?? [],
       attachments: data.choices.attachments ?? [],
       openings: data.openings,
     }}

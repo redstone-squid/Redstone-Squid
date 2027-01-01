@@ -9,9 +9,8 @@
   import { OPENING_PICKS, openingLabel } from "./door-opening";
 
   /**
-   * The door opening filter of a listing: a pill whose panel has an expression field and a
-   * fixed list of common openings. As a `row`, the common openings are on the page and "Other"
-   * opens the field. Openings the listing has no builds for are disabled, and
+   * The door opening filter of a listing, for a `FilterRow`: a fixed list of common openings, and
+   * "Other", which opens an expression field. Openings the listing has no builds for are disabled, and
    * build counts are shown when supplied. Picks are links and Enter submits the field, so it
    * works without JavaScript; inside a hydrated `FilterBar`, typed text also applies on blur.
    */
@@ -25,9 +24,8 @@
     form: { action: string; hidden: [string, string][] };
     /** The listing with `opening` in place of the current one; null removes it. */
     href: (opening: string | null) => string;
-    row?: boolean;
   };
-  let { opening, choices, error, form, href, row = false }: Props = $props();
+  let { opening, choices, error, form, href }: Props = $props();
 
   const available = $derived(
     choices === undefined
@@ -79,36 +77,23 @@
       clearLabel={m.doorOpeningClear()}
       {error}
     />
-    {#if !row}<SegmentedControl label={m.doorOpeningSuggestions()} items={picks} />{/if}
     {#if available?.size === 0}
       <Text size="sm" tone="muted">{m.recordsFilterNoneLeft()}</Text>
     {/if}
   </FilterPanel>
 {/snippet}
 
-{#if row}
-  <SegmentedControl {label} items={picks}>
-    {#snippet more()}
-      <FilterButton
-        shape="segment"
-        label={m.doorOpeningOther()}
-        value={typed ? openingLabel(opening) : undefined}
-        active={typed}
-        children={panel}
-      />
-    {/snippet}
-  </SegmentedControl>
-{:else}
-  <FilterButton
-    {label}
-    value={opening === "" ? m.doorOpeningAny() : openingLabel(opening)}
-    active={opening !== ""}
-    muted={available?.size === 0}
-    clearHref={href(null)}
-    labels={{ clear: m.doorOpeningClear() }}
-    children={panel}
-  />
-{/if}
+<SegmentedControl {label} items={picks}>
+  {#snippet more()}
+    <FilterButton
+      shape="segment"
+      label={m.doorOpeningOther()}
+      value={typed ? openingLabel(opening) : undefined}
+      active={typed}
+      children={panel}
+    />
+  {/snippet}
+</SegmentedControl>
 <!-- The panel closes on submit, so a rejected expression is also explained under the row. -->
 {#if error !== undefined}
   <Text size="sm" tone="danger" class="order-last basis-full">{error}</Text>

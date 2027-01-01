@@ -52,6 +52,7 @@ describe("records page", () => {
       opening: "",
       doorType: null,
       direction: null,
+      flight: null,
       patterns: [],
       patternMatch: "any",
       restrictions: [],
@@ -338,7 +339,7 @@ describe("records page", () => {
     expect(
       within(screen.getByRole("dialog")).getByText("Write limits such as n>=3."),
     ).toBeVisible();
-    const picks = screen.getByRole("navigation", { name: m.doorOpeningSuggestions() });
+    const picks = screen.getByRole("navigation", { name: m.doorOpeningLabel() });
     expect(
       within(picks).getByRole("link", {
         name: "n×(n+1)",

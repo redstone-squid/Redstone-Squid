@@ -30,7 +30,11 @@
   import OtherCatalogues from "@/features/catalogue/OtherCatalogues.svelte";
   import SavedFilters from "@/features/catalogue/filters/SavedFilters.svelte";
   import { recordsFilter } from "@/features/catalogue/filters/saved-filters";
-  import { NO_FILTERS } from "@/features/catalogue/filters/catalogue-filters";
+  import {
+    boundsFor,
+    KIND_MEASUREMENTS,
+    NO_FILTERS,
+  } from "@/features/catalogue/filters/catalogue-filters";
   import { listingName, pageName } from "@/features/catalogue/filters/restriction-names";
   import {
     changesRoute,
@@ -93,7 +97,8 @@
   // Changing what is listed starts again from the first page.
   const go = (changes: Parameters<typeof nav.update>[0]) => nav.update({ ...changes, page: null });
 
-  // Door sizes, types and restrictions mostly mean nothing to the other kinds.
+  // A kind's own filters and its restrictions mostly mean nothing to the others.
+  const ownFilters = Object.fromEntries(boundsFor(KIND_MEASUREMENTS).map((bound) => [bound, null]));
   const kinds = $derived(
     RECORD_KINDS.filter((kind) => kind !== "all" || state.kind === "all").map((kind) => ({
       label: kind === "all" ? m.recordsKindAll() : buildKindLabel(kind),
@@ -101,6 +106,9 @@
         kind: kind === "door" ? null : kind,
         opening: null,
         door_type: null,
+        direction: null,
+        flight: null,
+        ...ownFilters,
         restriction: null,
         restriction_match: null,
       }),

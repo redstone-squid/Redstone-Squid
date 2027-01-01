@@ -46,6 +46,11 @@ export function parseInteger(value: string | undefined): number | undefined {
 
 export const integer = scalar(parseInteger);
 
+/** A number without a sign or exponent, such as 2.5. */
+export const decimal = scalar((value) =>
+  value !== undefined && /^\d{1,9}(?:\.\d{1,9})?$/.test(value) ? Number(value) : undefined,
+);
+
 /** Read repeated keys in URL order. Empty controls contribute no value. */
 export function repeated(params: URLSearchParams, key: string): readonly string[] {
   return params.getAll(key).filter((value) => value !== "");

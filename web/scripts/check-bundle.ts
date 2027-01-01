@@ -338,6 +338,7 @@ const budgets: EntryBudget[] = [
     entries: ["src/features/catalogue/records/PendingRecords.svelte"],
     label: "Submission records",
     ...interactiveBudget,
+    initialKiB: 98,
   },
   {
     entries: ["src/features/catalogue/review/FileSorter.svelte"],

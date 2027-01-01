@@ -18,14 +18,11 @@
   } from "./records-route";
 
   /**
-   * The records listing's search, criterion and filters. Doors show their sizes, types and
-   * restrictions in named rows, with a menu for each kind of restriction and popular ones a click
-   * away; every other filter is a pill.
-   * Creator, tags and measurements follow a "More filters" toggle, folded away unless in use.
-   * What is offered depends only on the build kind, so it stays put as filters change. A pill whose other filters leave nothing to choose
-   * is muted but still opens and says so. Door types, patterns and restrictions keep
-   * every option in place and disable those that would match nothing; the long creator and tag
-   * lists leave those out.
+   * The records listing's search, criterion and filters, laid out for its kind of build. What is
+   * offered depends only on the kind, so it stays put as filters change. Fixed lists, patterns
+   * and restrictions keep every option in place and disable those that would match nothing; the
+   * long creator and tag lists leave those out. A pill whose other filters leave nothing to
+   * choose is muted but still opens and says so.
    *
    * The choices are slow to compute, so the bar fetches them once hydrated rather than holding up
    * the listing. Until they arrive, pills show their values from the URL and panels list only

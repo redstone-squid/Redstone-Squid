@@ -86,11 +86,6 @@
 
 <div data-swap="records-criterion">
   {#if !isTableOnly(state.kind) && offered.length > 1}
-    <!-- Only doors lay their filters out in named rows. -->
-    {#if state.kind === "door"}
-      <FilterRow label={m.recordsCriterion()} children={picker} />
-    {:else}
-      {@render picker()}
-    {/if}
+    <FilterRow label={m.recordsCriterion()} children={picker} />
   {/if}
 </div>

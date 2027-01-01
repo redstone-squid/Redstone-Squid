@@ -109,6 +109,8 @@ describe("workbench", () => {
     // Expand from the stories through imports, stopping at pages. A set visits what is added
     // while iterating.
     const isPage = (source: string) =>
+      // The parts of `CatalogueFilterFields`.
+      source.startsWith("features/catalogue/filters/bar/") ||
       PAGES.has(source.replace(/^features\//, "").replace(/\.svelte$/, ""));
     const shown = new Set(
       globSync("src/workbench/stories/*.svelte").flatMap((path) => imports(path)),
