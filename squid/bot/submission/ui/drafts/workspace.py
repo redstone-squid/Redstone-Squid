@@ -440,7 +440,9 @@ class DraftWorkspace(ui.Reactive):
                 for hall in door.candidates[:3]:
                     axis = "XYZ"[hall.axis]
                     sizes = ", ".join(f"{w} x {h}" for w, h in sorted(hall.opening_sizes))
-                    combinations = sorted({match.pattern_keys for match in hall.patterns})
+                    combinations = sorted(
+                        {tuple(sorted(OFFICIAL_TAGS.without_implied(match.pattern_keys))) for match in hall.patterns}
+                    )
                     arrangements = " / ".join(
                         " + ".join(tag.name for key in keys if (tag := OFFICIAL_TAGS.get(key)))
                         for keys in combinations

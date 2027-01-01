@@ -14,6 +14,7 @@ from squid.core.schematics.domain.models import SchematicAnalysis, SchematicMetr
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.application.forms import SubmissionFormService
 from squid.core.submissions.domain.schematics import DraftSchematicState
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.application.services import VersionService
 
 
@@ -90,7 +91,7 @@ class SchematicSubmissionInference:
                 values["opening_depth"].add(None)
                 patterns.add(())
             for match in hall.patterns:
-                patterns.add(match.pattern_keys)
+                patterns.add(tuple(sorted(OFFICIAL_TAGS.without_implied(match.pattern_keys))))
                 distances = [pos[hall.axis] for pos in match.blocks]
                 values["opening_depth"].add(max(distances) - min(distances) + 1)
         agreed = sorted(set.intersection(*(set(keys) for keys in patterns)))

@@ -129,6 +129,7 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.DOOR_BLOCK_COMPOSITION,
             rank=4,
             applies_to=("door",),
+            implies=("glass",),
             description=(
                 "At the door plane, glass lines the open frame inside a quartz-like ring. When closed, glass "
                 "fills the door and quartz-like blocks line the frame."
@@ -143,6 +144,7 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.DOOR_BLOCK_COMPOSITION,
             rank=5,
             applies_to=("door",),
+            implies=("glass",),
             description="The Stargate frame extends along the entire hallway.",
             rules_anchor="/rules#2.1.2-type",
         ),
@@ -544,6 +546,7 @@ OFFICIAL_TAGS = OfficialTags(
             group=PatternGroup.HALLWAY_COMPOSITION,
             rank=46,
             applies_to=("door", "entrance"),
+            implies=("sand",),
             description="Sand door blocks retract behind a quartz-like hallway lining.",
             rules_anchor="/rules#2.1.2-type",
         ),

@@ -61,3 +61,8 @@ def test_revision_follows_definitions() -> None:
 
     assert OfficialTags(OFFICIAL_TAGS).revision == OFFICIAL_TAGS.revision
     assert renamed.revision != OFFICIAL_TAGS.revision
+
+
+def test_implied_patterns_are_left_out() -> None:
+    assert OFFICIAL_TAGS.without_implied(["hidden_sand", "sand", "funnel"]) == {"hidden_sand", "funnel"}
+    assert OFFICIAL_TAGS.without_implied(["sand"]) == {"sand"}

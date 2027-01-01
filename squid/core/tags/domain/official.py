@@ -76,6 +76,7 @@ class OfficialTag:
             Left empty, `No Observers` gives `Observers`.
         aliases: Alternate names that resolve to the tag. Staff may add more at runtime.
         is_a: Keys of the broader tags this one is a kind of, in the same family.
+        implies: Keys of other tags that are true of every build with this one.
         family: The family whose tiers this restriction belongs to.
         orientation: Replaces the orientation in titles, as "Hipster" does for a floor hipster
             door. Only a trapdoor also replaces "Skydoor".
@@ -210,6 +211,11 @@ class OfficialTags:
                 broader.add(key)
                 pending.extend(self._tags[key].is_a)
         return broader
+
+    def without_implied(self, keys: Iterable[str]) -> set[str]:
+        """Leave out tags that another one already implies, as Hidden Sand does Sand."""
+        kept = set(keys)
+        return kept.difference(*(tag.implies for key in kept if (tag := self.get(key))))
 
     @cached_property
     def expansion_keys(self) -> frozenset[str]:
