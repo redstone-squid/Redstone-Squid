@@ -9,6 +9,8 @@ match. Otherwise it writes each declared tag's definition, translations, applica
 relations, adds missing declared aliases, and queues every build for reprojection so stored
 titles follow the new definitions.
 
+A community tag with a declared key becomes official and keeps its builds.
+
 The sync refuses to run while the database holds an official tag that git does not declare,
 because git would then silently stop owning it. `export` prints the database's official tags as
 declarations, to adopt them into `squid.core.tags.official`.
@@ -63,11 +65,16 @@ async def sync_official_tags(session: AsyncSession, tags: OfficialTags) -> SyncR
     if latest == tags.revision:
         return SyncResult(tags.revision, applied=False)
 
+    keys = {tag.key for tag in tags}
     rows = {row.stable_key: row for row in await _official_rows(session)}
-    if undeclared := sorted(set(rows) - {tag.key for tag in tags}):
+    if undeclared := sorted(rows.keys() - keys):
         msg = "The database has official tags that git does not declare; export and declare them first."
         raise DataIntegrityError(msg, context={"keys": undeclared})
 
+    community = select(TagDefinition).where(
+        TagDefinition.authority == TagAuthority.USER, TagDefinition.stable_key.in_(keys)
+    )
+    rows |= {row.stable_key: row for row in await session.scalars(community)}
     now = Instant.now()
     for tag in tags:
         row = rows.get(tag.key)
@@ -148,6 +155,7 @@ async def sync_official_tags(session: AsyncSession, tags: OfficialTags) -> SyncR
 
 
 def _apply_definition(row: TagDefinition, tag: OfficialTag, now: Instant) -> None:
+    row.authority = TagAuthority.OFFICIAL
     row.display_name = tag.name
     row.normalized_name = tag.normalized_name
     row.semantic_kind = tag.kind

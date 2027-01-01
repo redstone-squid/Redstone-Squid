@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
 from squid.core.errors import DataIntegrityError
-from squid.core.tags.domain import TagModerationStatus
+from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.domain.official import OfficialTags
 from squid.core.tags.infrastructure.official import export_official_tags, sync_official_tags
 from squid.core.tags.models import TagDefinition
@@ -56,6 +56,27 @@ async def test_sync_updates_and_retires_tags(migrated_session_factory: async_ses
     assert staff_alias in rows["iris"].alias_names
     assert rows["onion"].moderation_status is TagModerationStatus.ARCHIVED
     assert rows["onion"].archived_at is not None
+
+
+async def test_sync_makes_a_community_tag_official(migrated_session_factory: async_sessionmaker[AsyncSession]) -> None:
+    async with migrated_session_factory.begin() as session:
+        community = TagDefinition(
+            stable_key="no_redstone_blocks",
+            display_name="No Redstone Blocks",
+            authority=TagAuthority.USER,
+            semantic_kind=TagSemanticKind.RESTRICTION,
+            restriction_type="component",
+            value_type=TagValueType.NONE,
+            moderation_status=TagModerationStatus.APPROVED,
+        )
+        session.add(community)
+        await session.flush()
+        tag_id, slug = community.id, community.slug
+    async with migrated_session_factory.begin() as session:
+        await sync_official_tags(session, OFFICIAL_TAGS)
+        row = await session.scalar(select(TagDefinition).where(TagDefinition.stable_key == "no_redstone_blocks"))
+        assert row is not None
+        assert (row.id, row.slug, row.authority) == (tag_id, slug, TagAuthority.OFFICIAL)
 
 
 async def test_sync_refuses_undeclared_official_tags(

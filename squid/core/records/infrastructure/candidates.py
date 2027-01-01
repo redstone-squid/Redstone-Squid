@@ -499,8 +499,7 @@ def extender_candidate(
 _FLIGHT_RESTRICTIONS = frozenset({"no_slime_or_honey", "no_sticky_piston_blocks"})
 """The restrictions that flying machine records are kept for, both measured from the schematic.
 
-No Entities and No Redstone Blocks are left out because their records would mostly repeat the unrestricted ones,
-and Slimeball-less because too few machines meet it.
+No Entities is left out because nearly every machine meets it.
 """
 
 
@@ -629,6 +628,7 @@ def _is_record_tag(definition: TagDefinition, semantic_kind: str) -> bool:
         definition.authority == "official"
         and definition.moderation_status == "approved"
         and definition.semantic_kind == semantic_kind
+        and (semantic_kind != "restriction" or definition.record_operator is not None)
     )
 
 

@@ -44,7 +44,7 @@ from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.categories import DoorShape
 from squid.core.records.timeline_models import TimelineOutcomeBuild
 from squid.core.schematics.models import BuildSchematic, SchematicFile
-from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
+from squid.core.tags.domain import RecordOperator, TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagTranslation
 from squid_i18n import localization_scope
 from tests.support.build_edits import build_edit_session
@@ -332,6 +332,7 @@ async def test_exact_tag_sets_and_orientation_select_one_category_per_size(
                 authority=TagAuthority.OFFICIAL,
                 semantic_kind=kind,
                 restriction_type="component" if kind is TagSemanticKind.RESTRICTION else None,
+                record_operator=RecordOperator.PRESENT if kind is TagSemanticKind.RESTRICTION else None,
                 value_type=TagValueType.NONE,
                 moderation_status=TagModerationStatus.APPROVED,
             )
@@ -427,6 +428,7 @@ async def test_restriction_match_modes_follow_tiers(
                 authority=TagAuthority.OFFICIAL,
                 semantic_kind=kind,
                 restriction_type="component" if kind is TagSemanticKind.RESTRICTION else None,
+                record_operator=RecordOperator.PRESENT if kind is TagSemanticKind.RESTRICTION else None,
                 value_type=TagValueType.NONE,
                 moderation_status=TagModerationStatus.APPROVED,
             )
@@ -550,6 +552,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
                 authority=TagAuthority.OFFICIAL,
                 semantic_kind=kind,
                 restriction_type="component" if kind is TagSemanticKind.RESTRICTION else None,
+                record_operator=RecordOperator.PRESENT if kind is TagSemanticKind.RESTRICTION else None,
                 value_type=TagValueType.NONE,
                 moderation_status=TagModerationStatus.APPROVED,
             )
