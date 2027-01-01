@@ -341,17 +341,15 @@ class PostgresRecordPublication:
 
     async def list_requested_categories(self, kind: BuildKind) -> Sequence[CategoryIdentity]:
         """Return the exact categories people have looked up."""
-        categories = await self._active_session().scalars(
-            select(RecordCategory)
-            .join(Record, Record.category_id == RecordCategory.id)
+        requested = (
+            select(Record.category_id)
             .join(RecordTitle, RecordTitle.record_id == Record.id)
-            .where(
-                Record.build_kind == kind,
-                RecordTitle.requested,
-            )
-            .distinct()
+            .where(Record.build_kind == kind, RecordTitle.requested)
         )
-        return tuple(category.identity for category in categories)
+        rows = await self._active_session().execute(
+            select(RecordCategory.__table__).where(RecordCategory.id.in_(requested))
+        )
+        return tuple(RecordCategory.identity_from(row) for row in rows)
 
     async def save_requested_category(
         self,

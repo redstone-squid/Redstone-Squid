@@ -2,13 +2,13 @@
 
 from collections.abc import Iterable
 
-from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import Text, any_, literal, or_, select
+from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import DataIntegrityError
-from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape, PatternShape
 from squid.core.records.timeline_models import RecordCategory
 from squid.core.tags.models import TagDefinition
 
@@ -23,9 +23,16 @@ async def category_ids(
     wanted = set(identities)
     if not wanted:
         return {}
-    # A kind has some thousands of categories, so reading them all beats matching nine columns per identity.
-    rows = await session.execute(select(RecordCategory).where(RecordCategory.build_kind == kind))
-    found = {category.identity: category.id for category in rows.scalars()}
+    # Reading every category of the wanted door sizes beats matching nine columns per identity. Doors have
+    # around 100,000 categories, so read plain columns: loading objects takes several times longer.
+    sizes = list({each.shape.size for each in wanted if isinstance(each.shape, DoorShape | PatternShape)})
+    rows = await session.execute(
+        select(RecordCategory.__table__).where(
+            RecordCategory.build_kind == kind,
+            or_(RecordCategory.door_size.is_(None), RecordCategory.door_size == any_(literal(sizes, ARRAY(Text)))),
+        )
+    )
+    found = {RecordCategory.identity_from(row): row.id for row in rows}
     missing = sorted(wanted - found.keys())
     if missing and create:
         trapdoor = await session.scalar(TagDefinition.trapdoor_id())
