@@ -237,4 +237,16 @@ const publicHtml = defineMiddleware(async (context, next) => {
   return new Response(body.pipeThrough(new CompressionStream("gzip")), { headers });
 });
 
-export const onRequest = sequence(securityHeaders, traceRequest, publicHtml, catalogueRequest);
+// Astro resolves next(path) between middleware steps. Before that, localized pages match /404.
+const traceResolvedRoute = defineMiddleware((context, next) => {
+  trace.getActiveSpan()?.setAttribute("http.route", context.routePattern);
+  return next();
+});
+
+export const onRequest = sequence(
+  securityHeaders,
+  traceRequest,
+  publicHtml,
+  catalogueRequest,
+  traceResolvedRoute,
+);
