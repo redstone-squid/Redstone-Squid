@@ -10,7 +10,7 @@ import {
   DEFAULT_RESTRICTIONS,
   isDefaultRestrictions,
 } from "@/features/catalogue/filters/restriction-names";
-import type { RecordCriterion, RecordEditionReleases } from "@/generated/types.gen";
+import type { RecordCriterion, RecordEditionReleases, RecordListSort } from "@/generated/types.gen";
 import { isReleaseNumber, releaseNumber } from "@/features/catalogue/releases";
 import { EDITIONS } from "@/navigation/records";
 import { integer, oneOf, repeated, scalar, text } from "@/navigation/query";
@@ -110,6 +110,13 @@ export const CRITERION_COLUMNS = [
  */
 const RECORD_VIEWS = ["series", "table"] as const;
 
+/** The API's name for each order the records page offers. */
+export const RECORD_SORTS = {
+  catalogue: "catalogue",
+  changed: "recently_changed",
+} as const satisfies Record<string, RecordListSort>;
+type RecordSort = keyof typeof RECORD_SORTS;
+
 export type RecordsState = CatalogueFilters & {
   edition: Edition;
   kind: RecordsKind;
@@ -122,6 +129,7 @@ export type RecordsState = CatalogueFilters & {
    */
   criteria: RecordCriterion[];
   q: string;
+  sort: RecordSort;
 };
 
 const listing = defineDynamicRoute(
@@ -132,6 +140,7 @@ const listing = defineDynamicRoute(
     version: scalar(readRecordScope),
     view: oneOf(RECORD_VIEWS),
     criterion: repeatedCriteria,
+    sort: oneOf(["catalogue", "changed"]),
     page: integer,
   },
   ({ recordScope }, { edition }) =>
@@ -208,6 +217,7 @@ export function readRecordsState(edition: Edition, params: URLSearchParams): Rec
     view,
     criteria: view === "series" ? [query.criterion[0] ?? "smallest"] : [...query.criterion],
     q: query.q,
+    sort: query.sort ?? "catalogue",
   };
 }
 

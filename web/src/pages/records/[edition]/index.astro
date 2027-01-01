@@ -8,6 +8,7 @@ import {
   hasRecordFilters,
   readEdition,
   readRecordsState,
+  RECORD_SORTS,
   recordsFilterQuery,
   recordsRoute,
 } from "@/features/catalogue/records/records-route";
@@ -42,6 +43,7 @@ const overviewRequest =
   state.view !== "table" &&
   !q &&
   !hasRecordFilters(state) &&
+  state.sort === "catalogue" &&
   !Astro.url.searchParams.has("page")
     ? load(
         recordsOverview({
@@ -76,7 +78,7 @@ async function loadPage() {
         query: {
           ...recordsFilterQuery(state),
           q: q || undefined,
-          sort: "catalogue",
+          sort: RECORD_SORTS[state.sort],
           group_by: state.view === "series" ? "series" : "category",
           ...address,
         },

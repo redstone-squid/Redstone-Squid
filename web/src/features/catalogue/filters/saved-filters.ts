@@ -4,10 +4,10 @@ import { lowercase } from "@/navigation/query";
 import { unprefixedPath } from "@/locales/locale";
 import {
   API_SORTS,
-  BUILD_SORTS,
   defaultSort,
   buildsRoute,
   readBuildsState,
+  sortsFor,
   type BuildsState,
 } from "@/features/catalogue/builds/builds-route";
 import {
@@ -22,6 +22,7 @@ import {
   isTableOnly,
   readEdition,
   readRecordsState,
+  RECORD_SORTS,
   recordsRoute,
   restrictionQuery,
   type RecordsState,
@@ -79,7 +80,7 @@ export function recordsFilter(state: RecordsState): RecordsFilter {
     version: state.scope,
     record_criteria: state.criteria,
     view: state.view === "table" ? "grid" : "series",
-    sort: "catalogue",
+    sort: RECORD_SORTS[state.sort],
   };
 }
 
@@ -147,13 +148,17 @@ export function listingHref(filter: ListingFilter): string {
       ),
       view: series || isTableOnly(kind) ? null : "table",
       criterion: series ? (criteria[0] === "smallest" ? null : criteria.slice(0, 1)) : criteria,
+      sort: filter.sort === RECORD_SORTS.changed ? "changed" : null,
     },
   });
 }
 
 /** The filter's order as the page names it, or null for the page's default. */
-const buildSort = ({ sort, q }: BuildsFilter) =>
-  unless(BUILD_SORTS.find((each) => API_SORTS[each] === sort) ?? "newest", defaultSort(q));
+const buildSort = ({ sort, q, kind }: BuildsFilter) =>
+  unless(
+    sortsFor(kindTab(kind), q).find((each) => API_SORTS[each] === sort) ?? defaultSort(q),
+    defaultSort(q),
+  );
 
 /** Whether the listing is as it first opens, leaving nothing worth saving. */
 export const isUnfiltered = (filter: ListingFilter): boolean =>

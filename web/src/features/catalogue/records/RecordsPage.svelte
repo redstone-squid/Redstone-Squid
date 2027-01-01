@@ -20,6 +20,7 @@
   import Pagination from "@/ui/navigation/Pagination.svelte";
   import Tabs from "@/ui/navigation/Tabs.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
+  import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import type { OverviewSection } from "./overview";
   import OpeningRecordRow from "./OpeningRecordRow.svelte";
@@ -133,7 +134,20 @@
   });
   const reworded = (name: CatalogueName) => pageName(name, state);
   const calculated = $derived(openings?.items ?? []);
-  const cleared = $derived(go({ ...NO_FILTERS, q: null, view: null }));
+  const cleared = $derived(go({ ...NO_FILTERS, q: null, view: null, sort: null }));
+  const sortLabels = {
+    catalogue: m.recordsSortCatalogue,
+    changed: m.recordsSortChanged,
+  } satisfies Record<RecordsState["sort"], () => string>;
+  const sort = $derived({
+    label: m.buildsSort(),
+    current: m.buildsSortCurrent({ order: sortLabels[state.sort]() }),
+    options: (["catalogue", "changed"] as const).map((value) => ({
+      label: sortLabels[value](),
+      href: go({ sort: value === "catalogue" ? null : value }),
+      current: value === state.sort,
+    })),
+  });
 </script>
 
 <!-- data-swap marks what depends on the address, so the filters can update it in place. -->
@@ -168,13 +182,15 @@
       {:else if listing.items.length > 0}
         <Section title={heading} description={m.recordsCount({ count: listing.total })}>
           {#snippet actions()}
-            {#if state.kind === "door" && (table || state.q !== "" || hasRecordFilters(state))}
-              <div data-in-place>
-                <Button href={cleared} icon={ArrowLeft} size="sm" variant="quiet"
-                  >{m.recordsBackToOverview()}</Button
-                >
-              </div>
-            {/if}
+            <ResultsToolbar {sort}>
+              {#snippet extra()}
+                {#if state.kind === "door" && (table || state.q !== "" || state.sort !== "catalogue" || hasRecordFilters(state))}
+                  <Button href={cleared} icon={ArrowLeft} size="sm" variant="quiet"
+                    >{m.recordsBackToOverview()}</Button
+                  >
+                {/if}
+              {/snippet}
+            </ResultsToolbar>
           {/snippet}
           {#if table}
             <RecordCategoryTable

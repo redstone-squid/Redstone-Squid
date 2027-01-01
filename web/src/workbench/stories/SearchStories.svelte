@@ -58,6 +58,7 @@
 >
   <Variant label={m.storyOpeningSuggested()}>
     <OpeningFilter
+      label={m.doorOpeningLabel()}
       opening=""
       choices={openingChoices}
       form={{ action: "#openingfilter", hidden: [] }}
@@ -66,6 +67,7 @@
   </Variant>
   <Variant label={m.storyOpeningTyped()}>
     <OpeningFilter
+      label={m.doorOpeningLabel()}
       opening="nx(n+1), n>=3"
       choices={openingChoices}
       form={{ action: "#openingfilter", hidden: [] }}
@@ -74,6 +76,7 @@
   </Variant>
   <Variant label={m.storyOpeningRejected()}>
     <OpeningFilter
+      label={m.doorOpeningLabel()}
       opening="nxm, k>2"
       choices={openingChoices}
       error={m.storyOpeningRejectedDetail()}

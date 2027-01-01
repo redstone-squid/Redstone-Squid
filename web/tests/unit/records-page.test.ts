@@ -61,6 +61,7 @@ describe("records page", () => {
       creators: [],
       creatorMatch: "any",
       attachments: [],
+      sort: "catalogue",
     });
   });
 
@@ -325,6 +326,7 @@ describe("records page", () => {
     );
     const nav = recordsRoute("Java").at(url);
     render(OpeningFilter, {
+      label: m.doorOpeningLabel(),
       opening: readRecordsState("Java", url.searchParams).opening,
       choices: ["3x3", "nx(n+1)", "wide"],
       error: "Write limits such as n>=3.",

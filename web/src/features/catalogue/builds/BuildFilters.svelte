@@ -12,7 +12,7 @@
     /** Names only the chosen creators; the bar loads the rest when their panel opens. */
     choices: BuildTagChoices;
     apiBaseUrl: string;
-    /** Suggested door openings; empty unless the page lists doors. */
+    /** Suggested door openings; empty unless the page lists doors or entrances. */
     openings: OpeningChoice[];
     /** Why the API rejected the opening expression; the listing then ignores it. */
     openingError?: string;

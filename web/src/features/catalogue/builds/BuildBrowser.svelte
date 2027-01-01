@@ -18,9 +18,9 @@
   import BuildCard from "./BuildCard.svelte";
   import BuildTable from "./BuildTable.svelte";
   import {
-    BUILD_SORTS,
     defaultSort,
     buildsFields,
+    sortsFor,
     type BuildSort,
     type BuildsState,
     type BuildView,
@@ -81,7 +81,14 @@
   const kinds = $derived(
     [null, ...BUILD_KINDS].map((kind) => ({
       label: kind === null ? m.buildsKindAll() : buildKindLabel(kind),
-      href: go({ ...NO_FILTERS, tag: state.tags, q: null, kind }),
+      href: go({
+        ...NO_FILTERS,
+        tag: state.tags,
+        q: null,
+        kind,
+        // Another kind may not have this order, nor its search.
+        ...(!sortsFor(kind, "").includes(state.sort) && { sort: null }),
+      }),
       current: kind === state.kind,
     })),
   );
@@ -89,22 +96,24 @@
     relevance: m.buildsSortRelevance,
     newest: m.buildsSortNewest,
     oldest: m.buildsSortOldest,
-    fastest: m.buildsSortFastest,
-    smallest: m.buildsSortSmallest,
     updated: m.buildsSortUpdated,
+    smallest: m.buildsSortSmallest,
+    fastest: m.buildsSortFastest,
+    fastest_closing: m.buildsSortFastestClosing,
+    longest: m.buildsSortLongest,
+    fastest_extension: m.buildsSortFastestExtension,
+    fastest_flight: m.buildsSortFastestFlight,
+    smallest_pinhole: m.buildsSortSmallestPinhole,
     title: m.buildsSortTitle,
-    id: m.buildsSortId,
   } satisfies Record<BuildSort, () => string>;
   const sort = $derived({
     label: m.buildsSort(),
     current: m.buildsSortCurrent({ order: sortLabels[state.sort]() }),
-    options: BUILD_SORTS.filter((value) => value !== "relevance" || state.q !== "").map(
-      (value) => ({
-        label: sortLabels[value](),
-        href: go({ sort: value === defaultSort(state.q) ? null : value }),
-        current: value === state.sort,
-      }),
-    ),
+    options: sortsFor(state.kind, state.q).map((value) => ({
+      label: sortLabels[value](),
+      href: go({ sort: value === defaultSort(state.q) ? null : value }),
+      current: value === state.sort,
+    })),
   });
   const views = $derived(
     table === undefined

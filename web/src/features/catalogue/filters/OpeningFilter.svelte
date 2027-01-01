@@ -9,12 +9,14 @@
   import { OPENING_PICKS, openingLabel } from "./door-opening";
 
   /**
-   * The door opening filter of a listing, for a `FilterRow`: a fixed list of common openings, and
+   * The opening filter of a listing of doors or entrances, for a `FilterRow`: a fixed list of common openings, and
    * "Other", which opens an expression field. Openings the listing has no builds for are disabled, and
    * build counts are shown when supplied. Picks are links and Enter submits the field, so it
    * works without JavaScript; inside a hydrated `FilterBar`, typed text also applies on blur.
    */
   type Props = {
+    /** What the opening is called, such as "Door size". */
+    label: string;
     /** The expression in the URL; empty for any opening. */
     opening: string;
     /** The openings with builds; undefined while they load. */
@@ -25,7 +27,7 @@
     /** The listing with `opening` in place of the current one; null removes it. */
     href: (opening: string | null) => string;
   };
-  let { opening, choices, error, form, href }: Props = $props();
+  let { label, opening, choices, error, form, href }: Props = $props();
 
   const available = $derived(
     choices === undefined
@@ -52,7 +54,6 @@
     }),
   ]);
   const typed = $derived(opening !== "" && !picks.some(({ current }) => current));
-  const label = m.doorOpeningLabel();
 </script>
 
 {#snippet panel()}
@@ -74,7 +75,7 @@
       autocapitalize="none"
       autocorrect="off"
       spellcheck={false}
-      clearLabel={m.doorOpeningClear()}
+      clearLabel={m.recordsFilterClear({ filter: label })}
       {error}
     />
     {#if available?.size === 0}

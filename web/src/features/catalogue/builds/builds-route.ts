@@ -10,30 +10,39 @@ import {
   type CatalogueFilters,
 } from "@/features/catalogue/filters/catalogue-filters";
 
-/** Orders the builds page offers. Relevance needs a search, and is the default with one. */
-export const BUILD_SORTS = [
-  "relevance",
-  "newest",
-  "oldest",
-  "fastest",
-  "smallest",
-  "updated",
-  "title",
-  "id",
-] as const;
-export type BuildSort = (typeof BUILD_SORTS)[number];
-
-/** The API's name for each order. */
+/** The API's name for each order the builds page offers. */
 export const API_SORTS = {
   relevance: "relevance",
   newest: "newest",
   oldest: "oldest",
-  fastest: "fastest_open",
-  smallest: "smallest_volume",
   updated: "updated",
+  smallest: "smallest_volume",
+  fastest: "fastest_open",
+  fastest_closing: "fastest_close",
+  longest: "longest_extension",
+  fastest_extension: "fastest_extension",
+  fastest_flight: "fastest_flight",
+  smallest_pinhole: "smallest_pinhole",
   title: "title",
-  id: "id",
-} as const satisfies Record<BuildSort, BuildListSort>;
+} as const satisfies Record<string, BuildListSort>;
+export type BuildSort = keyof typeof API_SORTS;
+const BUILD_SORTS = Object.keys(API_SORTS) as BuildSort[];
+
+/** Orders by what only some kinds of build have measured. */
+const KIND_SORTS: Partial<Record<(typeof BUILD_KINDS)[number], readonly BuildSort[]>> = {
+  door: ["fastest", "fastest_closing"],
+  entrance: ["fastest", "fastest_closing"],
+  extender: ["longest", "fastest_extension"],
+  flying_machine: ["fastest_flight", "smallest_pinhole"],
+};
+const OWN_SORTS = new Set(Object.values(KIND_SORTS).flat());
+
+/** The orders a listing of `kind` offers. Relevance needs a search, and is the default with one. */
+export const sortsFor = (kind: BuildsState["kind"], q: string): BuildSort[] =>
+  BUILD_SORTS.filter((sort) => {
+    if (sort === "relevance") return q !== "";
+    return !OWN_SORTS.has(sort) || (kind !== null && KIND_SORTS[kind]?.includes(sort) === true);
+  });
 
 export const defaultSort = (q: string): BuildSort => (q === "" ? "newest" : "relevance");
 
@@ -70,16 +79,15 @@ export const buildsRoute = defineRoute("/builds", buildsFields);
  */
 export function readBuildsState(params: URLSearchParams): BuildsState {
   const query = buildsRoute.read(params);
+  const kind = query.kind ?? null;
+  const sort = query.sort ?? defaultSort(query.q);
   return {
-    kind: query.kind ?? null,
-    ...readCatalogueFilters(query, query.kind ?? null),
+    kind,
+    ...readCatalogueFilters(query, kind),
     q: query.q,
     edition: fromLowercase(EDITIONS, query.edition),
     version: query.version,
-    sort:
-      query.sort === undefined || (query.sort === "relevance" && query.q === "")
-        ? defaultSort(query.q)
-        : query.sort,
+    sort: sortsFor(kind, query.q).includes(sort) ? sort : defaultSort(query.q),
   };
 }
 

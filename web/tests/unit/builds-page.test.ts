@@ -29,6 +29,17 @@ describe("builds page state", () => {
     ]);
   });
 
+  it("keeps only the orders the kind has measurements for", () => {
+    const sort = (query: string) => buildsQuery(readBuildsState(new URLSearchParams(query))).sort;
+    expect([
+      sort("kind=flying_machine&sort=fastest_flight"),
+      sort("kind=extender&sort=longest"),
+      sort("kind=entrance&sort=fastest_closing"),
+      sort("kind=utility&sort=fastest"),
+      sort("sort=fastest_flight"),
+    ]).toEqual(["fastest_flight", "longest_extension", "fastest_close", "newest", "newest"]);
+  });
+
   it("combines the door controls and search in one listing query", () => {
     const state = readBuildsState(
       new URLSearchParams(

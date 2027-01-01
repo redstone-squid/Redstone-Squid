@@ -119,7 +119,7 @@ const boundFields = Object.fromEntries(
   bounds.map((key) => [key, key.startsWith("speed_") ? decimal : integer]),
 ) as Record<Bound, typeof integer>;
 export type CatalogueFilters = {
-  /** The door opening expression to list, such as `3x3`; empty for any, and for other kinds. */
+  /** The door or entrance opening to list, such as `3x3`; empty for any, and for other kinds. */
   opening: string;
   /** The door type to list; null for any, and always null for other kinds. */
   doorType: DoorType | null;
@@ -206,7 +206,7 @@ export function readCatalogueFilters(
   }
   return {
     measurements,
-    opening: kind === "door" ? query.opening : "",
+    opening: kind === "door" || kind === "entrance" ? query.opening : "",
     doorType: kind === "door" ? (fromLowercase(DOOR_TYPES, query.door_type) ?? null) : null,
     direction:
       kind === "extender" ? (fromLowercase(EXTENDER_DIRECTIONS, query.direction) ?? null) : null,
