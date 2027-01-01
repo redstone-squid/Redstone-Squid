@@ -196,6 +196,7 @@ OFFICIAL_TAGS = OfficialTags(
             implies=("glass",),
             description="The Stargate frame extends along the entire hallway.",
             rules_anchor="/rules#2.1.2-type",
+            translations=(("zh-CN", "完整星际之门"),),
         ),
         OfficialTag(
             key="full_lamp",
@@ -254,6 +255,7 @@ OFFICIAL_TAGS = OfficialTags(
             applies_to=("door",),
             description="The gaps in a Checkerboard are filled with quartz-like blocks one layer behind the face.",
             rules_anchor="/rules#2.1.2-type",
+            translations=(("zh-CN", "完整棋盘格"),),
         ),
         OfficialTag(
             key="windows",
@@ -598,6 +600,7 @@ OFFICIAL_TAGS = OfficialTags(
             implies=("sand",),
             description="Sand door blocks retract behind a quartz-like hallway lining.",
             rules_anchor="/rules#2.1.2-type",
+            translations=(("zh-CN", "隐藏沙子"),),
         ),
         OfficialTag(
             key="dual",
@@ -671,6 +674,7 @@ OFFICIAL_TAGS = OfficialTags(
             applies_to=("entrance",),
             description="A staircase deploys from the ceiling and retracts out of sight.",
             rules_anchor="/rules#2.2-entrances",
+            translations=(("zh-CN", "天花板隐藏楼梯"),),
         ),
         OfficialTag(
             key="crafting_bench",
@@ -701,6 +705,7 @@ OFFICIAL_TAGS = OfficialTags(
             applies_to=("entrance",),
             description="The entrance conceals an enchanting table until activated.",
             rules_anchor="/rules#2.2-entrances",
+            translations=(("zh-CN", "隐藏附魔台"),),
         ),
         OfficialTag(
             key="hidden_stair_enchanting_table",
@@ -710,6 +715,7 @@ OFFICIAL_TAGS = OfficialTags(
             applies_to=("entrance",),
             description="The entrance conceals an enchanting table in a staircase.",
             rules_anchor="/rules#2.2-entrances",
+            translations=(("zh-CN", "隐藏楼梯附魔台"),),
         ),
         OfficialTag(
             key="hidden_staircase",
@@ -719,6 +725,7 @@ OFFICIAL_TAGS = OfficialTags(
             applies_to=("entrance",),
             description="The entrance deploys a staircase that is concealed when retracted.",
             rules_anchor="/rules#2.2-entrances",
+            translations=(("zh-CN", "隐藏楼梯"),),
         ),
         OfficialTag(
             key="maizuma",
@@ -728,6 +735,7 @@ OFFICIAL_TAGS = OfficialTags(
             applies_to=("door",),
             description="The door blocks form a Maizuma staircase.",
             rules_anchor="/rules#2.1.2-type",
+            translations=(("zh-CN", "Maizuma"),),
         ),
         OfficialTag(
             key="slab_staircase_entrance",
@@ -737,6 +745,7 @@ OFFICIAL_TAGS = OfficialTags(
             applies_to=("entrance",),
             description="Slabs form the steps of the entrance.",
             rules_anchor="/rules#2.2-entrances",
+            translations=(("zh-CN", "半砖楼梯入口"),),
         ),
         OfficialTag(
             key="super_sync",
