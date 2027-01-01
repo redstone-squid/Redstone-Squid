@@ -125,6 +125,10 @@ class SchematicRepository(Protocol):
         """List attached files analyzed by another engine version or an older reader of ours."""
         ...
 
+    async def relaunched_files(self) -> tuple[OutdatedSchematic, ...]:
+        """List attached files whose launches changed since they were analyzed."""
+        ...
+
     async def replace_analysis(self, analysis: SchematicAnalysis, launches: tuple[Launch, ...]) -> int:
         """Store an analysis made with `launches` on the outdated attachments that have the same ones.
 

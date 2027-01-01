@@ -17,6 +17,7 @@ from squid.core.schematics.domain.doors.detection import DoorCycle
 from squid.core.schematics.domain.flight import Launch
 from squid.core.schematics.domain.models import (
     ANALYSIS_SCHEMA_VERSION,
+    RELAUNCHED_SCHEMA_VERSION,
     FingerprintPreset,
     SchematicAnalysis,
     SchematicFormat,
@@ -136,10 +137,7 @@ class PostgresSchematicRepository:
         return schematic_id
 
     async def set_launches(self, build_id: int, schematic_id: int, launches: tuple[Launch, ...]) -> None:
-        """Replace an attachment's launches and drop the flights measured with the old ones.
-
-        The file counts as outdated until `squid.worker.reanalyze` flies it again.
-        """
+        """Replace an attachment's launches, drop the flights measured with the old ones and queue new ones."""
         session = self._active_session()
         written = launches_to_json(launches)
         changed = await session.scalar(
@@ -149,7 +147,7 @@ class PostgresSchematicRepository:
                 BuildSchematic.build_id == build_id,
                 BuildSchematic.launches != written,
             )
-            .values(launches=written, analysis_schema_version=0)
+            .values(launches=written, analysis_schema_version=RELAUNCHED_SCHEMA_VERSION)
             .returning(BuildSchematic.id)
         )
         if changed is not None:
@@ -160,6 +158,12 @@ class PostgresSchematicRepository:
             )
 
     async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]:
+        return await self._files(_outdated(analyzer_version, ANALYSIS_SCHEMA_VERSION))
+
+    async def relaunched_files(self) -> tuple[OutdatedSchematic, ...]:
+        return await self._files(BuildSchematic.analysis_schema_version == RELAUNCHED_SCHEMA_VERSION)
+
+    async def _files(self, condition: ColumnElement[bool]) -> tuple[OutdatedSchematic, ...]:
         rows = await self._active_session().execute(
             select(
                 BuildSchematic.file_sha256,
@@ -168,7 +172,7 @@ class PostgresSchematicRepository:
                 func.array_agg(BuildSchematic.build_id.distinct()),
             )
             .join(SchematicFile, SchematicFile.sha256 == BuildSchematic.file_sha256)
-            .where(_outdated(analyzer_version, ANALYSIS_SCHEMA_VERSION))
+            .where(condition)
             .group_by(BuildSchematic.file_sha256, SchematicFile.source_format, BuildSchematic.launches)
             .order_by(func.min(BuildSchematic.id))
         )

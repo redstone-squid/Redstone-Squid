@@ -237,6 +237,18 @@ class SchematicService:
         analysis = await self._with_simulation(data, analysis, file.launches)
         return await self._store.replace_analysis(analysis, file.launches)
 
+    async def reanalyze_relaunched(self) -> None:
+        """Fly machines again after an edit changed how to start them.
+
+        A file that fails stays queued, and the others still get their turn.
+        """
+        self._actor.require_worker()
+        for file in await self._store.relaunched_files():
+            try:
+                await self.reanalyze(file)
+            except Exception:
+                logger.exception("Could not analyze %s with its new launches; will retry", file.sha256)
+
     async def attach(
         self,
         build_id: int,

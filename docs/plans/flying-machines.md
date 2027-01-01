@@ -35,9 +35,7 @@ seconds we allow, and stays unmeasured.
 
 ## Next
 
-1. Measure a build again by itself when an edit changes its launches. The edit drops the old flight
-   results, and only `python -m squid.worker.reanalyze` measures new ones. Show reviewers the proposed
-   launches too: a submission lists no file changes. Picking blocks in the 3D view would beat typing positions.
+1. Let people pick the blocks of a launch in the 3D view instead of typing positions.
 2. Fly machines in Nucleation too. A flying machine never rests, so its run ends when the blocks
    repeat in another place.
 3. The records page calls No Slime Blocks "Slimeless", so give the two different names where both kinds

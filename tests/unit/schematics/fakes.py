@@ -228,6 +228,9 @@ class FakeSchematicStore(ActorBound):
     async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]:
         raise NotImplementedError
 
+    async def relaunched_files(self) -> tuple[OutdatedSchematic, ...]:
+        raise NotImplementedError
+
     async def replace_analysis(self, analysis: SchematicAnalysis, launches: tuple[Launch, ...]) -> int:
         raise NotImplementedError
 

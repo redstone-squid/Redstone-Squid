@@ -18,6 +18,8 @@ SCHEMATIC_FILE_SCHEMA_MAX_BYTES = 16 * 1024 * 1024
 """Fixed compressed-byte ceiling encoded in the database schema."""
 
 ANALYSIS_SCHEMA_VERSION = 5
+RELAUNCHED_SCHEMA_VERSION = 0
+"""Stored for a file whose launches changed since it was analyzed, so the worker analyzes it again."""
 """Raise this when the same engine would now give a stored file a different analysis."""
 
 PREVIEW_RENDER_WIDTH = 1280

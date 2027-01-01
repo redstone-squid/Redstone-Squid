@@ -203,6 +203,12 @@ class DatabaseWorker:
                 critical=False,
             ),
             WorkerJobSpec(
+                "schematic-relaunches",
+                maintenance_interval,
+                self._reanalyze_relaunched,
+                critical=False,
+            ),
+            WorkerJobSpec(
                 "schematic-jobs",
                 self._config.schematic_job_interval_seconds,
                 self._process_schematic_jobs,
@@ -336,6 +342,9 @@ class DatabaseWorker:
 
     async def _process_submission_schematics(self, context: ActingContext) -> None:
         await self._open(context).submission_schematics.process_pending()
+
+    async def _reanalyze_relaunched(self, context: ActingContext) -> None:
+        await self._open(context).schematics.reanalyze_relaunched()
 
     async def _apply_vote_outcome(self, event: DomainEvent, context: ActingContext) -> None:
         application = self._open(context)

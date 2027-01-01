@@ -39,6 +39,7 @@ class SchematicMetadataRepository(Protocol):
         launches: tuple[Launch, ...] | None = None,
     ) -> int: ...
     async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]: ...
+    async def relaunched_files(self) -> tuple[OutdatedSchematic, ...]: ...
     async def replace_analysis(self, analysis: SchematicAnalysis, launches: tuple[Launch, ...]) -> int: ...
     async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]: ...
 
@@ -157,6 +158,10 @@ class SchematicStorageService:
     async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]:
         async with self._uow_factory() as uow:
             return await uow.schematic_metadata.outdated_files(analyzer_version)
+
+    async def relaunched_files(self) -> tuple[OutdatedSchematic, ...]:
+        async with self._uow_factory() as uow:
+            return await uow.schematic_metadata.relaunched_files()
 
     async def replace_analysis(self, analysis: SchematicAnalysis, launches: tuple[Launch, ...]) -> int:
         async with self._uow_factory() as uow:

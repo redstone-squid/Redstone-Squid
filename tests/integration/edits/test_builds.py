@@ -1,5 +1,6 @@
 """Build receipts preserve audit history and fence every aggregate change."""
 
+import gzip
 import hashlib
 import math
 from collections.abc import Callable
@@ -85,7 +86,7 @@ from squid.core.schematics.application import IngestedSchematic, SchematicPrevie
 from squid.core.schematics.application.services import SchematicService
 from squid.core.schematics.application.storage import SchematicStorageService
 from squid.core.schematics.domain.flight import Launch, LaunchStep
-from squid.core.schematics.domain.models import SchematicFormat
+from squid.core.schematics.domain.models import ANALYSIS_SCHEMA_VERSION, SchematicFormat
 from squid.core.schematics.errors import SchematicNotFoundError
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.settings.infrastructure.repository import ensure_server_settings
@@ -1163,17 +1164,19 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
         output, _ = completed_artifacts()
         await objects.put(output.object_key, b"normalized", content_type=output.content_type)
     storage = SchematicStorageService(objects, uow_factory=factory, actor=owner)
-    schematics = SchematicService(
-        FakeSchematicAnalyzer(),
+    data = gzip.compress(b"\x0a\x00\x00\x00")  # An empty NBT compound.
+    digest = await storage.put_file(data, source_format=SchematicFormat.LITEMATIC)
+    open_schematics = partial(
+        SchematicService,
+        FakeSchematicAnalyzer(replace(make_analysis(sha256=digest), analysis_schema_version=ANALYSIS_SCHEMA_VERSION)),
         storage,
         FakeVersionResolver(),
         previews=AsyncMock(spec=SchematicPreviewService),
         permissions=permissions,
         poisoned=set(),
-        actor=owner,
     )
-    digest = await storage.put_file(b"schematic bytes", source_format=SchematicFormat.LITEMATIC)
-    source = DraftSchematic(uuid4(), "edit.litematic", digest, len(b"schematic bytes"), DraftSchematicState.UPLOADING)
+    schematics = open_schematics(actor=owner)
+    source = DraftSchematic(uuid4(), "edit.litematic", digest, len(data), DraftSchematicState.UPLOADING)
     async with factory() as uow:
         await uow.draft_schematics.register(draft, source, owner.require_account_id())
         await uow.draft_schematics.finish_upload(source.id, succeeded=True)
@@ -1213,7 +1216,12 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
         if step != "remove":
             (published,) = await schematics.list_public_for_build(build.id)
             assert published.launches == ((launch,) if step == "launch" else ())
-            assert (await schematics.public_view(build.id, published.id)) == b"schematic bytes"
+            if step == "launch":
+                (queued,) = await storage.relaunched_files()
+                assert queued.launches == (launch,)
+                await open_schematics(actor=WorkerActor(worker_name="test")).reanalyze_relaunched()
+            assert await storage.relaunched_files() == ()
+            assert (await schematics.public_view(build.id, published.id)) == data
             draft = await editor.create(build.id, "other", caps, "en")
             selection = (
                 EditFileSelection(launches=(SchematicLaunchChange(published.id, (launch,)),))
