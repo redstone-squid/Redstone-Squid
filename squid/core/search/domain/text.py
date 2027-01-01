@@ -21,7 +21,7 @@ _LATIN = regex.compile(r"\p{Script=Latin}")
 # Match measurements and versions before splitting on punctuation. A pure
 # ASCII value can bypass the Unicode property lookups for the remaining words.
 _NUMBER = (
-    r"[0-9]+(?:\s*(?:x|by)\s*[0-9]+){1,2}(?![a-z0-9])"
+    r"[0-9]+(?:\s*(?:[x*]|by)\s*[0-9]+){1,2}(?![a-z0-9])"
     r"|[0-9]+(?:\.[0-9]+)? *(?:- *)?(?:[gr]t|ticks?)(?![a-z0-9])"
     r"|[0-9]+(?:\.[0-9]+){1,2}[a-z]*"
 )
@@ -29,7 +29,7 @@ _ASCII_TERM = re.compile(rf"{_NUMBER}|[a-z0-9]+")
 _TERM = regex.compile(
     rf"{_NUMBER}|{_CJK}\p{{M}}*|[[\p{{L}}\p{{N}}]--{_CJK}][[\p{{L}}\p{{N}}\p{{M}}]--{_CJK}]*", regex.V1
 )
-_DIMENSION_SEPARATOR = re.compile(r"(?<=[0-9])\s*(?:x|by)\s*(?=[0-9])")
+_DIMENSION_SEPARATOR = re.compile(r"(?<=[0-9])\s*(?:[x*]|by)\s*(?=[0-9])")
 
 
 @dataclass(frozen=True, slots=True)

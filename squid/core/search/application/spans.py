@@ -21,7 +21,7 @@ from squid.core.search.domain.query import combine_clauses, has_holder_clauses, 
 from squid.core.search.domain.text import normalize_text
 
 _SIZE = re.compile(
-    r"(?<!\w)(\d{1,9})\s*[x\N{MULTIPLICATION SIGN}]\s*(\d{1,9})(?:\s*[x\N{MULTIPLICATION SIGN}]\s*(\d{1,9}))?(?!\w)",
+    r"(?<!\w)(\d{1,9})\s*[x*\N{MULTIPLICATION SIGN}]\s*(\d{1,9})(?:\s*[x*\N{MULTIPLICATION SIGN}]\s*(\d{1,9}))?(?!\w)",
     re.IGNORECASE,
 )
 _AXES = ("door_width", "door_height", "door_depth")
