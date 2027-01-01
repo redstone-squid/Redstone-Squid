@@ -163,7 +163,7 @@ class SchematicService:
         analysis = await self._analyze(
             sha256, request.data, source_format=source_format, with_lattice=request.with_lattice
         )
-        return IngestedSchematic(sha256, await self._with_door(request.data, analysis))
+        return IngestedSchematic(sha256, await self._with_simulation(request.data, analysis))
 
     async def _analyze(
         self, sha256: str, data: bytes, *, source_format: SchematicFormat, with_lattice: bool = True
@@ -173,23 +173,34 @@ class SchematicService:
                 data, limits=self._limits, with_lattice=with_lattice, source_format=source_format
             )
 
-    async def _with_door(self, data: bytes, analysis: SchematicAnalysis) -> SchematicAnalysis:
-        """Add what opening and closing the door shows, if the file has pistons."""
+    async def _with_simulation(self, data: bytes, analysis: SchematicAnalysis) -> SchematicAnalysis:
+        """Add what running the schematic shows, if it has pistons: a door, or else a flying machine."""
         metrics = analysis.metrics
         names = {state.partition("[")[0] for state in metrics.block_counts or ()}
         if (
-            names & {"minecraft:piston", "minecraft:sticky_piston"}
-            and metrics.allocated_dimensions.volume <= MAX_WORLD_VOLUME
+            not names & {"minecraft:piston", "minecraft:sticky_piston"}
+            or metrics.allocated_dimensions.volume > MAX_WORLD_VOLUME
         ):
-            try:
-                with self._quarantining(metrics.sha256, operation="detect_door"):
-                    door = await self._analyzer.detect_door(data, source_format=metrics.source_format)
-            except SquidError as exc:
-                # Optional simulation must not reject an otherwise readable upload.
-                logger.warning("Door detection for %s failed: %s", metrics.sha256, exc)
-                door = DoorDetection(reason="Door simulation was unavailable.")
-            return replace(analysis, door=door)
-        return analysis
+            return analysis
+        # Optional simulation must not reject an otherwise readable upload.
+        try:
+            with self._quarantining(metrics.sha256, operation="detect_door"):
+                door = await self._analyzer.detect_door(data, source_format=metrics.source_format)
+        except SquidError as exc:
+            logger.warning("Door detection for %s failed: %s", metrics.sha256, exc)
+            door = DoorDetection(reason="Door simulation was unavailable.")
+        analysis = replace(analysis, door=door)
+        if door.candidates:
+            return analysis
+        try:
+            with self._quarantining(metrics.sha256, operation="detect_flight"):
+                flight = await self._analyzer.detect_flight(data, source_format=metrics.source_format)
+        except SchematicSupportUnavailableError:
+            return analysis
+        except SquidError as exc:
+            logger.warning("Flight detection for %s failed: %s", metrics.sha256, exc)
+            return analysis
+        return replace(analysis, flight=flight)
 
     async def outdated_files(self) -> tuple[OutdatedSchematic, ...]:
         """List attached files whose stored analysis this release would no longer produce."""
@@ -214,7 +225,7 @@ class SchematicService:
         if analysis.analysis_schema_version != ANALYSIS_SCHEMA_VERSION:
             msg = "The schematic worker runs another release. Deploy it before analyzing files again."
             raise InfrastructureError(msg, resource="schematic")
-        return await self._store.replace_analysis(await self._with_door(data, analysis))
+        return await self._store.replace_analysis(await self._with_simulation(data, analysis))
 
     async def attach(
         self,

@@ -672,6 +672,10 @@ class SchematicConfig(_FrozenModel):
     video_timeout_seconds: float = Field(default=240.0, gt=0, le=240)
     video_helper_path: Path = Path("squid-schematic-video")
     simulate_timeout_seconds: float = Field(default=90.0, gt=0)
+    flight_helper_path: Path = Path("fmdb")
+    """FMDB's command, which measures flying machines. Without it, uploads are not checked for flight."""
+    flight_timeout_seconds: float = Field(default=30.0, gt=0, le=90)
+    """How long to measure one flying machine before leaving it unmeasured. Most need under 10 seconds."""
 
     render_enabled: bool = False
     """Whether analyzed primary schematics should receive generated preview images."""

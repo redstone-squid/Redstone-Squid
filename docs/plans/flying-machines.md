@@ -6,24 +6,29 @@ keeps measuring them.
 
 A flying machine repeats exactly in a new position, with all its original blocks. Each repeating
 movement is a **movement mode**: a displacement, a cycle length, a push limit and a pinhole size.
-69 machines have more than one.
+70 machines have more than one.
 
 ## Done
 
 - `_SchematicRun` runs a schematic in Nucleation for any kind of build. Doors read its result.
 - `schematic_simulations` keeps one result per attachment, kind and engine.
+- An upload with pistons but no door goes to `fmdb analyze`, and each engine's movement modes are
+  stored. `fmdb` is AGPL-3.0, so it stays a separate program. The worker image builds it from
+  [our fork](https://github.com/Glinte/fmdb), which prints each engine's results.
+
+About one machine in ten has too many start positions or too long a cycle to measure in the 30
+seconds we allow. An upload also cannot say how to start the machine, which 3 of 32 sampled machines
+needed. Both stay unmeasured.
 
 ## Next
 
-1. Ask FMDB to print each engine's results in `fmdb analyze`. The command already runs its five
-   engines but reports only the combined answer.
-2. Add `BuildKind.FLYING_MACHINE` with a table of movement modes.
-3. Add a `flight` kind of simulation. A flying machine never rests, so its run ends when the blocks
-   repeat in another place. Start steps also need to update or power a block, not only use a control.
-4. Run `fmdb` as a supervised subprocess. It is AGPL-3.0, so keep it a separate program and publish
-   its source. It writes helper programs to its temporary directory and runs them from there.
-5. Rank movement modes, not machines. Add speed, block count, push limit and pinhole size.
-6. Import the catalogue with its `FM-` IDs, credits and sources.
+1. Add `BuildKind.FLYING_MACHINE` with a table of movement modes.
+2. Let a submitter give start steps: use a control, or update or power a block at some tick.
+3. Fly machines in Nucleation too. A flying machine never rests, so its run ends when the blocks
+   repeat in another place.
+4. Rank movement modes, not machines. Add speed, block count, push limit and pinhole size.
+5. Import the catalogue with its `FM-` IDs, credits, sources and FMDB's own measurements.
+6. Offer the fork's change to FMDB, then build from upstream.
 
 When engines disagree, a reviewer decides. Four of the five come from one author, so a majority
 proves little.

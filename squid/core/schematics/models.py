@@ -251,7 +251,7 @@ class SchematicSimulation(Base, kw_only=True):
     """What one engine observed when it ran an attached schematic. It never changes what the build declares."""
 
     __tablename__ = "schematic_simulations"
-    __table_args__ = (CheckConstraint("kind IN ('door')", name="schematic_simulations_kind_check"),)
+    __table_args__ = (CheckConstraint("kind IN ('door', 'flight')", name="schematic_simulations_kind_check"),)
 
     schematic_id: Mapped[int] = mapped_column(
         BigInteger,
@@ -262,11 +262,11 @@ class SchematicSimulation(Base, kw_only=True):
     kind: Mapped[str] = mapped_column(Text, primary_key=True)
     """What the run was read as, which decides the shape of `result`."""
     engine: Mapped[str] = mapped_column(Text, primary_key=True)
-    """The simulator, such as `nucleation`. Each keeps its own result, so they can be compared."""
+    """The simulator, such as `nucleation` or `Java 26.3 (dryhb C)`. Each keeps its own result, so they can be compared."""
     engine_version: Mapped[str] = mapped_column(Text, nullable=False)
-    """The simulator's release, written like `build_schematics.analyzer_version`."""
+    """The simulator's release or a digest of its code. Empty if it has neither."""
     result: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
-    """For a door, its timing and the control uses that reproduce it."""
+    """A door's timing with the control uses that reproduce it, or a flying machine's movement modes."""
 
 
 class SchematicPreviewObject(Base, kw_only=True):
@@ -383,7 +383,7 @@ class SchematicJob(QueueColumns, DeadLetterColumns, Base, kw_only=True):
     __tablename__ = "schematic_jobs"
     __table_args__ = (
         CheckConstraint(
-            "operation IN ('capabilities', 'analyze', 'convert', 'compare', 'render', 'render_video', 'detect_door', 'autostack')",
+            "operation IN ('capabilities', 'analyze', 'convert', 'compare', 'render', 'render_video', 'detect_door', 'detect_flight', 'autostack')",
             name="schematic_jobs_operation_check",
         ),
         CheckConstraint(

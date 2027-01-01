@@ -10,6 +10,7 @@ from typing import Literal
 
 from squid.core.i18n import tr
 from squid.core.schematics.domain.doors.detection import DoorDetection
+from squid.core.schematics.domain.flight import FlightDetection
 from squid.core.schematics.domain.values import Vector3 as Vector3
 from squid_i18n import Text
 
@@ -241,6 +242,8 @@ class SchematicAnalysis:
     analysis_schema_version: int
     lattice: AutostackLattice | None = None
     door: DoorDetection | None = None
+    flight: FlightDetection | None = None
+    """None if the file has a door, no pistons, or nothing here can measure flight."""
 
 
 @dataclass(frozen=True, slots=True)

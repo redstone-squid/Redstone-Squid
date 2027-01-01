@@ -34,6 +34,7 @@ from squid.core.schematics.errors import (
     SchematicTooLargeError,
 )
 from squid.core.schematics.infrastructure import wire
+from squid.core.schematics.infrastructure.fmdb import detect_flight
 from squid.core.schematics.infrastructure.wire import ErrorKind, Frame, Operation
 from squid.core.schematics.infrastructure.worker_contracts import WorkerLimits
 from squid.logging_config import configure_worker_logging
@@ -185,6 +186,16 @@ def handle(
             control=wire.decode_control(params.get("control")),
         )
         return {"door": wire.encode_door(door)}, b""
+
+    if operation == "detect_flight":
+        flight = detect_flight(
+            payloads[0],
+            source_format=SchematicFormat(params["source_format"]),
+            scratch=Path(params["scratch"]),
+            helper=str(params["helper"]),
+            timeout_seconds=float(params["timeout_seconds"]),
+        )
+        return {"flight": wire.encode_flight(flight)}, b""
 
     if operation == "autostack":
         lattice, counts = wire.decode_autostack_params(params)

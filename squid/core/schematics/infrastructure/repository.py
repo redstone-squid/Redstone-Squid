@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 
-from sqlalchemy import ColumnElement, Select, and_, func, or_, select, update
+from sqlalchemy import ColumnElement, Select, and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -19,7 +19,12 @@ from squid.core.schematics.domain.models import (
     SchematicFormat,
     SchematicMetrics,
 )
-from squid.core.schematics.infrastructure.mapping import door_cycle_to_json, to_row_values, to_stored_schematic
+from squid.core.schematics.infrastructure.mapping import (
+    door_cycle_to_json,
+    modes_to_json,
+    to_row_values,
+    to_stored_schematic,
+)
 from squid.core.schematics.infrastructure.preview_publisher import PostgresSchematicPreviewRepository
 from squid.core.schematics.models import BuildSchematic, SchematicFile, SchematicSimulation
 
@@ -111,7 +116,7 @@ class PostgresSchematicRepository:
             )
         schematic_id = await session.scalar(statement)
         assert schematic_id is not None
-        await self._record_analyzed_door(schematic_id, analysis)
+        await self._record_simulations(schematic_id, analysis)
         if primary:
             await self._previews.featured_attachment_changed(build_id)
         await session.flush()
@@ -177,7 +182,7 @@ class PostgresSchematicRepository:
                 redrawn.append(row.build_id)
             for column, value in to_row_values(analysis).items():
                 setattr(row, column, value)
-            await self._record_analyzed_door(row.id, analysis)
+            await self._record_simulations(row.id, analysis)
         await session.flush()
         for build_id in redrawn:
             await self._previews.queue_render(build_id)
@@ -294,10 +299,35 @@ class PostgresSchematicRepository:
             )
         )
 
-    async def _record_analyzed_door(self, schematic_id: int, analysis: SchematicAnalysis) -> None:
-        """Store the door timing of an analysis. Without one, keep the timing of a control that someone chose."""
+    async def _record_simulations(self, schematic_id: int, analysis: SchematicAnalysis) -> None:
+        """Store what an analysis simulated. What it could not measure keeps its earlier result.
+
+        A door it could not time may have been timed with a control that someone chose.
+        """
         if analysis.door is not None and analysis.door.cycle is not None:
             await self.record_door_cycle(schematic_id, analysis.door.cycle, engine_version=analysis.analyzer_version)
+        if analysis.flight is None:
+            return
+        session = self._active_session()
+        await session.execute(
+            delete(SchematicSimulation).where(
+                SchematicSimulation.schematic_id == schematic_id, SchematicSimulation.kind == "flight"
+            )
+        )
+        if analysis.flight.engines:
+            await session.execute(
+                insert(SchematicSimulation),
+                [
+                    {
+                        "schematic_id": schematic_id,
+                        "kind": "flight",
+                        "engine": run.engine,
+                        "engine_version": run.engine_version,
+                        "result": modes_to_json(run.modes),
+                    }
+                    for run in analysis.flight.engines
+                ],
+            )
 
     @staticmethod
     def _joined() -> Select[BuildSchematic, str, int]:

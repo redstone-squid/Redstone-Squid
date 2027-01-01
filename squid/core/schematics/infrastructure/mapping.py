@@ -10,6 +10,7 @@ from pydantic import TypeAdapter
 from squid.core.errors import DataIntegrityError
 from squid.core.schematics.application.attachments import SchematicPublication, StoredSchematic
 from squid.core.schematics.domain.doors.detection import DoorCycle
+from squid.core.schematics.domain.flight import EngineFlight, MovementMode
 from squid.core.schematics.domain.models import (
     AutostackLattice,
     SchematicAnalysis,
@@ -25,10 +26,15 @@ from squid.core.schematics.domain.models import (
 from squid.core.schematics.models import BuildSchematic
 
 _DOOR_CYCLE = TypeAdapter(DoorCycle)
+_MODES = TypeAdapter(tuple[MovementMode, ...])
 
 
 def door_cycle_to_json(cycle: DoorCycle) -> dict[str, Any]:
     return _DOOR_CYCLE.dump_python(cycle, mode="json")
+
+
+def modes_to_json(modes: tuple[MovementMode, ...]) -> dict[str, Any]:
+    return {"modes": _MODES.dump_python(modes, mode="json")}
 
 
 def to_row_values(analysis: SchematicAnalysis) -> dict[str, Any]:
@@ -132,6 +138,11 @@ def _to_stored_schematic(row: BuildSchematic, *, source_format: str, byte_size: 
         ),
         door_cycle=next(
             (_DOOR_CYCLE.validate_python(run.result) for run in row.simulations if run.kind == "door"), None
+        ),
+        flights=tuple(
+            EngineFlight(run.engine, run.engine_version, _MODES.validate_python(run.result["modes"]))
+            for run in sorted(row.simulations, key=lambda run: run.engine)
+            if run.kind == "flight"
         ),
     )
 

@@ -6826,7 +6826,7 @@ CREATE TABLE public.schematic_jobs (
     result_object_keys text[] DEFAULT '{}'::text[] NOT NULL,
     CONSTRAINT schematic_jobs_attempts_nonnegative CHECK ((attempts >= 0)),
     CONSTRAINT schematic_jobs_claim_complete CHECK (((claimed_at IS NULL) = (claim_token IS NULL))),
-    CONSTRAINT schematic_jobs_operation_check CHECK ((operation = ANY (ARRAY['capabilities'::text, 'analyze'::text, 'convert'::text, 'compare'::text, 'render'::text, 'render_video'::text, 'detect_door'::text, 'autostack'::text]))),
+    CONSTRAINT schematic_jobs_operation_check CHECK ((operation = ANY (ARRAY['capabilities'::text, 'analyze'::text, 'convert'::text, 'compare'::text, 'render'::text, 'render_video'::text, 'detect_door'::text, 'detect_flight'::text, 'autostack'::text]))),
     CONSTRAINT schematic_jobs_single_terminal_state CHECK (((completed_at IS NULL) OR (dead_at IS NULL)))
 );
 
@@ -7014,7 +7014,7 @@ CREATE TABLE public.schematic_simulations (
     engine text NOT NULL,
     engine_version text NOT NULL,
     result jsonb NOT NULL,
-    CONSTRAINT schematic_simulations_kind_check CHECK ((kind = 'door'::text))
+    CONSTRAINT schematic_simulations_kind_check CHECK ((kind = ANY (ARRAY['door'::text, 'flight'::text])))
 );
 
 
@@ -7036,21 +7036,21 @@ COMMENT ON COLUMN public.schematic_simulations.kind IS 'What the run was read as
 -- Name: COLUMN schematic_simulations.engine; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.schematic_simulations.engine IS 'The simulator, such as `nucleation`. Each keeps its own result, so they can be compared.';
+COMMENT ON COLUMN public.schematic_simulations.engine IS 'The simulator, such as `nucleation` or `Java 26.3 (dryhb C)`. Each keeps its own result, so they can be compared.';
 
 
 --
 -- Name: COLUMN schematic_simulations.engine_version; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.schematic_simulations.engine_version IS 'The simulator''s release, written like `build_schematics.analyzer_version`.';
+COMMENT ON COLUMN public.schematic_simulations.engine_version IS 'The simulator''s release or a digest of its code. Empty if it has neither.';
 
 
 --
 -- Name: COLUMN schematic_simulations.result; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.schematic_simulations.result IS 'For a door, its timing and the control uses that reproduce it.';
+COMMENT ON COLUMN public.schematic_simulations.result IS 'A door''s timing with the control uses that reproduce it, or a flying machine''s movement modes.';
 
 
 --

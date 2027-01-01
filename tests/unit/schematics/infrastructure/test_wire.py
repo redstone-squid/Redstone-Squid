@@ -92,6 +92,7 @@ async def test_payload_part_totals_must_equal_the_declared_body() -> None:
         ("compare", 2),
         ("render", 1),
         ("detect_door", 1),
+        ("detect_flight", 1),
         ("autostack", 1),
     ],
 )
@@ -116,6 +117,7 @@ def test_every_worker_request_operation_enforces_its_payload_arity(operation: wi
         ("compare", 0),
         ("render", 1),
         ("detect_door", 0),
+        ("detect_flight", 0),
         ("autostack", 1),
     ],
 )

@@ -9,6 +9,7 @@ from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateScope
 from squid.core.schematics.application.previews import PreviewObjectReservation, StoredRender
 from squid.core.schematics.domain.doors.detection import DoorCycle, DoorDetection
+from squid.core.schematics.domain.flight import FlightDetection
 from squid.core.schematics.domain.models import (
     AnalyzerCapabilities,
     AutostackLattice,
@@ -72,6 +73,13 @@ class SchematicAnalyzer(Protocol):
 
         Without `control`, an annotated or sole control is used. Raise AmbiguousSimulationInputError
         if `control` is not a lever or button.
+        """
+        ...
+
+    async def detect_flight(self, data: bytes, *, source_format: SchematicFormat) -> FlightDetection:
+        """Find how a flying machine moves, in every engine that supports it.
+
+        Raise SchematicSupportUnavailableError if the worker has no flight simulator.
         """
         ...
 

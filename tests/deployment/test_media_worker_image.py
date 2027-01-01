@@ -145,7 +145,7 @@ def test_runtime_targets_install_only_their_declared_features(runtime_images: di
 
 
 @pytest.mark.docker
-def test_video_runtime_can_execute_helper(runtime_images: dict[str, str]) -> None:
+def test_video_runtime_can_execute_helpers(runtime_images: dict[str, str]) -> None:
     # Exercise PATH lookup and dynamic linking as the image's unprivileged user.
     result = _run_image(runtime_images["runtime-video"], "squid-schematic-video", check=False)
 
@@ -153,6 +153,7 @@ def test_video_runtime_can_execute_helper(runtime_images: dict[str, str]) -> Non
     assert "usage:" in result.stderr.lower()
     for executable in ("ffmpeg", "ffprobe"):
         _run_image(runtime_images["runtime-video"], executable, "-version")
+    _run_image(runtime_images["runtime-video"], "fmdb", "analyze", "--help")
 
 
 @pytest.mark.docker

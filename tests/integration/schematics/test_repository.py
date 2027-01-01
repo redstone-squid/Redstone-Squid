@@ -27,6 +27,7 @@ from squid.core.schematics.application.jobs import SchematicJobService, VideoLis
 from squid.core.schematics.application.preview_storage import SchematicPreviewStorage
 from squid.core.schematics.application.storage import SchematicStorageService
 from squid.core.schematics.domain.doors.detection import DoorCycle
+from squid.core.schematics.domain.flight import EngineFlight, FlightDetection, MovementMode
 from squid.core.schematics.domain.models import (
     ANALYSIS_SCHEMA_VERSION,
     FingerprintPreset,
@@ -339,7 +340,7 @@ async def test_publication_round_trips_and_reanalysis_does_not_reset_it(
     assert stored.analysis.metrics.block_count == 59
 
 
-async def test_a_door_timing_survives_an_analysis_that_cannot_time_the_door(
+async def test_simulation_results_survive_an_analysis_that_cannot_measure_them(
     repository: partial[SchematicStorageService],
 ) -> None:
     worker = repository(actor=WorkerActor(worker_name="test"))
@@ -347,12 +348,20 @@ async def test_a_door_timing_survives_an_analysis_that_cannot_time_the_door(
     schematic_id = await worker.record_analysis(1, digest, make_analysis(), primary=True)
     cycle = DoorCycle((ControlUse(0, (7, 3, 0)), ControlUse(9, (7, 3, 0))), opening_time=6, closing_time=7)
 
+    flights = (
+        EngineFlight("Java 1.12.2 (Xcom C++)", "", ()),
+        EngineFlight("Java 26.3 (dryhb C)", "3506", (MovementMode((0, 0, -1), 10, 12, 18),)),
+    )
+    flight = FlightDetection(modes=flights[1].modes, engines=flights)
+
     await worker.record_door_cycle(schematic_id, cycle, engine_version="nucleation-test")
+    await worker.record_analysis(1, digest, replace(make_analysis(), flight=flight), primary=True)
     await worker.record_analysis(1, digest, make_analysis(), primary=True)
 
     stored = await worker.get_featured(1)
     assert stored is not None
     assert stored.door_cycle == cycle
+    assert stored.flights == flights
 
 
 async def test_video_listing_keeps_the_callers_jobs_for_files_their_attachment_still_holds(

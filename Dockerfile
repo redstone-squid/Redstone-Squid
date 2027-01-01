@@ -16,6 +16,17 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && cargo build --locked --release \
     && install -D target/release/squid-schematic-video /out/squid-schematic-video
 
+# Flying Machine DB is AGPL-3.0. Any change to it must be published in this repository.
+FROM rust:1.100.0-trixie@sha256:e19840879045c951c905d0eaa9887f3439c62000e429963371b376bac8d38c31 AS fmdb-builder
+WORKDIR /build
+ADD https://github.com/Glinte/fmdb.git#aef9cd0ff3e495b82b43efb0306515d4138a3768 ./
+# Use the image's toolchain instead of downloading the one that the repository pins.
+ENV RUSTUP_TOOLCHAIN=1.100.0
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    cargo build --locked --release -p fmdb-native \
+    && install -D target/release/fmdb /out/bin/fmdb \
+    && install -D -m 0644 -t /out/share/doc/fmdb LICENSE THIRD_PARTY_NOTICES.md
+
 FROM ${PYTHON_IMAGE} AS builder
 
 ARG DEBIAN_SNAPSHOT
@@ -180,6 +191,7 @@ USER appuser
 
 FROM runtime-media-software-gpu AS runtime-video
 COPY --link --from=video-builder /out/squid-schematic-video /usr/local/bin/squid-schematic-video
+COPY --link --from=fmdb-builder /out/ /usr/local/
 
 # Preserve the base image as the default target for local `docker build` callers.
 FROM runtime-base AS runtime

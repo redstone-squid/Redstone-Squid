@@ -42,6 +42,7 @@ from squid.core.observability import add_counter, record_gauge, record_histogram
 from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.video import VideoRenderRequest
 from squid.core.schematics.domain.doors.detection import DoorDetection
+from squid.core.schematics.domain.flight import FlightDetection
 from squid.core.schematics.domain.models import (
     AnalyzerCapabilities,
     AutostackLattice,
@@ -567,6 +568,23 @@ class SchematicWorkerPool:
             self._config.simulate_timeout_seconds,
         )
         return wire.decode_door(_result(frame)["door"])
+
+    async def detect_flight(self, data: bytes, *, source_format: SchematicFormat) -> FlightDetection:
+        # The parent owns scratch files so timeout/crash cleanup does not depend on child finally blocks.
+        with TemporaryDirectory(prefix="squid-flight-") as scratch:
+            frame = await self._call(
+                "detect_flight",
+                {
+                    "source_format": source_format.value,
+                    "scratch": scratch,
+                    "helper": str(self._config.flight_helper_path),
+                    "timeout_seconds": self._config.flight_timeout_seconds,
+                },
+                (data,),
+                # The helper stops itself first, which keeps the worker alive.
+                self._config.flight_timeout_seconds + self._config.parse_timeout_seconds,
+            )
+        return wire.decode_flight(_result(frame)["flight"])
 
     async def autostack(self, data: bytes, *, lattice: AutostackLattice, counts: tuple[int, ...]) -> bytes:
         params = {"lattice": wire.encode_lattice(lattice), "counts": list(counts)}

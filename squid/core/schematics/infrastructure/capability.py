@@ -5,6 +5,7 @@ from functools import cache
 
 from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.domain.doors.detection import DoorDetection
+from squid.core.schematics.domain.flight import FlightDetection
 from squid.core.schematics.domain.models import (
     AnalyzerCapabilities,
     AutostackLattice,
@@ -82,6 +83,9 @@ class NullSchematicAnalyzer:
     async def detect_door(
         self, data: bytes, *, source_format: SchematicFormat, control: Vector3 | None = None
     ) -> DoorDetection:
+        raise self._unavailable()
+
+    async def detect_flight(self, data: bytes, *, source_format: SchematicFormat) -> FlightDetection:
         raise self._unavailable()
 
     async def autostack(self, data: bytes, *, lattice: AutostackLattice, counts: tuple[int, ...]) -> bytes:

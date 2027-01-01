@@ -29,6 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, TypeAd
 from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.video import VideoRenderRequest
 from squid.core.schematics.domain.doors.detection import DoorDetection
+from squid.core.schematics.domain.flight import FlightDetection
 from squid.core.schematics.domain.models import (
     AnalyzerCapabilities,
     AutostackLattice,
@@ -47,13 +48,31 @@ MAX_FRAME_BYTES = 256 * 1024 * 1024
 """Maximum combined header and body size, excluding the eight-byte length prefix."""
 
 type Operation = Literal[
-    "capabilities", "analyze", "convert", "compare", "render", "render_video", "detect_door", "autostack"
+    "capabilities",
+    "analyze",
+    "convert",
+    "compare",
+    "render",
+    "render_video",
+    "detect_door",
+    "detect_flight",
+    "autostack",
 ]
 type ErrorKind = Literal["invalid", "ambiguous_simulation_input", "too_large", "unavailable", "internal"]
 """Error kinds the supervisor accepts when reconstructing a typed exception."""
 
 _OPERATIONS: frozenset[str] = frozenset(
-    {"capabilities", "analyze", "convert", "compare", "render", "render_video", "detect_door", "autostack"}
+    {
+        "capabilities",
+        "analyze",
+        "convert",
+        "compare",
+        "render",
+        "render_video",
+        "detect_door",
+        "detect_flight",
+        "autostack",
+    }
 )
 _REQUEST_PAYLOAD_ARITY: Mapping[Operation, int] = {
     "capabilities": 0,
@@ -63,6 +82,7 @@ _REQUEST_PAYLOAD_ARITY: Mapping[Operation, int] = {
     "render": 1,
     "render_video": 1,
     "detect_door": 1,
+    "detect_flight": 1,
     "autostack": 1,
 }
 _RESPONSE_PAYLOAD_ARITY: Mapping[Operation, int] = {
@@ -73,6 +93,7 @@ _RESPONSE_PAYLOAD_ARITY: Mapping[Operation, int] = {
     "render": 1,
     "render_video": 1,
     "detect_door": 0,
+    "detect_flight": 0,
     "autostack": 1,
 }
 _DURABLE_REQUEST_PAYLOAD_ARITY: Mapping[Operation, tuple[int, ...]] = {
@@ -211,6 +232,7 @@ class _AnalysisJson(_WorkerJson):
     analysis_schema_version: Annotated[int, Field(strict=True, ge=1)]
     lattice: _LatticeJson | None = None
     door: DoorDetection | None = None
+    flight: FlightDetection | None = None
 
 
 class _ComparisonJson(_WorkerJson):
@@ -445,6 +467,7 @@ def _read_exactly(stream: IO[bytes], size: int) -> bytes:
 
 
 _DOOR = TypeAdapter(DoorDetection)
+_FLIGHT = TypeAdapter(FlightDetection)
 _CONTROL = TypeAdapter(_StrictVector3 | None)
 
 
@@ -454,6 +477,14 @@ def encode_door(door: DoorDetection) -> dict[str, Any]:
 
 def decode_door(payload: object) -> DoorDetection:
     return _DOOR.validate_python(payload)
+
+
+def encode_flight(flight: FlightDetection) -> dict[str, Any]:
+    return _FLIGHT.dump_python(flight, mode="json")
+
+
+def decode_flight(payload: object) -> FlightDetection:
+    return _FLIGHT.validate_python(payload)
 
 
 def decode_control(payload: object) -> Vector3 | None:

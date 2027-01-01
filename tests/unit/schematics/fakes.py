@@ -7,6 +7,7 @@ from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateScope
 from squid.core.schematics.application.previews import PreviewObjectReservation, StoredRender
 from squid.core.schematics.domain.doors.detection import DoorCycle, DoorDetection
+from squid.core.schematics.domain.flight import FlightDetection
 from squid.core.schematics.domain.models import (
     AnalyzerCapabilities,
     AutostackLattice,
@@ -22,6 +23,7 @@ from squid.core.schematics.domain.models import (
     VersionLossEntry,
 )
 from squid.core.schematics.domain.values import Vector3, VerifiedResourcePack
+from squid.core.schematics.errors import SchematicSupportUnavailableError
 from tests.support.acting import ActorBound
 
 
@@ -133,6 +135,11 @@ class FakeSchematicAnalyzer:
     ) -> DoorDetection:
         self.door_controls.append(control)
         return self.analysis.door or DoorDetection()
+
+    async def detect_flight(self, data: bytes, *, source_format: SchematicFormat) -> FlightDetection:
+        if self.analysis.flight is None:
+            raise SchematicSupportUnavailableError
+        return self.analysis.flight
 
     async def autostack(self, data: bytes, *, lattice: AutostackLattice, counts: tuple[int, ...]) -> bytes:
         return b"stacked"

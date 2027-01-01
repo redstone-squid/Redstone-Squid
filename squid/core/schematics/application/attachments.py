@@ -8,6 +8,7 @@ from whenever import Instant
 from squid.core.errors import DataIntegrityError
 from squid.core.i18n import tr
 from squid.core.schematics.domain.doors.detection import DoorCycle
+from squid.core.schematics.domain.flight import EngineFlight
 from squid.core.schematics.domain.models import (
     SchematicAnalysis,
     SchematicFormat,
@@ -87,6 +88,8 @@ class StoredSchematic:
     publication: SchematicPublication = SchematicPublication()
     door_cycle: DoorCycle | None = None
     """Simulated door timing. It never changes the build's declared timing."""
+    flights: tuple[EngineFlight, ...] = ()
+    """How each engine saw a flying machine move, ordered by engine name."""
     uploaded_by_account_id: int | None = None
     """Account that supplied the file, or None for legacy rows and deleted accounts."""
     attached_at: Instant | None = None
