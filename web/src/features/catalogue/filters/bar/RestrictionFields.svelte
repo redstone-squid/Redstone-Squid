@@ -21,7 +21,7 @@
 <!-- Where the page assumes restrictions, no restriction fields at all mean those, so send the mode. -->
 <MatchField
   name="restriction_match"
-  value={bar.chosen.restrictionMatch}
+  value={bar.chosen.restriction_match}
   fallback={bar.assumed.length === 0 ? "all" : null}
 />
 {#if options.length > 0}
@@ -30,7 +30,7 @@
     name="restriction"
     {label}
     labelVisibility="hidden"
-    hint={bar.chosen.restrictionMatch === "exact"
+    hint={bar.chosen.restriction_match === "exact"
       ? m.recordsFilterRestrictionsExactHint()
       : m.recordsFilterRestrictionsTiersHint()}
     {options}

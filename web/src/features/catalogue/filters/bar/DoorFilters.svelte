@@ -18,12 +18,12 @@
 <OpeningRow {bar} label={m.doorOpeningLabel()} />
 <PickRow
   label={m.recordsFilterDoorType()}
-  any={bar.chosen.doorType === null}
+  any={bar.chosen.door_orientation === null}
   clearHref={bar.go({ door_type: null })}
   items={DOOR_TYPES.map((type) => ({
     label: doorOrientationLabel(type) ?? type,
     href: bar.go({ door_type: lowercase(type) }),
-    current: type === bar.chosen.doorType,
+    current: type === bar.chosen.door_orientation,
     disabled: !bar.pending && !(bar.choices.door_orientations ?? []).includes(type),
   }))}
 />

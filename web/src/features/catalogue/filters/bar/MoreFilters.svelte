@@ -9,7 +9,7 @@
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
   import FilterMore from "@/ui/patterns/FilterMore.svelte";
   import BoundsFields from "./BoundsFields.svelte";
-  import { ATTACHMENTS, boundsFor } from "@/features/catalogue/filters/catalogue-filters";
+  import { ATTACHMENTS, boundsFor, SIZE } from "@/features/catalogue/filters/catalogue-filters";
   import FilterNote from "./FilterNote.svelte";
   import FilterPill from "./FilterPill.svelte";
   import type { ListingFilters } from "./listing-filters.svelte";
@@ -23,7 +23,8 @@
   type Props = { bar: ListingFilters };
   let { bar }: Props = $props();
 
-  const { creators, creatorMatch, tags, attachments } = $derived(bar.chosen);
+  const { creator_match: match, tags, attachments } = $derived(bar.chosen);
+  const creators = $derived(bar.chosen.creators.map(String));
   const list = $derived(bar.props.creatorList);
   const creatorNames = $derived(
     new Map(bar.choices.creators.map(({ value, name }) => [value, name])),
@@ -51,7 +52,7 @@
   };
   const measures = $derived(
     [
-      { label: m.recordsFilterSize(), fields: bar.measures.size },
+      { label: m.recordsFilterSize(), fields: SIZE },
       { label: m.recordsFilterSpeed(), fields: bar.measures.timings },
     ].filter(({ fields }) => fields.length > 0),
   );
@@ -73,14 +74,14 @@
     folded
     label={m.recordsFilterCreator()}
     value={bar.named(creators, (count) => m.recordsFilterCreatorCount({ count }), {
-      match: creatorMatch,
+      match,
       name: (value) => creatorNames.get(value) ?? unknownCreator,
     })}
     active={creators.length > 0}
     muted={empty.creator}
     onopen={list?.load}
   >
-    <MatchField name="creator_match" value={creatorMatch} />
+    <MatchField name="creator_match" value={match} />
     <ChoiceGroup
       type="checkbox"
       name="creator"

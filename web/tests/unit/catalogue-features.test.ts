@@ -607,7 +607,7 @@ it("links a record without a holder to its release's contenders", () => {
 
   const link = screen.getByRole("link", { name: m.catalogueCategoryBuilds() });
   expect(new URL(link.getAttribute("href") ?? "", "https://catalogue.test").search).toBe(
-    "?kind=door&opening=3x3x1&pattern=regular&pattern_match=exact&edition=java&version=1.21.12",
+    "?kind=door&edition=java&version=1.21.12&opening=3x3x1&pattern=regular&pattern_match=exact",
   );
 });
 
@@ -638,7 +638,6 @@ describe("build category links", () => {
       (link) => new URL(link?.getAttribute("href") ?? "", "https://catalogue.test"),
     );
     const filters = {
-      kind: "door",
       opening: "3x3x1",
       door_type: "door",
       pattern: "regular",
@@ -646,7 +645,11 @@ describe("build category links", () => {
       restriction: "no-slime",
     };
     expect(builds?.pathname).toBe("/builds");
-    expect(Object.fromEntries(builds?.searchParams ?? [])).toEqual({ ...filters, edition: "java" });
+    expect(Object.fromEntries(builds?.searchParams ?? [])).toEqual({
+      kind: "door",
+      ...filters,
+      edition: "java",
+    });
     expect(grid?.pathname).toBe("/records/java");
     expect(Object.fromEntries(grid?.searchParams ?? [])).toEqual({
       ...filters,

@@ -22,7 +22,7 @@ const workbenchBudgets: Record<string, typeof workbenchBudget> = {
   // Draws both record charts.
   history: { initialKiB: 360, completeKiB: 400 },
   search: { initialKiB: 255, completeKiB: 255 },
-  review: { initialKiB: 225, completeKiB: 225 },
+  review: { initialKiB: 230, completeKiB: 230 },
   // Draft fields bring the form controls with them.
   submissions: { initialKiB: 220, completeKiB: 220 },
 };

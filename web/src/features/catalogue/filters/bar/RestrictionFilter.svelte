@@ -12,7 +12,7 @@
   /** Every restriction in one pill, for a listing of all kinds of build. */
   type Props = { bar: ListingFilters };
   let { bar }: Props = $props();
-  const { restrictions, restrictionMatch } = $derived(bar.chosen);
+  const { restrictions, restriction_match: match } = $derived(bar.chosen);
   const empty = $derived(bar.exhausted(bar.choices.restrictions));
 
   // Restrictions are listed by kind, broadest first, so related ones sit together.
@@ -23,7 +23,7 @@
           type == null ? RESTRICTION_TYPES.length : RESTRICTION_TYPES.indexOf(type),
       ]),
       restrictions,
-      { counted: restrictionMatch !== "exact" },
+      { counted: match !== "exact" },
     ),
   );
   // Records list what they assume and what people pick most before the rest.
@@ -45,15 +45,14 @@
   });
   // The pill abbreviates the records page's defaults, so it has room for what was picked.
   const text = $derived.by(() => {
-    if (restrictions.length === 0 && restrictionMatch === "exact")
-      return m.recordsFilterUnrestricted();
+    if (restrictions.length === 0 && match === "exact") return m.recordsFilterUnrestricted();
     const many = (count: number) => m.recordsFilterRestrictionCount({ count });
     if (
       bar.assumed.length === 0 ||
-      restrictionMatch === "any" ||
+      match === "any" ||
       !bar.assumed.every((slug) => restrictions.includes(slug))
     )
-      return bar.named(restrictions, many, { match: restrictionMatch });
+      return bar.named(restrictions, many, { match });
     const unsaid = restrictions.filter((slug) => !bar.assumed.includes(slug));
     return unsaid.length === 0
       ? m.recordsFilterDefaultsShort()

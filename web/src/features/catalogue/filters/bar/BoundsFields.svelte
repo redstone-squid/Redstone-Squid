@@ -28,7 +28,7 @@
       <TextField
         name={`${field}_${end}`}
         {label}
-        value={String(bar.chosen.measurements[`${field}_${end}`] ?? "")}
+        value={String(bar.range(field)?.[end] ?? "")}
         suffix={unitOf(field)}
         width="sm"
         inputmode={field === "speed" ? "decimal" : "numeric"}

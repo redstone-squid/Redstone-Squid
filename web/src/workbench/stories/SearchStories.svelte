@@ -2,7 +2,6 @@
   import type { SavedFilterDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages-search.gen";
   import SavedFilters from "@/features/catalogue/filters/SavedFilters.svelte";
-  import { buildsFilter, recordsFilter } from "@/features/catalogue/filters/saved-filters";
   import { readRecordsState } from "@/features/catalogue/records/records-route";
   import { readBuildsState } from "@/features/catalogue/builds/builds-route";
   import OpeningFilter from "@/features/catalogue/filters/OpeningFilter.svelte";
@@ -34,9 +33,10 @@
     { expression: "nx(n+1)", builds: 180 },
     { expression: "wide", builds: 310 },
   ];
-  const doors = buildsFilter(readBuildsState(new URLSearchParams("kind=door&sort=title")));
-  const fastestDoors = recordsFilter(
-    readRecordsState("Java", new URLSearchParams("opening=3x3&criterion=fastest")),
+  const doors = readBuildsState(new URLSearchParams("kind=door&sort=title"));
+  const fastestDoors = readRecordsState(
+    "Java",
+    new URLSearchParams("opening=3x3&criterion=fastest"),
   );
   const saved: SavedFilterDetail[] = [
     { id: "doors", name: m.storyDoorBuilds(), filter: doors, is_default: true },

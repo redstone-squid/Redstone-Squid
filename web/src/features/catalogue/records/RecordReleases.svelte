@@ -20,7 +20,7 @@
   let { url, releases }: Props = $props();
   const edition = $derived(releases.edition);
 
-  const scope = $derived(readRecordsState(edition, url.searchParams).scope);
+  const scope = $derived(readRecordsState(edition, url.searchParams).version);
   // The API lists releases newest first, so the groups come out newest first too.
   const groups = $derived(
     Object.entries(

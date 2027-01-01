@@ -15,9 +15,10 @@
   // Almost every extender is this long.
   const PICKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   const label = $derived(searchFieldLabel("extender_length") ?? "");
-  const min = $derived(bar.chosen.measurements.length_min);
-  const max = $derived(bar.chosen.measurements.length_max);
-  const picked = $derived(min !== undefined && min === max && PICKS.includes(min));
+  const range = $derived(bar.range("length"));
+  const min = $derived(range?.min ?? null);
+  const max = $derived(range?.max ?? null);
+  const picked = $derived(min !== null && min === max && PICKS.includes(min));
   const other = $derived(picked ? undefined : bar.rangeText("length"));
   const form = $derived(bar.form(["length_min", "length_max"]));
 </script>
@@ -29,7 +30,7 @@
       {
         label: m.recordsFilterAny(),
         href: bar.go({ length_min: null, length_max: null }),
-        current: min === undefined && max === undefined,
+        current: min === null && max === null,
       },
       ...PICKS.map((length) => {
         const current = picked && length === min;

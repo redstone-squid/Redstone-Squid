@@ -42,24 +42,25 @@ describe("records page", () => {
         ),
       ),
     ).toEqual({
+      listing: "records",
       q: "",
-      measurements: {},
+      measurements: [],
       edition: "Java",
       kind: "door",
-      scope: "all_time",
+      version: "all_time",
       view: "series",
-      criteria: ["smallest"],
+      record_criteria: ["smallest"],
       opening: "",
-      doorType: null,
-      direction: null,
+      door_orientation: null,
+      extender_direction: null,
       flight: null,
       patterns: [],
-      patternMatch: "any",
+      pattern_match: "any",
       restrictions: [],
-      restrictionMatch: "all",
+      restriction_match: "all",
       tags: ["flush"],
       creators: [],
-      creatorMatch: "any",
+      creator_match: "any",
       attachments: [],
       sort: "catalogue",
     });
@@ -67,10 +68,10 @@ describe("records page", () => {
 
   it("compares one criterion in series, smallest by default, and any criteria in the grid", () => {
     const state = (query: string) => readRecordsState("Java", new URLSearchParams(query));
-    expect(state("").criteria).toEqual(["smallest"]);
-    expect(state("criterion=first&criterion=fastest").criteria).toEqual(["fastest"]);
-    expect(state("view=table").criteria).toEqual([]);
-    expect(state("view=table&criterion=first&criterion=fastest").criteria).toEqual([
+    expect(state("").record_criteria).toEqual(["smallest"]);
+    expect(state("criterion=first&criterion=fastest").record_criteria).toEqual(["fastest"]);
+    expect(state("view=table").record_criteria).toEqual([]);
+    expect(state("view=table&criterion=first&criterion=fastest").record_criteria).toEqual([
       "fastest",
       "first",
     ]);
@@ -81,7 +82,7 @@ describe("records page", () => {
       "Java",
       new URLSearchParams("kind=all&view=series&opening=3x3&door_type=door"),
     );
-    expect(state).toMatchObject({ kind: "all", view: "table", criteria: [], opening: "" });
+    expect(state).toMatchObject({ kind: null, view: "grid", record_criteria: [], opening: "" });
     expect(recordsFilterQuery(state)).toMatchObject({
       build_kind: undefined,
       opening: undefined,

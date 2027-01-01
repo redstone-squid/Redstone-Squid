@@ -8,7 +8,7 @@
 
   type Props = { bar: ListingFilters };
   let { bar }: Props = $props();
-  const { patterns, patternMatch } = $derived(bar.chosen);
+  const { patterns, pattern_match: match } = $derived(bar.chosen);
   const empty = $derived(bar.exhausted(bar.choices.patterns));
 </script>
 
@@ -17,18 +17,18 @@
   fields={["pattern", "pattern_match"]}
   label={m.recordsFilterPattern()}
   value={bar.named(patterns, (count) => m.recordsFilterPatternCount({ count }), {
-    match: patternMatch,
+    match,
   })}
   active={patterns.length > 0}
   muted={empty}
 >
-  <MatchField name="pattern_match" value={patternMatch} />
+  <MatchField name="pattern_match" value={match} />
   <ChoiceGroup
     type="checkbox"
     name="pattern"
     label={m.recordsFilterPattern()}
     labelVisibility="hidden"
-    options={bar.options(bar.choices.patterns, patterns, { counted: patternMatch !== "exact" })}
+    options={bar.options(bar.choices.patterns, patterns, { counted: match !== "exact" })}
     value={patterns}
     search={{
       label: m.recordsFilterSearch(),

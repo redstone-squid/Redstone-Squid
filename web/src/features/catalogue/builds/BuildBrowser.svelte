@@ -18,8 +18,8 @@
   import BuildCard from "./BuildCard.svelte";
   import BuildTable from "./BuildTable.svelte";
   import {
-    defaultSort,
     buildsFields,
+    sortName,
     sortsFor,
     type BuildSort,
     type BuildsState,
@@ -27,8 +27,9 @@
   } from "./builds-route";
   import {
     BUILD_KINDS,
-    hasFilters,
+    narrows,
     NO_FILTERS,
+    writeCatalogueFilters,
   } from "@/features/catalogue/filters/catalogue-filters";
 
   /**
@@ -87,7 +88,7 @@
         q: null,
         kind,
         // Another kind may not have this order, nor its search.
-        ...(!sortsFor(kind, "").includes(state.sort) && { sort: null }),
+        sort: sortName({ kind, q: "", sort: state.sort }),
       }),
       current: kind === state.kind,
     })),
@@ -97,10 +98,10 @@
     newest: m.buildsSortNewest,
     oldest: m.buildsSortOldest,
     updated: m.buildsSortUpdated,
-    smallest: m.buildsSortSmallest,
-    fastest: m.buildsSortFastest,
-    fastest_closing: m.buildsSortFastestClosing,
-    longest: m.buildsSortLongest,
+    smallest_volume: m.buildsSortSmallest,
+    fastest_open: m.buildsSortFastest,
+    fastest_close: m.buildsSortFastestClosing,
+    longest_extension: m.buildsSortLongest,
     fastest_extension: m.buildsSortFastestExtension,
     fastest_flight: m.buildsSortFastestFlight,
     smallest_pinhole: m.buildsSortSmallestPinhole,
@@ -111,7 +112,7 @@
     current: m.buildsSortCurrent({ order: sortLabels[state.sort]() }),
     options: sortsFor(state.kind, state.q).map((value) => ({
       label: sortLabels[value](),
-      href: go({ sort: value === defaultSort(state.q) ? null : value }),
+      href: go({ sort: sortName({ ...state, sort: value }) }),
       current: value === state.sort,
     })),
   });
@@ -138,10 +139,10 @@
   );
 
   const filtered = $derived(
-    hasFilters(state) ||
+    narrows(writeCatalogueFilters(state)) ||
       state.q !== "" ||
-      state.edition !== undefined ||
-      state.version !== undefined,
+      state.edition !== null ||
+      state.version !== null,
   );
   const clearFilters = $derived(go({ ...NO_FILTERS, edition: null, version: null, q: null }));
 </script>

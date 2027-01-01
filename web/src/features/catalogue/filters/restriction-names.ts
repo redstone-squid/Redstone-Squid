@@ -1,10 +1,18 @@
-import type { CatalogueName, FormalHeading, RecordFilterOption } from "@/generated/types.gen";
+import type {
+  BuildKind,
+  CatalogueName,
+  FormalHeading,
+  RecordFilterOption,
+} from "@/generated/types.gen";
 import { formatAlternatives } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
-import type { BUILD_KINDS, CatalogueFilters } from "./catalogue-filters";
+import type { CatalogueFilters } from "./catalogue-filters";
 
-/** What the records page lists until the visitor picks restrictions: exactly these. */
+/** What the records page lists of most kinds until the visitor picks restrictions: exactly these. */
 export const DEFAULT_RESTRICTIONS: readonly string[] = ["not-locational", "not-directional"];
+/** What the records page lists of `kind` until restrictions are picked. Flying machines have too few categories to hide any. */
+export const assumedRestrictions = (kind: BuildKind | null): readonly string[] =>
+  kind === "flying_machine" ? [] : DEFAULT_RESTRICTIONS;
 const DEFAULT_TERMS = [m.recordsTermNotLocational, m.recordsTermNotDirectional];
 
 /** Restriction types, broadest first. */
@@ -58,21 +66,14 @@ export const popularRestrictions = (): Map<string, string> =>
 /** The popular restrictions' kinds, for a page whose choices have not loaded. */
 export const popularRestrictionKinds = POPULAR.map(({ slug, kind }) => [slug, kind] as const);
 
-type Restricted = Pick<CatalogueFilters, "restrictions" | "restrictionMatch">;
-
-/** Whether `filters` are the records page's defaults, in any order. */
-export const isDefaultRestrictions = ({ restrictions, restrictionMatch }: Restricted): boolean =>
-  restrictionMatch === "exact" &&
-  restrictions.length === DEFAULT_RESTRICTIONS.length &&
-  DEFAULT_RESTRICTIONS.every((slug) => restrictions.includes(slug));
+type Restricted = Pick<CatalogueFilters, "restrictions" | "restriction_match">;
 
 /**
  * What a records listing covers, such as "Observerless Full Seamless Trapdoors". `names` maps
  * the slugs of less common restrictions; the defaults go unsaid.
  */
 export function listingName(
-  kind: "all" | (typeof BUILD_KINDS)[number],
-  filters: Pick<CatalogueFilters, "doorType"> & Restricted & { opening?: string },
+  filters: Pick<CatalogueFilters, "kind" | "door_orientation"> & Restricted & { opening?: string },
   names: ReadonlyMap<string, string> = new Map(),
 ): string {
   const popular = popularRestrictions();
@@ -83,11 +84,11 @@ export function listingName(
   ];
   const size = /^(\d+)\s*x\s*(\d+)$/i.exec(filters.opening ?? "");
   const nouns = {
-    all: m.recordsNounBuilds,
+    other: m.recordsNounBuilds,
     door:
-      filters.doorType === "Trapdoor"
+      filters.door_orientation === "Trapdoor"
         ? m.recordsNounTrapdoors
-        : filters.doorType === "Skydoor"
+        : filters.door_orientation === "Skydoor"
           ? m.recordsNounSkydoors
           : m.recordsNounDoors,
     entrance: m.recordsNounEntrances,
@@ -96,13 +97,16 @@ export function listingName(
     utility: m.recordsNounUtility,
   };
   return [
-    ...(filters.restrictionMatch === "any" && words.length > 1
+    ...(filters.restriction_match === "any" && words.length > 1
       ? [formatAlternatives(words)]
       : words),
     ...(size === null
       ? []
       : [m.doorOpeningExact({ width: Number(size[1]), height: Number(size[2]) })]),
-  ].reduceRight((rest, first) => m.recordsNameJoined({ first, rest }), nouns[kind]());
+  ].reduceRight(
+    (rest, first) => m.recordsNameJoined({ first, rest }),
+    nouns[filters.kind ?? "other"](),
+  );
 }
 
 /**
@@ -111,12 +115,12 @@ export function listingName(
  */
 export function pageName(
   { formal }: CatalogueName,
-  { restrictions, restrictionMatch }: Restricted,
+  { restrictions, restriction_match }: Restricted,
 ): FormalHeading {
   // Chinese names separate restrictions with an ideographic comma.
   const terms = formal.second_line?.split(/, |、/) ?? [];
   const assumed =
-    restrictionMatch === "exact" &&
+    restriction_match === "exact" &&
     DEFAULT_RESTRICTIONS.every((slug) => restrictions.includes(slug))
       ? DEFAULT_TERMS.map((term) => term())
       : [];

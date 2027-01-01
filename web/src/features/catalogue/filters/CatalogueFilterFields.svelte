@@ -35,7 +35,7 @@
     flying_machine: FlyingMachineFilters,
     utility: UtilityFilters,
   };
-  const Layout = $derived(bar.kind === "all" ? undefined : layouts[bar.kind]);
+  const Layout = $derived(bar.kind === null ? undefined : layouts[bar.kind]);
 </script>
 
 {#if searchLabel}

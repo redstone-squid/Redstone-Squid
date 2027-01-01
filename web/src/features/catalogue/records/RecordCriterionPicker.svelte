@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { RecordCriterion } from "@/generated/types.gen";
+  import type { BuildKind, RecordCriterion } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { recordCriterionLabel } from "@/locales/vocabulary.gen";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
@@ -18,14 +18,14 @@
   let { url, state, criteria }: Props = $props();
 
   const nav = $derived(recordsRoute(state.edition).at(url));
-  const table = $derived(state.view === "table");
-  const shown = $derived(table ? undefined : state.criteria[0]);
+  const table = $derived(state.view === "grid");
+  const shown = $derived(table ? undefined : state.record_criteria[0]);
   // These kinds keep their criteria when nothing matches, so the rows below don't jump.
-  const usual: Partial<Record<RecordsState["kind"], readonly RecordCriterion[]>> = {
+  const usual: Partial<Record<BuildKind, readonly RecordCriterion[]>> = {
     door: CRITERION_COLUMNS,
     flying_machine: ["smallest", "fastest", "frontier"],
   };
-  const available = $derived(criteria.length > 0 ? criteria : (usual[state.kind] ?? []));
+  const available = $derived(criteria.length > 0 ? criteria : (usual[state.kind ?? "other"] ?? []));
   const offered = $derived(
     CRITERION_COLUMNS.filter((criterion) => available.includes(criterion) || criterion === shown),
   );
@@ -86,7 +86,7 @@
 {/snippet}
 
 <div data-swap="records-criterion">
-  {#if state.kind !== "all" && offered.length > 1}
+  {#if state.kind !== null && offered.length > 1}
     <FilterRow label={m.recordsCriterion()} children={picker} />
   {/if}
 </div>

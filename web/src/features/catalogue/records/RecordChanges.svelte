@@ -16,14 +16,14 @@
     RECORD_KINDS,
     recordsRoute,
     type Edition,
-    type RecordsState,
+    type RecordsKind,
   } from "./records-route";
 
   /** The latest records an edition's builds took, newest first, for one kind of build or all. */
   type Props = {
     url: URL;
     edition: Edition;
-    kind: RecordsState["kind"];
+    kind: RecordsKind;
     scope: string;
     changes: RecordHolderChange[];
   };

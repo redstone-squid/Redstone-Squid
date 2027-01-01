@@ -97,7 +97,6 @@
     {url}
     {filters}
     filtered={hasRecordFilters(filters)}
-    kind={filters.kind}
     {choices}
     {pending}
     failed={loaded.isError}
@@ -107,6 +106,6 @@
     restrictionHref={(restrictions) =>
       recordsRoute(filters.edition)
         .at(url)
-        .update({ ...restrictionQuery({ ...filters, restrictions }, filters), page: null })}
+        .update({ ...restrictionQuery({ ...filters, restrictions }), page: null })}
   />
 </FilterBar>

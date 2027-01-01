@@ -17,19 +17,25 @@
 
 <Layout pattern="stack" gap="xl">
   {#each rows as { row, records }, index (index)}
-    {@const name = listingName("door", row)}
+    {@const name = listingName({ kind: "door", ...row })}
     <Section title={name}>
       {#snippet actions()}
         <Link
           href={nav.update({
-            door_type: row.doorType === null ? null : lowercase(row.doorType),
-            ...restrictionQuery(row),
+            door_type: row.door_orientation === null ? null : lowercase(row.door_orientation),
+            ...restrictionQuery({ ...state, ...row }),
           })}
           variant="standalone"
           aria-label={m.recordsSeeAllNamed({ name })}>{m.recordsSeeAll()}</Link
         >
       {/snippet}
-      <RecordCards {records} recordScope={state} sized strip priority={index === 0} />
+      <RecordCards
+        {records}
+        recordScope={{ edition: state.edition, scope: state.version }}
+        sized
+        strip
+        priority={index === 0}
+      />
     </Section>
   {/each}
 </Layout>

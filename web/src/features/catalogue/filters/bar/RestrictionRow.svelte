@@ -26,7 +26,7 @@
     popular: readonly string[];
   };
   let { bar, types, popular }: Props = $props();
-  const { restrictions, restrictionMatch } = $derived(bar.chosen);
+  const { restrictions, restriction_match: match } = $derived(bar.chosen);
 
   // A less common restriction has no known type until the choices load.
   const typeOf = $derived(
@@ -37,7 +37,7 @@
     ]),
   );
   const menus = $derived.by(() => {
-    const exact = restrictionMatch === "exact";
+    const exact = match === "exact";
     const common = new Set([...DEFAULT_RESTRICTIONS, ...popularRestrictions().keys(), ...popular]);
     return [...RESTRICTION_TYPES, null].flatMap((type) => {
       const inMenu = (slug: string) => (typeOf.get(slug) ?? null) === type;
@@ -77,7 +77,7 @@
             : unrestricted
               ? m.recordsFilterNone()
               : bar.named(chosen, (count) => m.recordsFilterRestrictionCount({ count }), {
-                  match: restrictionMatch,
+                  match,
                 }),
           active: !usual && (chosen.length > 0 || (location && exact)),
           empty: bar.exhausted(list),

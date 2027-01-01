@@ -7,7 +7,6 @@
   import BuildBrowser from "./BuildBrowser.svelte";
   import OtherCatalogues from "@/features/catalogue/OtherCatalogues.svelte";
   import SavedFilters from "@/features/catalogue/filters/SavedFilters.svelte";
-  import { buildsFilter } from "@/features/catalogue/filters/saved-filters";
 
   /**
    * The builds page: every build, in a `BuildBrowser`. The page passes `BuildFilters` as
@@ -34,7 +33,7 @@
   <div data-swap="builds-header">
     <PageHeader title={m.buildsTitle()}>
       {#snippet actions()}
-        {#if saved}<SavedFilters current={buildsFilter(state)} {saved} />{/if}
+        {#if saved}<SavedFilters current={state} {saved} />{/if}
         {@render scope?.()}
       {/snippet}
     </PageHeader>

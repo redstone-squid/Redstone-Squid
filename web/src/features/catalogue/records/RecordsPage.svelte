@@ -30,11 +30,11 @@
   import RecordSeriesCards from "./RecordSeriesCards.svelte";
   import OtherCatalogues from "@/features/catalogue/OtherCatalogues.svelte";
   import SavedFilters from "@/features/catalogue/filters/SavedFilters.svelte";
-  import { recordsFilter } from "@/features/catalogue/filters/saved-filters";
   import {
-    boundsFor,
-    KIND_MEASUREMENTS,
+    kindTab,
     NO_FILTERS,
+    NO_KIND_FILTERS,
+    unless,
   } from "@/features/catalogue/filters/catalogue-filters";
   import { listingName, pageName } from "@/features/catalogue/filters/restriction-names";
   import {
@@ -98,37 +98,28 @@
   // Changing what is listed starts again from the first page.
   const go = (changes: Parameters<typeof nav.update>[0]) => nav.update({ ...changes, page: null });
 
-  // A kind's own filters and its restrictions mostly mean nothing to the others.
-  const ownFilters = Object.fromEntries(boundsFor(KIND_MEASUREMENTS).map((bound) => [bound, null]));
+  const tab = $derived(kindTab(state.kind) ?? "all");
   const kinds = $derived(
-    RECORD_KINDS.filter((kind) => kind !== "all" || state.kind === "all").map((kind) => ({
+    RECORD_KINDS.filter((kind) => kind !== "all" || tab === "all").map((kind) => ({
       label: kind === "all" ? m.recordsKindAll() : buildKindLabel(kind),
-      href: go({
-        kind: kind === "door" ? null : kind,
-        opening: null,
-        door_type: null,
-        direction: null,
-        flight: null,
-        ...ownFilters,
-        restriction: null,
-        restriction_match: null,
-      }),
-      current: kind === state.kind,
+      href: go({ ...NO_KIND_FILTERS, kind: unless(kind, "door") }),
+      current: kind === tab,
     })),
   );
 
-  const table = $derived(state.view === "table");
-  const shown = $derived(table ? undefined : state.criteria[0]);
+  const recordScope = $derived({ edition: state.edition, scope: state.version });
+  const table = $derived(state.view === "grid");
+  const shown = $derived(table ? undefined : state.record_criteria[0]);
   const columns = $derived(
     CRITERION_COLUMNS.filter(
       (criterion) =>
         criteria.includes(criterion) &&
-        (state.criteria.length === 0 || state.criteria.includes(criterion)),
+        (state.record_criteria.length === 0 || state.record_criteria.includes(criterion)),
     ),
   );
 
   const heading = $derived.by(() => {
-    const what = listingName(state.kind, state, names);
+    const what = listingName(state, names);
     if (shown === undefined) return m.recordsHeadingCompare({ what });
     return m.recordsHeading({ criterion: criterionName(shown), what });
   });
@@ -137,14 +128,14 @@
   const cleared = $derived(go({ ...NO_FILTERS, q: null, view: null, sort: null }));
   const sortLabels = {
     catalogue: m.recordsSortCatalogue,
-    changed: m.recordsSortChanged,
+    recently_changed: m.recordsSortChanged,
   } satisfies Record<RecordsState["sort"], () => string>;
   const sort = $derived({
     label: m.buildsSort(),
     current: m.buildsSortCurrent({ order: sortLabels[state.sort]() }),
-    options: (["catalogue", "changed"] as const).map((value) => ({
+    options: (["catalogue", "recently_changed"] as const).map((value) => ({
       label: sortLabels[value](),
-      href: go({ sort: value === "catalogue" ? null : value }),
+      href: go({ sort: value === "catalogue" ? null : "changed" }),
       current: value === state.sort,
     })),
   });
@@ -158,13 +149,13 @@
         <Link
           href={changesRoute(state.edition).href({
             query: {
-              kind: state.kind === "door" ? null : state.kind,
-              version: state.scope === "all_time" ? null : state.scope,
+              kind: unless(tab, "door"),
+              version: unless(state.version, "all_time"),
             },
           })}
           variant="standalone">{m.recordsRecentChangesLink()}</Link
         >
-        {#if saved}<SavedFilters current={recordsFilter(state)} {saved} />{/if}
+        {#if saved}<SavedFilters current={state} {saved} />{/if}
         {@render scope?.()}
       {/snippet}
     </PageHeader>
@@ -195,7 +186,7 @@
           {#if table}
             <RecordCategoryTable
               records={listing.items}
-              recordScope={state}
+              {recordScope}
               criteria={columns}
               caption={heading}
               names={reworded}
@@ -204,7 +195,7 @@
             <RecordSeriesCards
               records={listing.items}
               spans={listing.multi_size_records}
-              recordScope={state}
+              {recordScope}
               names={reworded}
             />
           {/if}
@@ -249,7 +240,7 @@
         >
           <List>
             {#each calculated as record (record.catalogue_name.inline)}
-              <OpeningRecordRow {record} title={record.catalogue_name.inline} recordScope={state} />
+              <OpeningRecordRow {record} title={record.catalogue_name.inline} {recordScope} />
             {/each}
           </List>
         </Section>

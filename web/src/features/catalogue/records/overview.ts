@@ -4,16 +4,19 @@ import { DEFAULT_RESTRICTIONS } from "@/features/catalogue/filters/restriction-n
 import type { RecordsState } from "./records-route";
 
 /** One line of the records page's opening view: the filters its "See all" applies. */
-type OverviewRow = Pick<CatalogueFilters, "doorType" | "restrictions" | "restrictionMatch">;
+type OverviewRow = Pick<
+  CatalogueFilters,
+  "door_orientation" | "restrictions" | "restriction_match"
+>;
 
 export type OverviewSection = { row: OverviewRow; records: PublicRecordSummary[] };
 
 /** The home page shows just the first row of the overview. */
 export const plainDoorsQuery = (state: RecordsState): NonNullable<RecordsListData["query"]> => ({
   edition: state.edition,
-  version: state.scope,
+  version: state.version,
   build_kind: ["door"],
-  criterion: state.criteria,
+  criterion: state.record_criteria,
   door_orientation: ["Door"],
   pattern_slug: ["regular"],
   pattern_match: "exact",

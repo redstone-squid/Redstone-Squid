@@ -12,16 +12,15 @@ import { defineRoute } from "@/navigation/route";
 import { restrictionTypeLabel } from "@/locales/vocabulary.gen";
 import type { ChoiceOption } from "@/ui/forms/field";
 import {
-  boundsFor,
   filterFields,
-  measurementsFor,
+  filtersFor,
   NO_FILTERS,
-  type Bound,
+  SIZE,
   type CatalogueFilters,
   type Measurement,
 } from "@/features/catalogue/filters/catalogue-filters";
 import {
-  DEFAULT_RESTRICTIONS,
+  assumedRestrictions,
   popularRestrictions,
 } from "@/features/catalogue/filters/restriction-names";
 
@@ -31,7 +30,6 @@ export type Option = RecordFilterOption & { builds?: number | null };
 export type ListingFiltersProps = {
   url: URL;
   filters: CatalogueFilters;
-  kind: Parameters<typeof measurementsFor>[0];
   choices: Partial<
     Pick<
       RecordCategoryChoices,
@@ -80,10 +78,10 @@ export class ListingFilters {
   readonly props = $derived.by(() => this.#props());
   readonly chosen = $derived.by(() => this.props.filters);
   readonly choices = $derived.by(() => this.props.choices);
-  readonly kind = $derived.by(() => this.props.kind);
+  readonly kind = $derived.by(() => this.chosen.kind);
   readonly builds = $derived.by(() => this.props.builds ?? false);
   readonly pending = $derived.by(() => this.props.pending ?? false);
-  readonly measures = $derived.by(() => measurementsFor(this.kind));
+  readonly measures = $derived.by(() => filtersFor(this.kind));
 
   readonly #nav = $derived.by(() => {
     const { url } = this.props;
@@ -91,9 +89,7 @@ export class ListingFilters {
   });
 
   /** The restrictions the page assumes until some are picked. */
-  readonly assumed = $derived.by(() =>
-    this.builds || this.kind === "flying_machine" ? [] : DEFAULT_RESTRICTIONS,
-  );
+  readonly assumed = $derived.by(() => (this.builds ? [] : assumedRestrictions(this.kind)));
 
   /**
    * Chosen tags by name; a tag no listed build carries keeps its slug. All builds together keep
@@ -106,27 +102,27 @@ export class ListingFilters {
         ...[...this.choices.patterns, ...this.choices.restrictions, ...this.choices.tags].map(
           (option) => [option.value, option.name] as const,
         ),
-        ...(this.builds && this.kind === "all" ? [] : popularRestrictions()),
+        ...(this.builds && this.kind === null ? [] : popularRestrictions()),
       ]),
   );
 
   readonly restricted = $derived.by(() => {
-    const { restrictions, restrictionMatch } = this.chosen;
+    const { restrictions, restriction_match } = this.chosen;
     const { searchParams } = this.props.url;
     return this.builds
-      ? restrictions.length > 0 || restrictionMatch === "exact"
+      ? restrictions.length > 0 || restriction_match === "exact"
       : searchParams.has("restriction") || searchParams.has("restriction_match");
   });
 
   /** How many filters are set. */
   readonly activeCount = $derived.by(() => {
-    const { own, size, timings } = this.measures;
+    const { main, timings } = this.measures;
     // Each of a movement's measurements is a filter of its own.
-    const groups = [...own.map((each) => [each]), size, timings];
+    const groups = [...main.map((each) => [each]), SIZE, timings];
     return [
       this.chosen.opening !== "",
-      this.chosen.doorType !== null,
-      this.chosen.direction !== null,
+      this.chosen.door_orientation !== null,
+      this.chosen.extender_direction !== null,
       this.chosen.flight !== null,
       this.chosen.patterns.length > 0,
       this.restricted,
@@ -149,7 +145,7 @@ export class ListingFilters {
 
   /** The first page of the listing with these restrictions, compared as they are now. */
   withRestrictions(restrictions: string[]): string {
-    const compared = restrictions.length > 0 || this.chosen.restrictionMatch === "exact";
+    const compared = restrictions.length > 0 || this.chosen.restriction_match === "exact";
     return (
       this.props.restrictionHref?.(restrictions) ??
       this.go({ restriction: restrictions, ...(!compared && { restriction_match: null }) })
@@ -161,16 +157,18 @@ export class ListingFilters {
   }
 
   bounded(fields: readonly Measurement[]): boolean {
-    return boundsFor(fields).some((key) => this.chosen.measurements[key] !== undefined);
+    return fields.some((field) => this.range(field) !== undefined);
+  }
+
+  range(field: Measurement) {
+    return this.chosen.measurements.find(({ measurement }) => measurement === field);
   }
 
   /** One measurement's bounds, such as "4–8" or "≥ 4"; undefined without any. */
   rangeText(field: Measurement): string | undefined {
-    const min = this.chosen.measurements[`${field}_min` satisfies Bound];
-    const max = this.chosen.measurements[`${field}_max` satisfies Bound];
-    if (min === undefined)
-      return max === undefined ? undefined : m.recordsFilterAtMost({ value: max });
-    if (max === undefined) return m.recordsFilterAtLeast({ value: min });
+    const { min = null, max = null } = this.range(field) ?? {};
+    if (min === null) return max === null ? undefined : m.recordsFilterAtMost({ value: max });
+    if (max === null) return m.recordsFilterAtLeast({ value: min });
     return min === max
       ? m.recordsFilterExactly({ value: min })
       : m.recordsFilterBetween({ min, max });

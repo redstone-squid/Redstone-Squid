@@ -8,7 +8,6 @@ import {
   hasRecordFilters,
   readEdition,
   readRecordsState,
-  RECORD_SORTS,
   recordsFilterQuery,
   recordsRoute,
 } from "@/features/catalogue/records/records-route";
@@ -40,7 +39,7 @@ const q = state.q;
 const client = Astro.locals.api;
 const overviewRequest =
   state.kind === "door" &&
-  state.view !== "table" &&
+  state.view !== "grid" &&
   !q &&
   !hasRecordFilters(state) &&
   state.sort === "catalogue" &&
@@ -48,14 +47,14 @@ const overviewRequest =
     ? load(
         recordsOverview({
           client,
-          query: { edition, version: state.scope, criterion: state.criteria },
+          query: { edition, version: state.version, criterion: state.record_criteria },
         }),
       )
     : null;
 const editionsRequest =
   overviewRequest?.then((result) => result.editions) ?? load(recordsVersions({ client }));
 const indexedScope = (editions: Awaited<typeof editionsRequest>) =>
-  editions.find((entry) => entry.edition === edition)?.searchable_scopes.includes(state.scope) ===
+  editions.find((entry) => entry.edition === edition)?.searchable_scopes.includes(state.version) ===
   true;
 if (q && !indexedScope(await editionsRequest))
   return Astro.redirect(route.at(Astro.url).update({ q: null, page: null }));
@@ -69,7 +68,7 @@ async function loadPage() {
       query: { ...filters, criterion: implicit ? undefined : filters.criterion },
     }),
   );
-  if (implicit) state = { ...state, criteria: [(await choices).series_criterion] };
+  if (implicit) state = { ...state, record_criteria: [(await choices).series_criterion] };
   return Promise.all([
     choices,
     load(
@@ -78,7 +77,7 @@ async function loadPage() {
         query: {
           ...recordsFilterQuery(state),
           q: q || undefined,
-          sort: RECORD_SORTS[state.sort],
+          sort: state.sort,
           group_by: state.view === "series" ? "series" : "category",
           ...address,
         },
@@ -92,7 +91,7 @@ async function loadOverview(): Promise<OverviewSection[] | null> {
   const overview = await overviewRequest;
   if (!overview?.rows.length) return null;
   return overview.rows.map(({ orientation, restrictions, records }) => ({
-    row: { doorType: orientation, restrictions, restrictionMatch: "exact" },
+    row: { door_orientation: orientation, restrictions, restriction_match: "exact" },
     records,
   }));
 }
@@ -149,7 +148,7 @@ const openings =
         () => null,
       )
     : null;
-const remembered = `${edition.toLowerCase()}:${state.scope}`;
+const remembered = `${edition.toLowerCase()}:${state.version}`;
 if (
   !pastEnd &&
   Astro.request.headers.get("Sec-Purpose") === null &&
@@ -177,7 +176,7 @@ if (
       client:idle
       url={Astro.url}
       {edition}
-      scope={state.scope}
+      scope={state.version}
       {editions}
     />
     <RecordFilters

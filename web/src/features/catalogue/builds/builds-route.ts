@@ -1,4 +1,5 @@
-import type { BuildListSort } from "@/generated/types.gen";
+import { invert } from "es-toolkit";
+import type { BuildKind, BuildListSort, BuildsFilter } from "@/generated/types.gen";
 import { isReleaseNumber } from "@/features/catalogue/releases";
 import { fromLowercase, integer, lowercase, oneOf, scalar } from "@/navigation/query";
 import { defineRoute } from "@/navigation/route";
@@ -6,12 +7,13 @@ import {
   BUILD_KINDS,
   catalogueFilterQuery,
   filterFields,
+  kindTab,
   readCatalogueFilters,
-  type CatalogueFilters,
+  writeCatalogueFilters,
 } from "@/features/catalogue/filters/catalogue-filters";
 
-/** The API's name for each order the builds page offers. */
-export const API_SORTS = {
+/** The orders the builds page offers, by their names in its address. */
+const SORTS = {
   relevance: "relevance",
   newest: "newest",
   oldest: "oldest",
@@ -25,38 +27,37 @@ export const API_SORTS = {
   smallest_pinhole: "smallest_pinhole",
   title: "title",
 } as const satisfies Record<string, BuildListSort>;
-export type BuildSort = keyof typeof API_SORTS;
-const BUILD_SORTS = Object.keys(API_SORTS) as BuildSort[];
+const SORT_NAMES = invert(SORTS);
+export type BuildSort = keyof typeof SORT_NAMES;
 
 /** Orders by what only some kinds of build have measured. */
-const KIND_SORTS: Partial<Record<(typeof BUILD_KINDS)[number], readonly BuildSort[]>> = {
-  door: ["fastest", "fastest_closing"],
-  entrance: ["fastest", "fastest_closing"],
-  extender: ["longest", "fastest_extension"],
+const KIND_SORTS: Partial<Record<BuildKind, readonly BuildSort[]>> = {
+  door: ["fastest_open", "fastest_close"],
+  entrance: ["fastest_open", "fastest_close"],
+  extender: ["longest_extension", "fastest_extension"],
   flying_machine: ["fastest_flight", "smallest_pinhole"],
 };
 const OWN_SORTS = new Set(Object.values(KIND_SORTS).flat());
 
 /** The orders a listing of `kind` offers. Relevance needs a search, and is the default with one. */
-export const sortsFor = (kind: BuildsState["kind"], q: string): BuildSort[] =>
-  BUILD_SORTS.filter((sort) => {
+export const sortsFor = (kind: BuildKind | null, q: string): BuildSort[] =>
+  Object.values(SORTS).filter((sort) => {
     if (sort === "relevance") return q !== "";
     return !OWN_SORTS.has(sort) || (kind !== null && KIND_SORTS[kind]?.includes(sort) === true);
   });
 
-export const defaultSort = (q: string): BuildSort => (q === "" ? "newest" : "relevance");
+const defaultSort = (q: string): BuildSort => (q === "" ? "newest" : "relevance");
+
+/** The order's name in the address, or null for the default and for one the listing lacks. */
+export function sortName({ kind, q, sort }: Pick<BuildsFilter, "kind" | "q" | "sort">) {
+  const offered = sortsFor(kind, q).find((each) => each === sort) ?? defaultSort(q);
+  return offered === defaultSort(q) ? null : SORT_NAMES[offered];
+}
 
 const EDITIONS = ["Java", "Bedrock"] as const;
 
-export type BuildsState = CatalogueFilters & {
-  q: string;
-  /** A release number, such as 1.21.5. */
-  version?: string;
-  edition?: (typeof EDITIONS)[number];
-  /** Null lists every kind, including builds filed as other. */
-  kind: (typeof BUILD_KINDS)[number] | null;
-  sort: BuildSort;
-};
+/** The filters in the builds page's address, in an order the page offers. */
+export type BuildsState = BuildsFilter & { sort: BuildSort };
 
 /** How a list of builds shows them. Cards are the default and leave `view` out of the URL. */
 export type BuildView = "cards" | "table";
@@ -67,7 +68,7 @@ export const buildsFields = {
   ...filterFields,
   version: scalar((value) => (value !== undefined && isReleaseNumber(value) ? value : undefined)),
   edition: oneOf(EDITIONS.map(lowercase)),
-  sort: oneOf(BUILD_SORTS),
+  sort: oneOf(Object.values(SORT_NAMES)),
   page: integer,
 };
 
@@ -79,26 +80,37 @@ export const buildsRoute = defineRoute("/builds", buildsFields);
  */
 export function readBuildsState(params: URLSearchParams): BuildsState {
   const query = buildsRoute.read(params);
-  const kind = query.kind ?? null;
-  const sort = query.sort ?? defaultSort(query.q);
+  const filters = readCatalogueFilters(query, query.kind ?? null);
+  const sort = query.sort === undefined ? undefined : SORTS[query.sort];
   return {
-    kind,
-    ...readCatalogueFilters(query, kind),
-    q: query.q,
-    edition: fromLowercase(EDITIONS, query.edition),
-    version: query.version,
-    sort: sortsFor(kind, query.q).includes(sort) ? sort : defaultSort(query.q),
+    listing: "builds",
+    ...filters,
+    edition: fromLowercase(EDITIONS, query.edition) ?? null,
+    version: query.version ?? null,
+    sort: sortsFor(filters.kind, filters.q).find((each) => each === sort) ?? defaultSort(filters.q),
   };
 }
 
-/** The `/v1/builds` filters and order for `state`. */
-export function buildsQuery(state: BuildsState) {
+/** The builds page with a filter applied. Equal filters have equal addresses. */
+export const buildsHref = (filter: BuildsFilter): string =>
+  buildsRoute.href({
+    query: {
+      kind: kindTab(filter.kind),
+      edition: filter.edition === null ? null : lowercase(filter.edition),
+      version: filter.version,
+      ...writeCatalogueFilters(filter),
+      sort: sortName(filter),
+    },
+  });
+
+/** The `/v1/builds` filters and order for a listing. */
+export function buildsQuery(filter: BuildsFilter) {
   return {
-    category: state.kind === null ? undefined : [state.kind],
-    ...catalogueFilterQuery(state),
-    q: state.q === "" ? undefined : state.q,
-    edition: state.edition,
-    version: state.version,
-    sort: API_SORTS[state.sort],
+    category: filter.kind === null ? undefined : [filter.kind],
+    ...catalogueFilterQuery(filter),
+    q: filter.q === "" ? undefined : filter.q,
+    edition: filter.edition ?? undefined,
+    version: filter.version ?? undefined,
+    sort: filter.sort,
   };
 }

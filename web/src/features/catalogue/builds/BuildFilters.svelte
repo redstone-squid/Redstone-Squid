@@ -4,7 +4,7 @@
   import * as m from "@/locales/messages.gen";
   import FilterBar from "@/ui/patterns/FilterBar.svelte";
   import { buildsQuery, readBuildsState } from "./builds-route";
-  import { hasFilters } from "@/features/catalogue/filters/catalogue-filters";
+  import { narrows, writeCatalogueFilters } from "@/features/catalogue/filters/catalogue-filters";
   import CatalogueFilterFields from "@/features/catalogue/filters/CatalogueFilterFields.svelte";
 
   type Props = {
@@ -72,8 +72,7 @@
     moreOpen={props.moreOpen}
     {url}
     {filters}
-    filtered={hasFilters(filters) || url.searchParams.has("q")}
-    kind={filters.kind ?? "all"}
+    filtered={narrows(writeCatalogueFilters(filters)) || url.searchParams.has("q")}
     builds
     creatorFilter={props.creatorFilter}
     creatorList={{

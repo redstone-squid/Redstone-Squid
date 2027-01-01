@@ -18,12 +18,12 @@
 <LengthRow {bar} />
 <PickRow
   label={m.recordsFilterDirection()}
-  any={bar.chosen.direction === null}
+  any={bar.chosen.extender_direction === null}
   clearHref={bar.go({ direction: null })}
   items={EXTENDER_DIRECTIONS.map((direction) => ({
     label: extenderDirectionLabel(direction) ?? direction,
     href: bar.go({ direction: lowercase(direction) }),
-    current: direction === bar.chosen.direction,
+    current: direction === bar.chosen.extender_direction,
     disabled: !bar.pending && !(bar.choices.extender_directions ?? []).includes(direction),
   }))}
 />
