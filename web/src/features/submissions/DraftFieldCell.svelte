@@ -39,6 +39,7 @@
         {answers}
         {field}
         conflicts={session.conflicts}
+        releaseNote={session.releaseNote}
         submitting={edit === undefined}
         reportsHref={edit && `${edit.href.replace(/#.*$/, "")}#versions`}
         {disabled}

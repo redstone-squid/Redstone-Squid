@@ -3586,6 +3586,14 @@ export type ObservedBlock = {
 };
 
 /**
+ * OldestRelease
+ */
+export type OldestRelease = {
+    release: string;
+    component: string;
+};
+
+/**
  * OneOffNameView
  */
 export type OneOffNameView = {
@@ -6098,6 +6106,7 @@ export type SchematicSubmissionSuggestions = {
     detections?: Array<SchematicDetection>;
     measurements?: SchematicMetrics | null;
     door?: DoorDetection | null;
+    oldest_release?: OldestRelease | null;
 };
 
 /**

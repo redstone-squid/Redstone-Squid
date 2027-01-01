@@ -18,11 +18,12 @@ from squid.core.actors import Actor, WorkerActor
 from squid.core.artifacts import ArtifactStore
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.domain.models import SchematicDuplicateInfo, SchematicDuplicateSource
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.builds.models import Build
 from squid.core.errors import DataIntegrityError, InvalidStateError, NotFoundError, ValidationError
 from squid.core.schematics.application import IngestedSchematic, IngestRequest
 from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateCandidate, DuplicateScope, DuplicateTier
-from squid.core.schematics.domain.components import ComponentEvidence
+from squid.core.schematics.domain.components import ComponentEvidence, OldestRelease
 from squid.core.schematics.domain.flight import MAX_LAUNCHES, Launch
 from squid.core.schematics.domain.models import SCHEMATIC_FILE_SCHEMA_MAX_BYTES, SchematicAnalysis, SchematicMetrics
 from squid.core.schematics.errors import InvalidSchematicError, SchematicTooLargeError, SchematicWorkerCrashedError
@@ -52,6 +53,8 @@ class DraftEvidence:
     measurements: SchematicMetrics | None
     matching_builds: tuple[int, ...]
     conflicts: tuple[tuple[str, str], ...]
+    too_new: OldestRelease | None = None
+    """A component added after the oldest Java release the draft claims."""
 
     @classmethod
     def assess(
@@ -84,7 +87,11 @@ class DraftEvidence:
             ).conflicts.items():
                 if key in keys and (tag := OFFICIAL_TAGS.get(key)):
                     conflicts.append((tag.name, block))
-        return cls(measurements, matches, tuple(conflicts))
+        too_new = OldestRelease.measure(measurements.block_counts) if measurements else None
+        claimed = answers.get("version_spec")
+        if too_new and not (claimed and VersionSpec.from_json(claimed).claims_before(too_new.release)):
+            too_new = None
+        return cls(measurements, matches, tuple(conflicts), too_new)
 
 
 @dataclass(frozen=True, slots=True)

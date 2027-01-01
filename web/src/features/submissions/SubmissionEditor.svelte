@@ -271,6 +271,7 @@
                 media={files.media}
                 describe={(suggestion, review) => suggestions.describe(suggestion, review)}
                 onapply={(items) => suggestions.apply(items)}
+                onoldestrelease={(oldest) => (session.oldestRelease = oldest)}
                 onmeasured={(items) => suggestions.fill(items)}
                 onfiles={() => void sync.refresh().catch(() => undefined)}
               />

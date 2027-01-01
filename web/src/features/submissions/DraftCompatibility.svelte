@@ -18,13 +18,16 @@
     answers: DraftAnswers;
     field: DraftField;
     conflicts: ReturnType<typeof compatibilityConflicts>;
+    /** What the schematic says about the oldest version, and whether the answer contradicts it. */
+    releaseNote?: { contradicted: boolean; text: string };
     /** Whether this answers for a new build rather than an edit of a published one. */
     submitting: boolean;
     /** The published build's version reports, which an edit may contradict. */
     reportsHref?: string;
     disabled: boolean;
   };
-  let { answers, field, conflicts, submitting, reportsHref, disabled }: Props = $props();
+  let { answers, field, conflicts, releaseNote, submitting, reportsHref, disabled }: Props =
+    $props();
 
   const server = $derived(answers.form.field("tested_server"));
   const tested = $derived(answers.values.tested_server);
@@ -51,6 +54,11 @@
   {submitting}
   onedit={(next) => answers.edit(field, next, "now")}
 />
+{#if releaseNote?.contradicted}
+  <Notice tone="warning">{releaseNote.text}</Notice>
+{:else if releaseNote}
+  <Text tone="muted">{releaseNote.text}</Text>
+{/if}
 {#if conflicts.compatibilityIssues.length > 0}
   <Notice tone="warning">
     <Layout pattern="stack" gap="xs">

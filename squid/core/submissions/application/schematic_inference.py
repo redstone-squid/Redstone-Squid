@@ -9,7 +9,7 @@ from squid.core.builds.domain.spec import FlyingMachineSpec
 from squid.core.builds.form import match_choice
 from squid.core.builds.form.fields import is_empty
 from squid.core.errors import JSONValue
-from squid.core.schematics.domain.components import ComponentEvidence
+from squid.core.schematics.domain.components import ComponentEvidence, OldestRelease
 from squid.core.schematics.domain.doors.detection import DoorDetection
 from squid.core.schematics.domain.models import SchematicAnalysis, SchematicMetrics
 from squid.core.submissions.application.drafts import StoredDraft
@@ -45,6 +45,7 @@ class SchematicSubmissionSuggestions:
     detections: tuple[SchematicDetection, ...] = ()
     measurements: SchematicMetrics | None = None
     door: DoorDetection | None = None
+    oldest_release: OldestRelease | None = None
 
 
 class SchematicSubmissionInference:
@@ -238,5 +239,12 @@ class SchematicSubmissionInference:
                 if candidate.field_id not in errors and candidate.field_id in visible:
                     suggestions.append(candidate)
         return SchematicSubmissionSuggestions(
-            upload_id, state, draft.snapshot.revision, tuple(suggestions), detections, metrics, analysis.door
+            upload_id,
+            state,
+            draft.snapshot.revision,
+            tuple(suggestions),
+            detections,
+            metrics,
+            analysis.door,
+            OldestRelease.measure(metrics.block_counts),
         )

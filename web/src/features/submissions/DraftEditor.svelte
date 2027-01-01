@@ -502,6 +502,7 @@
               media={files.media}
               describe={(suggestion, review) => suggestions.describe(suggestion, review)}
               onapply={(items) => suggestions.apply(items)}
+              onoldestrelease={(oldest) => (session.oldestRelease = oldest)}
               onmeasured={(items) => {
                 if (draft.viewer.can_edit) suggestions.fill(items);
               }}

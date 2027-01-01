@@ -5,8 +5,10 @@ import type {
   DraftMediaListResponse,
   DraftSchematicResponse,
   FormManifestResponse,
+  OldestRelease,
   StoredDraftResponse,
 } from "@/generated/types.gen";
+import * as m from "@/locales/messages.gen";
 import { DraftActions, type AttachmentSelection } from "./draft-actions.svelte";
 import { DraftAnswers } from "./draft-answers.svelte";
 import {
@@ -18,7 +20,7 @@ import {
   type OptionSets,
 } from "./draft-form";
 import { DraftSync, draftTransport, type DraftSnapshot } from "./draft-sync";
-import { compatibilityConflicts, validateDraft } from "./draft-validation";
+import { claimsBefore, compatibilityConflicts, validateDraft } from "./draft-validation";
 import { EditChanges } from "./edit-changes.svelte";
 import type { EditTarget } from "./edit-target";
 import type { FinalizationOutcome } from "./finalization";
@@ -186,6 +188,18 @@ export class DraftSession {
   readonly shownFields = $derived.by(() =>
     this.visibleFields.filter((field) => !this.form.companion(field)),
   );
+
+  /** The oldest Java release with every component in the main schematic, once its analysis loads. */
+  oldestRelease = $state.raw<OldestRelease>();
+
+  /** What the schematic says about the versions: a hint until one is claimed, then only a contradiction. */
+  readonly releaseNote = $derived.by(() => {
+    if (!this.oldestRelease) return undefined;
+    const before = claimsBefore(this.form, this.values, this.oldestRelease.release);
+    return before === false
+      ? undefined
+      : { contradicted: before === true, text: m.draftOldestRelease(this.oldestRelease) };
+  });
 
   readonly conflicts = $derived.by(() =>
     compatibilityConflicts(this.form, this.values, this.visibleFields, this.edit?.testedReleases),

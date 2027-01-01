@@ -2767,6 +2767,33 @@ draft-servers = 测试服务器
 draft-compatibility-remove-range = 移除范围
 draft-compatibility-except = 排除 { $range }
 draft-compatibility-removing = 本次编辑将移除以下{ $edition }兼容版本：{ $releases }。
+draft-oldest-release = 原理图中有{ $component ->
+    [crafter] 合成器
+    [copper_bulb] 铜灯
+    [calibrated_sculk_sensor] 校频幽匿感测体
+    [sculk_sensor] 幽匿感测体
+    [lightning_rod] 避雷针
+    [target] 标靶
+    [honey_block] 蜂蜜块
+    [lectern] 讲台
+    [observer] 侦测器
+    [slime_block] 黏液块
+    [comparator] 红石比较器
+    [redstone_block] 红石块
+    [hopper] 漏斗
+    [dropper] 投掷器
+    [daylight_detector] 阳光探测器
+    [trapped_chest] 陷阱箱
+    [activator_rail] 激活铁轨
+    [light_weighted_pressure_plate] 轻质测重压力板
+    [heavy_weighted_pressure_plate] 重质测重压力板
+    [tripwire_hook] 绊线钩
+    [redstone_lamp] 红石灯
+    [piston] 活塞
+    [sticky_piston] 黏性活塞
+    [repeater] 红石中继器
+   *[unknown] 较新的元件
+ }，因此该作品需要 Java { $release } 或更高版本。
 draft-compatibility-report-conflict = 以下已确认可用的版本属于你移除的平台：{ $releases }。请保留该平台，或让管理员更正测试结果后再发布。
 draft-compatibility-review-reports = 查看本作品的测试结果
 draft-compatibility-tag-conflict = 以下标签仅适用于你移除的平台：{ $tags }。请移除这些标签或保留该平台。

@@ -2819,6 +2819,7 @@ credit-profiles = 使用此署名的作者
 daily-empty = 暂无通过审核的作品。
 draft-check-bounds = 原理图尺寸 X × Y × Z · { $dimensions } · { $count } 个非空气方块
 draft-check-conflict = 请检查限制条件，{ $claim } 与 { $other } 冲突。
+draft-check-versions = 请检查版本，{ $component } 需要 Java { $release } 或更高版本。
 draft-check-date = 请补充完工日期的来源。
 draft-check-duplicates = 作品可能重复，请将原理图与 { $matches } 对比。
 draft-check-failed = 暂时无法检查原理图。

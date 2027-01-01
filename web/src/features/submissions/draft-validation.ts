@@ -60,6 +60,31 @@ export function compatibilityConflicts(
   return { selectedEditions, compatibilityIssues, reportConflicts, corrections };
 }
 
+/** Whether the draft claims a Java release older than `release`, or null when it claims none. */
+export function claimsBefore(
+  form: DraftForm,
+  values: DraftSnapshot["values"],
+  release: string,
+): boolean | null {
+  const field = form.field("version_spec");
+  if (!field) return null;
+  const java = readCompatibility(form.value(field, values)).find(
+    (entry) => entry.edition === "Java",
+  );
+  const claims = java?.claims.filter((claim) => !claim.exclude) ?? [];
+  if (claims.length === 0) return null;
+  // Rank 0 is the newest release.
+  const ranks = new Map(
+    form
+      .options(field)
+      .flatMap((option) =>
+        option.release?.edition === "Java" ? [[option.release.number, option.release.rank]] : [],
+      ),
+  );
+  const oldest = ranks.get(release);
+  return oldest !== undefined && claims.some(({ from }) => (ranks.get(from) ?? 0) > oldest);
+}
+
 type ValidationInput = {
   form: DraftForm;
   /** The fields on screen; a missing answer to any other is not asked for. */

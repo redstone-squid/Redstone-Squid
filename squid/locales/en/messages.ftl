@@ -2702,6 +2702,8 @@ draft-check-failed = Schematic checks unavailable.
 
 draft-check-size = Build dimensions differ. Check the selection and axis order.
 
+draft-check-versions = Check versions · { $component } needs Java { $release } or later.
+
 draft-check-volume = Smallest records need an exact size or volume.
 
 draft-editor-add-files = Add files

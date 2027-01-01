@@ -83,6 +83,10 @@ class DraftSchematics:
             yield tr(t"draft-check-duplicates = Possible duplicate · compare the schematic with {matches}.")
         for claim, other in evidence.conflicts:
             yield tr(t"draft-check-conflict = Check restrictions · {claim} conflicts with {other}.")
+        if evidence.too_new:
+            component = evidence.too_new.component.replace("_", " ")
+            release = evidence.too_new.release
+            yield tr(t"draft-check-versions = Check versions · {component} needs Java {release} or later.")
         if metrics := evidence.measurements:
             size = metrics.dimensions
             dimensions = f"{size.width} x {size.height} x {size.length}"

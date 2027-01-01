@@ -25,6 +25,7 @@
     DraftMediaListResponse,
     DraftSchematicResponse,
     Launch,
+    OldestRelease,
     SchematicFieldSuggestion,
     SchematicLookalike,
     SchematicSubmissionSuggestions,
@@ -52,7 +53,8 @@
    * offered, to use with `onapply`. Public builds it resembles are listed, in case it is a new
    * version of one. When the build `flies`, the submitter can say how to start it, and is asked to
    * if the server couldn't; leaving those fields saves them and measures the schematic again. Each upload first calls `save`, which an unsaved draft needs
-   * to exist before it can hold files. `onfiles` is called when the draft gains or loses a
+   * to exist before it can hold files. `onoldestrelease` gets the main schematic's oldest possible
+   * release, or nothing when it has none. `onfiles` is called when the draft gains or loses a
    * schematic, another becomes the main one, or an image or video is ready.
    */
   type Props = {
@@ -68,6 +70,7 @@
     describe: (suggestion: SchematicFieldSuggestion, review?: boolean) => Suggestion | null;
     onapply: (suggestions: SchematicFieldSuggestion[]) => void;
     onmeasured?: (suggestions: SchematicFieldSuggestion[]) => void;
+    onoldestrelease?: (oldest: OldestRelease | undefined) => void;
     onfiles?: () => void;
   };
   let {
@@ -83,6 +86,7 @@
     describe,
     onapply,
     onmeasured,
+    onoldestrelease,
     onfiles,
   }: Props = $props();
 
@@ -357,6 +361,7 @@
   $effect(() => {
     const id = primaryId;
     analysis = undefined;
+    onoldestrelease?.(undefined);
     if (id === undefined) return;
     const controller = new AbortController();
     submissionSchematicSuggestions({
@@ -368,6 +373,7 @@
       .then((result) => {
         if (controller.signal.aborted) return;
         analysis = result;
+        onoldestrelease?.(result.oldest_release ?? undefined);
         stuck = (result.detections ?? []).some((item) => item.field_id === "movement_modes");
         if (id !== measured) onmeasured?.(result.suggestions ?? []);
       })

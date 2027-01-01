@@ -10,6 +10,7 @@ from pytest_mock import MockerFixture
 from squid.core.actors import UserActor
 from squid.core.builds.form import CheckedInFormManifestRegistry, ChoiceOption, SubmissionOrigin
 from squid.core.errors import NotFoundError
+from squid.core.schematics.domain.components import OldestRelease
 from squid.core.schematics.domain.doors.detection import detect_cycle
 from squid.core.submissions.application.forms import FormOptionSet, SubmissionFormService
 from squid.core.submissions.application.schematic_inference import SchematicSubmissionInference
@@ -62,6 +63,7 @@ async def test_suggestions_preserve_player_answers_and_leave_semantic_fields_unk
     assert values["display_name"] == "My door"
     assert values["source_version"] == "source-java"
     assert values["restrictions"] == ["no_slime_blocks"]
+    assert result.oldest_release == OldestRelease("1.11.0", "observer")
     assert isinstance(values["credits"], list)
     assert values["credits"][0] == {
         "name": "Alice",

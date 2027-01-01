@@ -127,6 +127,13 @@ class VersionSpec(BaseModel):
     def edition_names(self) -> BuildEditions:
         return BuildEditions(self.editions)
 
+    def claims_before(self, java_release: str) -> bool:
+        """Whether a claimed range starts before this Java release."""
+        bound = MinecraftVersion.parse(java_release, "Java").number_key
+        return self.java is not None and any(
+            MinecraftVersion.parse(item.from_, "Java").number_key < bound for item in self.java.include
+        )
+
     @override
     def __str__(self) -> str:
         return "\n".join(f"{edition} {spec}".rstrip() for edition, spec in self.editions.items())

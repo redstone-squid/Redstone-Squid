@@ -85330,6 +85330,22 @@
         ],
         "title": "ObservedBlock"
       },
+      "OldestRelease": {
+        "properties": {
+          "release": {
+            "type": "string"
+          },
+          "component": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": [
+          "component",
+          "release"
+        ],
+        "title": "OldestRelease"
+      },
       "OneOffNameView": {
         "properties": {
           "kind": {
@@ -94475,6 +94491,16 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/DoorDetection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "oldest_release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OldestRelease"
               },
               {
                 "type": "null"

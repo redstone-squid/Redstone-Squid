@@ -2909,6 +2909,33 @@ draft-servers = Tested on server
 draft-compatibility-remove-range = Remove range
 draft-compatibility-except = Except { $range }
 draft-compatibility-removing = This edit removes the following { $edition } claims: { $releases }.
+draft-oldest-release = The schematic has { $component ->
+    [crafter] a crafter
+    [copper_bulb] a copper bulb
+    [calibrated_sculk_sensor] a calibrated sculk sensor
+    [sculk_sensor] a sculk sensor
+    [lightning_rod] a lightning rod
+    [target] a target block
+    [honey_block] a honey block
+    [lectern] a lectern
+    [observer] an observer
+    [slime_block] a slime block
+    [comparator] a comparator
+    [redstone_block] a block of redstone
+    [hopper] a hopper
+    [dropper] a dropper
+    [daylight_detector] a daylight detector
+    [trapped_chest] a trapped chest
+    [activator_rail] an activator rail
+    [light_weighted_pressure_plate] a light weighted pressure plate
+    [heavy_weighted_pressure_plate] a heavy weighted pressure plate
+    [tripwire_hook] a tripwire hook
+    [redstone_lamp] a redstone lamp
+    [piston] a piston
+    [sticky_piston] a sticky piston
+    [repeater] a repeater
+   *[unknown] a newer component
+ }, so the build needs Java { $release } or later.
 draft-compatibility-report-conflict = Confirmed working releases belong to an edition you removed: { $releases }. Keep the edition or have a moderator correct the result before publishing.
 draft-compatibility-review-reports = Review the build’s test results
 draft-compatibility-tag-conflict = These tags require an edition you removed: { $tags }. Remove them or keep the edition.
