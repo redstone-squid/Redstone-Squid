@@ -5,17 +5,21 @@
   /**
    * Shortcuts to common values of the filters above them: small links that each add a value, or
    * take it off while `current`. They combine, unlike a `SegmentedControl`'s choices. Keep them
-   * quieter than the filters themselves, which show everything that is set.
+   * quieter than the filters themselves, which show everything that is set. In a narrow
+   * `FilterBar` they stay on one line that scrolls sideways.
    */
   type Props = { label: string; items: { label: string; href: string; current: boolean }[] };
   let { label, items }: Props = $props();
 </script>
 
-<nav aria-label={label} class="flex min-w-0 basis-full flex-wrap items-center gap-1.5 text-xs">
-  <span class="text-fg-muted" aria-hidden="true">{label}</span>
+<nav
+  aria-label={label}
+  class="-m-1.5 flex min-w-0 basis-[calc(100%+0.75rem)] items-center gap-1.5 overflow-x-auto p-1.5 text-xs @xl:flex-wrap @xl:overflow-visible"
+>
+  <span class="shrink-0 text-fg-muted" aria-hidden="true">{label}</span>
   <ul class="contents">
     {#each items as item (item.label)}
-      <li>
+      <li class="shrink-0">
         <a
           href={item.href}
           aria-current={item.current ? "true" : undefined}
