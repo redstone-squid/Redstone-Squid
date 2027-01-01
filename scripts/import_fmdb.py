@@ -3,7 +3,7 @@
 https://github.com/KK-mp4/fmdb
 
 Without `--execute` this only reads FMDB's database and reports what needs a person: machines whose
-Minecraft versions are unclear, and sources that are not videos. With it, each machine is saved with its
+Minecraft versions are unclear, likely duplicates, and sources that are not videos. With it, each machine is saved with its
 schematic in one transaction. Machines already imported are skipped, so a stopped run can be repeated.
 They only get FMDB's start steps, if nobody has written any here.
 
@@ -17,14 +17,16 @@ import json
 import re
 import sqlite3
 import sys
+from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from contextlib import AsyncExitStack, closing
 from dataclasses import dataclass, replace
-from itertools import groupby
+from itertools import groupby, permutations, product
 from pathlib import Path
 from typing import Self
 from urllib.parse import urlsplit
 
+import nucleation
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from whenever import Instant
@@ -44,9 +46,10 @@ from squid.core.builds.models import Build, BuildCatalogueEntry
 from squid.core.persistence.engine import DatabaseEngine
 from squid.core.schematics.application.attachments import SchematicPublication
 from squid.core.schematics.application.storage import SchematicStorageService
-from squid.core.schematics.domain.flight import EngineFlight, FlightDetection, Launch, MovementMode
+from squid.core.schematics.domain.flight import EngineFlight, Flight, FlightDetection, Launch, MovementMode
 from squid.core.schematics.domain.formats import inflated_size_at_most, sniff_schematic_format
 from squid.core.schematics.domain.models import SchematicLicense, SchematicLimits, SchematicVisibility
+from squid.core.schematics.domain.values import Vector3
 from squid.core.schematics.infrastructure.fmdb import FmdbStep
 from squid.core.schematics.infrastructure.mapping import launches_to_json
 from squid.core.schematics.infrastructure.worker import SchematicWorkerPool
@@ -71,7 +74,7 @@ ENGINE_RELEASES = ("1.8.9", "1.12.2", "1.15.2", "26.3.0")
 """The releases that FMDB's engines imitate."""
 
 QUERY = """
-    SELECT id, original_filename, original_sha256, original_file, creation_date, source_url,
+    SELECT id, original_filename, original_sha256, original_file, ir, creation_date, source_url,
         assumed_mcje_version_support AS first_version, size_x, size_y, size_z,
         json(designers) AS designer_ids, json(movement_modes) AS modes, engine_results,
         json_extract(metadata_json, '$.description') AS description,
@@ -147,6 +150,8 @@ class FmdbMachine(FmdbRecord):
     original_filename: str
     original_sha256: str
     original_file: bytes = Field(repr=False)
+    ir: bytes = Field(repr=False)
+    """The same blocks as a Nucleation snapshot."""
     creation_date: int | None
     source_url: str | None
     first_version: str
@@ -230,6 +235,77 @@ class FmdbMachine(FmdbRecord):
         return build
 
 
+FACINGS: dict[str | None, Vector3] = {
+    "east": (1, 0, 0),
+    "west": (-1, 0, 0),
+    "up": (0, 1, 0),
+    "down": (0, -1, 0),
+    "south": (0, 0, 1),
+    "north": (0, 0, -1),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Layout:
+    """A machine's blocks, for finding others that only differ in which pistons are sticky.
+
+    FMDB lists such a machine again when it flies in fewer directions. Here the one with more directions
+    already competes in every category of the other.
+    """
+
+    machine: FmdbMachine
+    blocks: dict[Vector3, tuple[str, Vector3]]
+    """Each block's name and facing, with sticky pistons named as plain ones."""
+    push_only: bool
+
+    @classmethod
+    def of(cls, machine: FmdbMachine) -> Self:
+        blocks: dict[Vector3, tuple[str, Vector3]] = {}
+        push_only = True
+        for block in json.loads(nucleation.Schematic.from_snapshot(machine.ir).get_non_air_blocks_json()):
+            name = block["name"]
+            if name == "minecraft:sticky_piston":
+                name, push_only = "minecraft:piston", False
+            facing = FACINGS.get(dict(block["properties"]).get("facing"), (0, 0, 0))
+            blocks[block["x"], block["y"], block["z"]] = name, facing
+        return cls(machine, blocks, push_only)
+
+    def standing(self) -> tuple[tuple[Vector3, str, Vector3], ...]:
+        """The blocks turned and mirrored into a fixed orientation, which equal layouts share."""
+        return min(self._turned(*turn) for turn in product(((0, 2), (2, 0)), (1, -1), (1, -1)))
+
+    def _turned(self, axes: tuple[int, int], x_sign: int, z_sign: int) -> tuple[tuple[Vector3, str, Vector3], ...]:
+        def turn(vector: Vector3) -> Vector3:
+            return x_sign * vector[axes[0]], vector[1], z_sign * vector[axes[1]]
+
+        turned = [(turn(position), name, turn(facing)) for position, (name, facing) in self.blocks.items()]
+        x, y, z = (min(position[axis] for position, _, _ in turned) for axis in range(3))
+        return tuple(sorted(((a - x, b - y, c - z), name, facing) for (a, b, c), name, facing in turned))
+
+    def replaces(self, other: Self) -> bool:
+        """Whether this machine does as well in every category that `other`, of the same layout, enters."""
+        paces, others = (Flight.paces(mode.to_mode() for mode in layout.machine.modes) for layout in (self, other))
+        return self.push_only >= other.push_only and all(
+            flight in paces and paces[flight] <= pace for flight, pace in others.items()
+        )
+
+
+def likely_duplicates(machines: Iterable[FmdbMachine]) -> Iterator[tuple[FmdbMachine, FmdbMachine]]:
+    """Pair each machine that adds nothing with one that replaces it. Equals appear both ways round."""
+    sizes: defaultdict[tuple[int, ...], list[FmdbMachine]] = defaultdict(list)
+    for machine in machines:
+        sizes[machine.size_y, *sorted((machine.size_x, machine.size_z))].append(machine)
+    layouts: defaultdict[tuple[tuple[Vector3, str, Vector3], ...], list[Layout]] = defaultdict(list)
+    for group in sizes.values():
+        if len(group) > 1:
+            for layout in map(Layout.of, group):
+                layouts[layout.standing()].append(layout)
+    for group in layouts.values():
+        for extra, kept in permutations(group, 2):
+            if kept.replaces(extra):
+                yield extra.machine, kept.machine
+
+
 @dataclass(frozen=True, slots=True)
 class VersionReading:
     """The Java releases a machine works in, as far as FMDB's engines show."""
@@ -299,6 +375,9 @@ def report(machines: list[FmdbMachine]) -> Iterator[str]:
         if (reading := unclear.get(machine.id)) is not None:
             imported = str(reading.spec.java) or "Java, versions unknown"
             yield f"| FM-{machine.id} | {machine.first_version} | {imported} | {reading.doubt} |"
+    duplicates = list(likely_duplicates(machines))
+    yield f"\n## Likely duplicates ({len(duplicates)})\n"
+    yield from (f"- FM-{extra.id} adds nothing to FM-{kept.id}" for extra, kept in duplicates)
     evidence = [machine for machine in machines if machine.completion_evidence]
     own_pages = [
         machine

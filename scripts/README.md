@@ -71,7 +71,8 @@ skipped, so run it again after a failure or when FMDB has new machines. It stops
 builds channel, because the bot would post every machine there.
 
 Preview with `uv run --locked python -m scripts.import_fmdb path/to/fmdb.sqlite3`. This lists machines
-with unclear versions and sources that are not videos. To import on the deployment host, run it in the
+with unclear versions, likely duplicates and sources that are not videos. Duplicates are imported too,
+so merge them afterwards. A merged build keeps its FMDB ID and is not imported again. To import on the deployment host, run it in the
 deployed worker image, replacing both account IDs and the directory with FMDB's database:
 
 ```sh
