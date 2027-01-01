@@ -418,59 +418,24 @@ class RecordRecomputeQueueItem(QueueColumns, Base, kw_only=True):
 
 
 class DoorRegionQuery(Base, kw_only=True):
-    """A door category that has had a multi-size record.
-
-    The run and fingerprint columns, `retired` and `checked_at` belong to the unused history in
-    `DoorRegionAttemptRow`.
-    """
+    """A door category that has had a multi-size record."""
 
     __tablename__ = "door_region_queries"
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     identity_key: Mapped[str] = mapped_column(Text, unique=True)
     identity_document: Mapped[dict[str, object]] = mapped_column(JSONB)
-    retired: Mapped[bool] = mapped_column(Boolean, default=False)
-    checked_at: Mapped[Instant] = mapped_column(InstantUTC())
-    latest_run_id: Mapped[int] = mapped_column(ForeignKey("record_computation_runs.id", ondelete="RESTRICT"))
-    published_run_id: Mapped[int | None] = mapped_column(ForeignKey("record_computation_runs.id", ondelete="RESTRICT"))
-    latest_fingerprint: Mapped[str | None] = mapped_column(Text)
-    published_fingerprint: Mapped[str | None] = mapped_column(Text)
-
-
-class DoorRegionSnapshot(Base, kw_only=True):
-    """The doors compared by a `DoorRegionAttemptRow`. No longer written or read."""
-
-    __tablename__ = "door_region_snapshots"
-
-    digest: Mapped[str] = mapped_column(Text, primary_key=True)
-    document: Mapped[dict[str, object]] = mapped_column(JSONB)
-
-
-class DoorRegionAttemptRow(Base, kw_only=True):
-    """A past comparison of a category at every opening. No longer written or read."""
-
-    __tablename__ = "door_region_attempts"
-    __table_args__ = (
-        CheckConstraint(
-            "(retired AND result IS NULL AND snapshot_digest IS NULL AND published) OR "
-            "(NOT retired AND result IS NOT NULL AND snapshot_digest IS NOT NULL)",
-            name="door_region_attempts_outcome_check",
-        ),
-        CheckConstraint(
-            "NOT published OR retired OR (result->>'status' = 'exact') IS TRUE",
-            name="door_region_attempts_published_check",
-        ),
+    # Nothing uses the columns below. They can be dropped once a release that never loads them is serving.
+    retired: Mapped[bool | None] = mapped_column(Boolean, deferred=True, init=False)
+    checked_at: Mapped[Instant | None] = mapped_column(InstantUTC(), deferred=True, init=False)
+    latest_run_id: Mapped[int | None] = mapped_column(
+        ForeignKey("record_computation_runs.id", ondelete="RESTRICT"), deferred=True, init=False
     )
-
-    query_id: Mapped[int] = mapped_column(ForeignKey("door_region_queries.id", ondelete="RESTRICT"), primary_key=True)
-    run_id: Mapped[int] = mapped_column(ForeignKey("record_computation_runs.id", ondelete="RESTRICT"), primary_key=True)
-    checked_at: Mapped[Instant] = mapped_column(InstantUTC())
-    captured_at: Mapped[Instant | None] = mapped_column(InstantUTC())
-    version_id: Mapped[int | None] = mapped_column(SmallInteger)
-    snapshot_digest: Mapped[str | None] = mapped_column(ForeignKey("door_region_snapshots.digest", ondelete="RESTRICT"))
-    result: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
-    published: Mapped[bool] = mapped_column(Boolean)
-    retired: Mapped[bool] = mapped_column(Boolean)
+    published_run_id: Mapped[int | None] = mapped_column(
+        ForeignKey("record_computation_runs.id", ondelete="RESTRICT"), deferred=True, init=False
+    )
+    latest_fingerprint: Mapped[str | None] = mapped_column(Text, deferred=True, init=False)
+    published_fingerprint: Mapped[str | None] = mapped_column(Text, deferred=True, init=False)
 
 
 class MultiSizeRecord(Base, kw_only=True):

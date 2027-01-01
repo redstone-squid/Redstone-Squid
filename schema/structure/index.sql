@@ -134,10 +134,8 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/domain_event_deliveries.sql
 \ir public/TABLES/domain_events.sql
 \ir public/SEQUENCES/domain_events_id_seq.sql
-\ir public/TABLES/door_region_attempts.sql
 \ir public/TABLES/door_region_queries.sql
 \ir public/SEQUENCES/door_region_queries_id_seq.sql
-\ir public/TABLES/door_region_snapshots.sql
 \ir public/TABLES/doors.sql
 \ir public/TABLES/edit_operations.sql
 \ir public/TABLES/entrances.sql

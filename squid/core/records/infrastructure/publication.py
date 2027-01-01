@@ -302,7 +302,7 @@ class PostgresRecordPublication:
         session.add_all(drift)
         await session.flush()
         if batch.multi_size_records is not None and batch.input_generation == await self.input_generation(batch.kind):
-            await self._multi_size_records.publish(run, batch.multi_size_records)
+            await self._multi_size_records.publish(batch.multi_size_records)
         # A record spans every scope of its category, so a newer publication in any
         # scope leaves the whole category to that batch.
         restore_all_time = await session.scalar(

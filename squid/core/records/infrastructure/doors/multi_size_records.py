@@ -26,7 +26,7 @@ from squid.core.records.domain.regions.openings import DoorRegionResult
 from squid.core.records.domain.regions.spans import OpeningSpan
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
-from squid.core.records.models import ComputationRun, DoorRegionQuery, MultiSizeRecord, MultiSizeRecordHolder
+from squid.core.records.models import DoorRegionQuery, MultiSizeRecord, MultiSizeRecordHolder
 from squid.core.versions.models import Version
 
 
@@ -102,7 +102,7 @@ class PostgresMultiSizeRecords:
             for build_id, ids in won.items()
         }
 
-    async def publish(self, run: ComputationRun, computed: Sequence[ComputedMultiSizeRecord]) -> None:
+    async def publish(self, computed: Sequence[ComputedMultiSizeRecord]) -> None:
         """Replace every multi-size record.
 
         A record retires when no door starts its span or no door wins in it. One that can't be
@@ -110,7 +110,7 @@ class PostgresMultiSizeRecords:
         """
         session = self._active_session()
         now = Instant.now()
-        query_ids = await self._register_queries(run, computed, now)
+        query_ids = await self._register_queries(computed)
         existing = {(row.query_id, _span(row)): row for row in await session.scalars(select(MultiSizeRecord))}
         changed: list[MultiSizeRecord] = []
         renamed: list[MultiSizeRecord] = []
@@ -175,9 +175,7 @@ class PostgresMultiSizeRecords:
             )
         await self._replace_holders(changed, old_builds)
 
-    async def _register_queries(
-        self, run: ComputationRun, computed: Sequence[ComputedMultiSizeRecord], now: Instant
-    ) -> dict[str, int]:
+    async def _register_queries(self, computed: Sequence[ComputedMultiSizeRecord]) -> dict[str, int]:
         """Return the IDs of stored queries by key, first storing those that have a record to publish."""
         session = self._active_session()
         ids = {key: id_ for key, id_ in await session.execute(select(DoorRegionQuery.identity_key, DoorRegionQuery.id))}
@@ -193,8 +191,6 @@ class PostgresMultiSizeRecords:
                     {
                         "identity_key": key,
                         "identity_document": won[key].model_dump(mode="json"),
-                        "latest_run_id": run.id,
-                        "checked_at": now,
                     }
                     for key in added
                 ],

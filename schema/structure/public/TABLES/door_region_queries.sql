@@ -2,15 +2,15 @@ CREATE TABLE public.door_region_queries (
     id bigint NOT NULL,
     identity_key text NOT NULL,
     identity_document jsonb NOT NULL,
-    retired boolean NOT NULL,
-    checked_at timestamp with time zone NOT NULL,
-    latest_run_id bigint NOT NULL,
+    retired boolean,
+    checked_at timestamp with time zone,
+    latest_run_id bigint,
     published_run_id bigint,
     latest_fingerprint text,
     published_fingerprint text
 );
 
-COMMENT ON TABLE public.door_region_queries IS 'The latest check and publication for a door record query across opening sizes.';
+COMMENT ON TABLE public.door_region_queries IS 'A door category that has had a multi-size record.';
 
 ALTER TABLE ONLY public.door_region_queries
     ADD CONSTRAINT door_region_queries_identity_key_key UNIQUE (identity_key);
