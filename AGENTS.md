@@ -51,6 +51,14 @@ This codebase is yours: what it's for and how it's built are your call, and you'
   For non-trivial changes, add a wrapped body explaining the problem, solution, and tradeoffs. Mitchell Hashimoto's style is good.
 - Usually no need to mention how many tests you ran.
 
+## Production safety
+
+- For migrations, bulk work, startup and background jobs, check how runtime and memory scale
+  with real data volumes and distributions. Prefer bounded work and verify the resulting data.
+- Rehearse substantial database changes on an isolated, resource-limited copy starting at the
+  deployed revision. Check deployment order, interrupted runs, retries and whether the serving
+  release can still use the upgraded schema. Report what you could not verify.
+
 ## Validation
 
 - Catalogue changes can break CI budgets. In `web/`, run `bun run build && bun run check:bundle`. Leave Lighthouse to CI.
