@@ -3181,6 +3181,13 @@ COMMENT ON COLUMN public.build_schematics.block_counts IS 'Non-air blocks per bl
 
 
 --
+-- Name: COLUMN build_schematics.door_cycle; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.build_schematics.door_cycle IS 'Simulated door timing and the control uses behind it. It never changes the build''s declared timing.';
+
+
+--
 -- Name: build_schematics_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 

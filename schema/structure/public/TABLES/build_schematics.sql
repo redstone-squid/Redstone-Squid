@@ -101,6 +101,8 @@ COMMENT ON COLUMN public.build_schematics.uploaded_by_account_id IS 'Account tha
 
 COMMENT ON COLUMN public.build_schematics.block_counts IS 'Non-air blocks per block state, or None for attachments analyzed before counts were stored.';
 
+COMMENT ON COLUMN public.build_schematics.door_cycle IS 'Simulated door timing and the control uses behind it. It never changes the build''s declared timing.';
+
 ALTER TABLE ONLY public.build_schematics ALTER COLUMN id SET DEFAULT nextval('public.build_schematics_id_seq'::regclass);
 
 ALTER TABLE ONLY public.build_schematics

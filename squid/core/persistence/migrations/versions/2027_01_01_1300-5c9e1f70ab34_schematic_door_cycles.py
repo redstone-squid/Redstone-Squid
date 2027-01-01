@@ -3,7 +3,7 @@
 from alembic import op
 
 revision = "5c9e1f70ab34"
-down_revision = "a21cd647e803"
+down_revision = "9d4c7b21e6a8"
 branch_labels = None
 depends_on = None
 compatible_with_parent = False
@@ -22,6 +22,10 @@ def _rename_job_operation(old: str, new: str) -> None:
 def upgrade() -> None:
     # The old evidence timed every piston in the build, not the door. Reanalyzing files measures them again.
     op.execute("ALTER TABLE build_schematics DROP COLUMN simulation_evidence, ADD COLUMN door_cycle jsonb")
+    op.execute("""
+        COMMENT ON COLUMN build_schematics.door_cycle IS
+        'Simulated door timing and the control uses behind it. It never changes the build''s declared timing.'
+    """)
     _rename_job_operation("simulate", "detect_door")
 
 
