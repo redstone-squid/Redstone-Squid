@@ -29,6 +29,7 @@ from squid.bot.voting.poll_display import (
     voting_instructions,
 )
 from squid.core.builds.application.durations import TimeUnit
+from squid.core.builds.application.edit_values import DRAFT_FILE_EDIT
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import DoorMeasurements
 from squid.core.builds.domain.models import BuildKind
@@ -38,6 +39,7 @@ from squid.core.conversations.domain import ReviewVersion
 from squid.core.conversations.reasons import REASONS
 from squid.core.i18n import tr
 from squid.core.records.application.preview import RecordPreview
+from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.vocabulary import BUILD_KINDS
 from squid.core.voting.domain import (
     BuildEditVoteTarget,
@@ -199,6 +201,8 @@ def _edit_value(field: str, value: object) -> Text:
         return Text(str(VersionSpec.from_json(value)))
     if value is None or value == [] or value == "":
         return Text("—")
+    if field == "draft_files":
+        return _file_edit_summary(DRAFT_FILE_EDIT.validate_python(value))
     if isinstance(value, bool):
         return tr(t"vote-card-yes = Yes") if value else tr(t"vote-card-no = No")
     if field.endswith("dimensions") and isinstance(value, list) and len(value) == 3:
@@ -220,6 +224,23 @@ def _edit_value(field: str, value: object) -> Text:
         return user_inline_text(truncate_display_text(", ".join(map(str, value)), 140))
     text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
     return user_inline_text(truncate_display_text(text, 140))
+
+
+def _file_edit_summary(files: DraftFileEdit) -> Text:
+    """Say what an edit does to a build's files, briefly; the submission's page has the details."""
+    selection = files.selection
+    added = len(files.media) + len(files.schematics)
+    removed = len(selection.remove_media) + len(selection.remove_schematics)
+    parts = []
+    if added:
+        parts.append(tr(t"build-edit-files-added = {NUMBER(added)} added"))
+    if removed:
+        parts.append(tr(t"build-edit-files-removed = {NUMBER(removed)} removed"))
+    if selection.sharing:
+        parts.append(tr(t"build-edit-files-sharing = schematic sharing changed"))
+    if selection.launches:
+        parts.append(tr(t"build-edit-files-launches = steps to start it changed"))
+    return Text.join(", ", parts)
 
 
 def _threshold_progress(snapshot: VoteSessionSnapshot) -> Text:

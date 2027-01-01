@@ -13,7 +13,7 @@ import type {
   SubmissionSchematicVisibility,
 } from "@/generated/types.gen";
 import { formatList } from "@/locales/format";
-import { launchSteps } from "@/locales/launches";
+import { launchesText } from "@/locales/launches";
 import * as m from "@/locales/messages.gen";
 import { schematicLicenseLabel } from "@/locales/vocabulary.gen";
 import type { AttachmentSelection } from "./draft-actions.svelte";
@@ -28,11 +28,6 @@ export type SharingPlan = {
 };
 
 const KEEP: SharingPlan = { action: "keep", license: null, attested: false };
-
-const launchesText = (launches: Launch[]) =>
-  launches.length === 0
-    ? null
-    : launches.map((launch) => launchSteps(launch).join("; ")).join("\n");
 
 const sharingLabel = (sharing: SchematicSharing, license: SubmissionSchematicLicense | null) =>
   sharing === "view"

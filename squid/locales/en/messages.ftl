@@ -1490,6 +1490,14 @@ build-edit-field-visible-closing = Visible closing time
 
 build-edit-field-visible-opening = Visible opening time
 
+build-edit-files-added = { NUMBER($added) } added
+
+build-edit-files-launches = steps to start it changed
+
+build-edit-files-removed = { NUMBER($removed) } removed
+
+build-edit-files-sharing = schematic sharing changed
+
 build-edit-form-command = Command to get there
 
 build-edit-form-coordinates = Coordinates

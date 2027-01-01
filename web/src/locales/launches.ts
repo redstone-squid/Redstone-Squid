@@ -27,3 +27,9 @@ export function launchHeading({ displacement }: FlightStart): string | null {
   ];
   return m.buildLaunchToward({ direction: formatList(directions) });
 }
+
+/** Every way to start a machine, a line each, or null when there is none. */
+export const launchesText = (launches: Launch[]): string | null =>
+  launches.length === 0
+    ? null
+    : launches.map((launch) => launchSteps(launch).join("; ")).join("\n");

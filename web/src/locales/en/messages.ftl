@@ -1625,6 +1625,21 @@ review-save-approve = Save and approve
 review-unsaved = Not saved yet: { $edits }
 review-edited-since = Edited since it was submitted
 review-files-edit = Edit files
+review-files-media-added = { $count ->
+    [one] Adds { $count } image or video
+   *[other] Adds { $count } images or videos
+}
+review-files-media-removed = { $count ->
+    [one] Removes { $count } image or video
+   *[other] Removes { $count } images or videos
+}
+review-files-schematics-added = { $count ->
+    [one] Adds { $count } schematic ({ $sharing })
+   *[other] Adds { $count } schematics ({ $sharing })
+}
+review-files-schematic-removed = Removes { $name }
+review-files-schematic = { $name }: { $change }
+review-files-no-launches = removes the steps
 review-files-done = Hide files
 submission-send-back = Send back
 draft-fact = { $label }: { $value }

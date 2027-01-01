@@ -2,9 +2,16 @@ import { editionSummary } from "@/locales/releases";
 import { readCompatibility } from "./compatibility";
 import { durationText } from "@/locales/durations";
 import { formatList } from "@/locales/format";
+import { launchesText } from "@/locales/launches";
 import * as m from "@/locales/messages.gen";
-import { buildKindLabel, recordFactLabel } from "@/locales/vocabulary.gen";
-import type { BuildKind, SubmissionChange, VoteSessionDetail } from "@/generated/types.gen";
+import { buildKindLabel, recordFactLabel, schematicLicenseLabel } from "@/locales/vocabulary.gen";
+import type {
+  BuildKind,
+  EditFileSelection,
+  SchematicRightsPolicy,
+  SubmissionChange,
+  VoteSessionDetail,
+} from "@/generated/types.gen";
 
 const FIELD_LABELS: Record<string, () => string> = {
   category: m.draftCategory,
@@ -47,8 +54,49 @@ export function fieldLabel(key: string, formLabel?: string): string {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+function policyText({ visibility, license }: SchematicRightsPolicy): string {
+  if (visibility === "public_view") return m.draftSchematicView();
+  return visibility === "public_download" && license != null
+    ? m.draftSchematicPublic({ license: schematicLicenseLabel(license) })
+    : m.draftSchematicReviewers();
+}
+
+/** `DraftFileEdit` in `squid/core/submissions/domain/build_edit.py`. */
+type FileEdit = { media: string[]; schematics: string[]; selection: EditFileSelection };
+
+/** What an edit does to a build's files, a line each. */
+function filesText({ media, schematics, selection }: FileEdit): string {
+  const name = (id: number) => m.draftSchematicNumber({ id });
+  const removedMedia = selection.remove_media?.length ?? 0;
+  return [
+    ...(media.length > 0 ? [m.reviewFilesMediaAdded({ count: media.length })] : []),
+    ...(removedMedia > 0 ? [m.reviewFilesMediaRemoved({ count: removedMedia })] : []),
+    ...(schematics.length > 0 && selection.schematic_policy
+      ? [
+          m.reviewFilesSchematicsAdded({
+            count: schematics.length,
+            sharing: policyText(selection.schematic_policy),
+          }),
+        ]
+      : []),
+    ...(selection.remove_schematics ?? []).map((id) =>
+      m.reviewFilesSchematicRemoved({ name: name(id) }),
+    ),
+    ...(selection.sharing ?? []).map(({ schematic_id, policy }) =>
+      m.reviewFilesSchematic({ name: name(schematic_id), change: policyText(policy) }),
+    ),
+    ...(selection.launches ?? []).map(({ schematic_id, launches }) =>
+      m.reviewFilesSchematic({
+        name: m.draftLaunchOf({ name: name(schematic_id) }),
+        change: launchesText(launches) ?? m.reviewFilesNoLaunches(),
+      }),
+    ),
+  ].join("\n");
+}
+
 function display(key: string, value: unknown): string | null {
   if (value == null) return null;
+  if (key === "draft_files") return filesText(value as FileEdit);
   if (key === "version_spec") {
     const entries = readCompatibility(value);
     return entries.length > 0 ? entries.map(editionSummary).join("\n") : null;

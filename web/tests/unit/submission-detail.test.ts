@@ -51,12 +51,41 @@ it("reads an edit's changes as diff rows, formatting links and version ranges", 
         after: { java: { include: [{ from: "1.11.0", to: "1.11.0" }] } },
       },
       { field: "links", before: [{ url: "https://a" }], after: [] },
+      {
+        field: "draft_files",
+        before: null,
+        after: {
+          draft_id: "d",
+          media: ["m"],
+          schematics: [],
+          primary: null,
+          selection: {
+            sharing: [{ schematic_id: 4, policy: { visibility: "public_view", license: null } }],
+            launches: [
+              {
+                schematic_id: 4,
+                launches: [{ steps: [{ action: "update", tick: 0, position: [1, 0, 2] }] }],
+              },
+            ],
+          },
+        },
+      },
     ]),
   ).toEqual([
     { label: "Build dimensions", before: "9 × ? × 4", after: "9 × 6 × 4", kind: "changed" },
     { label: "Title", before: null, after: "Bolt", kind: "added" },
     { label: "Minecraft versions", before: "Java 26.3.0+", after: "Java 1.11.0", kind: "changed" },
     { label: "Links", before: "https://a", after: null, kind: "removed" },
+    {
+      label: "Files",
+      before: null,
+      after: [
+        "Adds 1 image or video",
+        "Schematic #4: View in 3D only",
+        "How to start Schematic #4: Give the block at X 1, Y 0, Z 2 a block update",
+      ].join("\n"),
+      kind: "added",
+    },
   ]);
 });
 
