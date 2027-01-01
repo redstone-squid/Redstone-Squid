@@ -32,12 +32,14 @@
   const id = $props.id();
 
   /** One row, highlighted by pointer, arrow keys, or focus. */
-  const itemClass = cn(
-    "flex min-h-control-sm w-full cursor-pointer items-center gap-3 rounded-xs px-3 py-2 text-start text-fg no-underline pointer-coarse:min-h-control",
-    "hover:bg-surface-muted focus-visible:bg-surface-muted data-highlighted:bg-surface-muted",
-    "current:forced-highlight current:bg-surface-muted",
-    "data-disabled:cursor-not-allowed data-disabled:text-fg-muted",
-  );
+  const itemClass = (danger = false) =>
+    cn(
+      danger ? "text-danger" : "text-fg",
+      "flex min-h-control-sm w-full cursor-pointer items-center gap-3 rounded-xs px-3 py-2 text-start no-underline pointer-coarse:min-h-control",
+      "hover:bg-surface-muted focus-visible:bg-surface-muted data-highlighted:bg-surface-muted",
+      "current:forced-highlight current:bg-surface-muted",
+      "data-disabled:cursor-not-allowed data-disabled:text-fg-muted",
+    );
 </script>
 
 {#snippet itemContent(
@@ -85,17 +87,13 @@
               data-form-dialog={item.formDialog === true ? "" : undefined}
               hreflang={item.lang}
               aria-current={item.current === true ? "true" : undefined}
-              class={cn(itemClass, item.danger === true && "text-danger")}
-              >{@render itemContent(item)}</a
+              class={itemClass(item.danger)}>{@render itemContent(item)}</a
             >
           </li>
         {:else if item.kind !== "checkbox" && item.action !== undefined}
           <li>
             <form method="post" action={item.action}>
-              <button
-                type="submit"
-                disabled={item.disabled}
-                class={cn(itemClass, item.danger === true && "text-danger")}
+              <button type="submit" disabled={item.disabled} class={itemClass(item.danger)}
                 >{@render itemContent(item)}</button
               >
             </form>
@@ -134,12 +132,12 @@
               onCheckedChange={item.onCheckedChange}
               disabled={item.disabled}
               closeOnSelect={false}
-              class={itemClass}
+              class={itemClass()}
             >
               {#snippet children({ checked })}{@render itemContent(item, checked)}{/snippet}
             </DropdownMenu.CheckboxItem>
           {:else}
-            {@const tone = cn(itemClass, item.danger === true && "text-danger")}
+            {@const tone = itemClass(item.danger)}
             <DropdownMenu.Item disabled={item.disabled} onSelect={item.onSelect}>
               {#snippet child({ props })}
                 {#if item.href !== undefined}
