@@ -492,7 +492,7 @@ def _rank_grid(grid: OpeningGrid, participants: Sequence[_Variant], budget: Arit
     surfaces: list[Polynomial] = []
     for boundary in _boundaries(grid, participants):
         budget.spend()
-        if _sign(boundary, grid) is not None or boundary in surfaces:
+        if _sign(boundary, grid) is not None:
             continue
         axes = {i for powers, _ in boundary.terms for i, power in enumerate(powers) if power}
         if len(axes) == 1:
@@ -504,7 +504,11 @@ def _rank_grid(grid: OpeningGrid, participants: Sequence[_Variant], budget: Arit
                     yield from _rank_grid(grid.slice(axis, span.minimum, span.maximum), participants, budget)
                 return
         else:
-            surfaces.append(boundary)
+            # Doors with the same volume formula meet a third at the same surface, maybe negated or
+            # scaled. Counted twice, it would need sign combinations that can't occur.
+            surface = boundary.scale(1 / boundary.terms[-1][1])
+            if surface not in surfaces:
+                surfaces.append(surface)
     if not surfaces:
         winner = _grid_result(grid.origin, grid, participants)
         if winner:
