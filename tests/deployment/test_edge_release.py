@@ -61,13 +61,20 @@ elif args[0] == "compose":
             print("singletons", os.environ["SQUID_WORKER_IMAGE"], file=log)
         if failure == "worker" and os.environ["SQUID_WORKER_IMAGE"].endswith("b"):
             sys.exit(1)
-    if args[-1] == "squid.core.persistence.migration_mode":
-        print("maintenance" if failure == "migration" else "online")
+    if "squid.core.persistence.migration_mode" in args:
+        print("maintenance" if failure in ("migration", "rehearsal") else "current")
     if args[-1] == "migrate" and failure == "migration":
         sys.exit(1)
     if "--name" in args:
         with open("containers", "a") as file:
             print(args[args.index("--name") + 1], file=file)
+elif args[0] == "run":
+    if failure == "rehearsal":
+        sys.exit(1)
+elif args[0] == "exec" and "pg_database_size" in args[-1]:
+    print("1024")
+elif args[0] == "exec" and "df -Pk" in args[-1]:
+    print("disk 20000000 0 20000000")
 elif args[0] == "ps":
     print("custom-api\ncustom-web")
     if Path("containers").exists():
@@ -119,7 +126,7 @@ def test_release_switches_both_routes_and_rollback_survives_polling(host: Path) 
     assert "migrate" in poll("c")
 
 
-@pytest.mark.parametrize("failure", ["migration", "health", "homepage", "public", "worker"])
+@pytest.mark.parametrize("failure", ["rehearsal", "migration", "health", "homepage", "public", "worker"])
 def test_failed_rollout_preserves_serving_release(host: Path, failure: str) -> None:
     poll("a")
     before = json.loads(host.read_text())["current"]
@@ -128,7 +135,14 @@ def test_failed_rollout_preserves_serving_release(host: Path, failure: str) -> N
     log = poll("b", failure=failure)
     assert json.loads(host.read_text())["current"] == before
     assert routes.read_text() == original
+    if failure == "rehearsal":
+        assert "--network none" in log
+        assert "compose stop" not in log
+        assert "--rm migrate\n" not in log
+        assert "migrate" not in poll("b")
+        return
     if failure == "migration":
+        assert log.index("--network none") < log.index("compose stop bot worker")
         assert log.index("compose stop bot worker") < log.index("stop redstone-api-blue") < log.index("--rm migrate\n")
         assert (
             log.index("--rm migrate\n") < log.index("start redstone-api-blue") < log.index("compose start bot worker")

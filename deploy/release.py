@@ -134,8 +134,8 @@ class Release:
             **overrides,
         )
 
-    def prepare(self) -> bool:
-        """Build or pull the candidate and check whether it needs exclusive database access."""
+    def prepare(self, *, rehearsal_only: bool = False) -> None:
+        """Pull published images or build the checkout under unique tags."""
         self.configure()
         if self.local_channel is None:
             docker("compose", "pull", "api", "worker", "web")
@@ -151,18 +151,37 @@ class Release:
                     "--build-arg",
                     f"GIT_COMMIT_MESSAGE={subject}",
                     "api",
-                    "worker",
+                    *([] if rehearsal_only else ["worker"]),
                     "web",
                 ],
                 check=True,
             )
+
+    def migration_mode(self) -> str:
         # The production overlay otherwise pulls even when the image exists locally.
         run = ("compose", "run", "--pull", "never", "--no-deps")
-        mode = docker(*run, "--rm", "migrate", "python", "-m", "squid.core.persistence.migration_mode")
-        if mode not in {"online", "maintenance"}:
+        mode = docker(
+            *run, "--rm", "migrate", "python", "-m", "squid.core.persistence.migration_mode", "--include-current"
+        )
+        if mode not in {"current", "online", "maintenance"}:
             msg = f"Unexpected migration mode: {mode!r}"
             raise RuntimeError(msg)
-        return mode == "maintenance"
+        return mode
+
+    def rehearse(self) -> None:
+        """Exercise the candidate on a fresh isolated snapshot before touching live services."""
+        subprocess.run(
+            [
+                "timeout",
+                "--kill-after=30s",
+                "30m",
+                "bash",
+                str(Path(__file__).with_name("smoke.sh")),
+                *self.images,
+                compose_container("db"),
+            ],
+            check=True,
+        )
 
     def stage(self) -> None:
         run = ("compose", "run", "--pull", "never", "--no-deps")
@@ -374,7 +393,17 @@ class Deployment:
             if rollback:
                 docker("start", *target.containers)
             else:
-                if target.prepare():
+                target.prepare()
+                mode = target.migration_mode()
+                if mode != "current":
+                    try:
+                        target.rehearse()
+                    except subprocess.CalledProcessError:
+                        # Repeated snapshot restores would consume the host between polls.
+                        if target.local_channel is None:
+                            self.blocked = target.images
+                        raise
+                if mode == "maintenance":
                     print("Stopping database clients for incompatible migrations", flush=True)
                     self.maintenance = True
                     self.save()
@@ -428,6 +457,14 @@ def operate(command: str, service: str | None) -> None:
             source = docker("inspect", "--format", "{{.Image}}", compose_container(name))
             docker("tag", source, image)
     os.environ["COMPOSE_FILE"] = files + separator + "deploy/compose.production.yml"
+    if command == "rehearse":
+        target = dataclasses.replace(deployment.current, slot=f"rehearse-{secrets.token_hex(4)}").from_checkout()
+        try:
+            target.prepare(rehearsal_only=True)
+            target.rehearse()
+        finally:
+            subprocess.run(["docker", "image", "rm", target.app, target.web], check=False)
+        return
     site = settings["SITE_URL"].rstrip("/")
     # Recover interrupted deployments even if the registry is unavailable.
     deployment.recover()
@@ -455,7 +492,7 @@ def operate(command: str, service: str | None) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("deploy", "deploy-local", "retry", "rollback", "status"):
+    for command in ("deploy", "deploy-local", "rehearse", "retry", "rollback", "status"):
         commands.add_parser(command)
     commands.add_parser("logs").add_argument("service", choices=("api", "web", "bot", "worker"))
     args = parser.parse_args()

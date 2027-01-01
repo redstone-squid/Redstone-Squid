@@ -56,7 +56,7 @@ This codebase is yours: what it's for and how it's built are your call, and you'
 - For migrations, bulk work, startup and background jobs, check how runtime and memory scale
   with real data volumes and distributions. Prefer bounded work and verify the resulting data.
 - Rehearse substantial database changes on an isolated, resource-limited copy starting at the
-  deployed revision. Check deployment order, interrupted runs, retries and whether the serving
+  deployed revision (`just rehearse` on the deployment host). Check order, retries and whether the serving
   release can still use the upgraded schema. Report what you could not verify.
 
 ## Validation

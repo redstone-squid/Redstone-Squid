@@ -8,6 +8,7 @@ use the [Compose guide](public/docker.md).
 | `just status` | Active and rollback revisions, service health and the last 20 events in UTC |
 | `just logs api` | Follow the serving container. Also accepts `web`, `bot` and `worker` |
 | `just deploy` | Check the production channel now |
+| `just rehearse` | Build the checkout and test a fresh database snapshot without deploying |
 | `just deploy-local` | Build and deploy the VPS checkout, including uncommitted changes |
 | `just rollback` | Restore the previous pair and singleton images offline |
 | `journalctl --user -u redstone-release.service -n 100` | Inspect the last scheduled run |
@@ -25,13 +26,18 @@ when deployment code, Compose files or host mounts change.
 and website with Docker’s cache. It skips CI and publishes nothing. The timer
 keeps the local build until the published image digests change.
 
-Both paths check pending migrations in the candidate image. If any upgrade is incompatible,
-the API, bot and worker stop before migration and stay offline until their replacements start.
-Otherwise the serving release stays online. Both paths migrate, sync tags, start a new API and website,
-and check API readiness and homepage rendering. Caddy switches both routes together.
-Public `/readyz` and `/` must return 200 from the new pair before the bot and
-worker restart. The bot reconnects. After 30 seconds the old pair stops.
-Keep enough memory and database connections for both pairs during cutover.
+Before applying pending migrations, both paths run the candidate against a
+fresh dump of the serving database. `just rehearse` runs this check on demand,
+even without pending migrations. The dump streams into disposable PostgreSQL.
+Allow 1.5 times the database size plus 4 GiB free on Docker's volume filesystem.
+The rehearsal has 30 minutes and 1 GiB per container. It runs migrations, tag
+sync, API and catalogue checks on loopback without production credentials,
+mounted storage or delivery workers. It doesn't test live locks or rollback.
+
+Only incompatible migrations stop the serving API, bot and worker before migration.
+After migration and tag sync, Caddy switches both routes once the new pair is
+healthy. Public checks verify the new slot before restarting the bot and worker.
+After 30 seconds the old pair stops. Allow resources for both pairs during cutover.
 
 Set `compatible_with_parent = True` in a new migration only after checking that
 the previous release can still read and write the upgraded schema. Rollback
@@ -98,9 +104,9 @@ run it again once drafts from the previous release have been submitted.
 
 - **Bad release** — Run `just rollback`, then `just status`. Migrations stay
   applied. Both revisions must support the migrated schema.
-- **Failed deploy** — Check the journal. Staging failures retry on the next
-  poll. A failed cutover restores the serving release. The poller skips the
-  reverted images until a different set is published. After fixing a transient failure,
+- **Failed deploy** — Check the journal. A failed rehearsal leaves services running.
+  A failed cutover restores the serving release. Both hold the published
+  images until a different set is published. After fixing a transient failure,
   run `python3 deploy/release.py retry` to retry only the held images.
 - **Interrupted deploy** — Run `just deploy`. Recovery runs under the same
   lock before contacting GHCR. Check the public catalogue and `/readyz`.

@@ -11,6 +11,11 @@ default:
 deploy:
     python3 deploy/release.py deploy
 
+# Rehearse this checkout against a disposable copy of the running Compose database.
+[unix]
+rehearse:
+    python3 deploy/release.py rehearse
+
 # Build this checkout and deploy it to production without CI.
 [unix]
 deploy-local:
