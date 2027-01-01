@@ -1,9 +1,9 @@
 """Restrictions that a schematic's blocks support or contradict."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from squid.core.schematics.domain.doors.patterns import material_of
-from squid.core.schematics.domain.models import SchematicMetrics
 from squid.core.tags.domain.blocks import Forbids, NoEntities, OnlyWiring
 from squid.core.tags.official import OFFICIAL_TAGS
 
@@ -19,15 +19,17 @@ class ComponentEvidence:
     """A block that breaks each contradicted tag."""
 
     @classmethod
-    def measure(cls, metrics: SchematicMetrics, kind: str) -> ComponentEvidence:
+    def measure(
+        cls, block_counts: Mapping[str, int] | None, block_count: int, entity_count: int, kind: str
+    ) -> ComponentEvidence:
         """Check the block rule of every tag for builds of `kind`. Missing counts cannot establish absence."""
-        if not metrics.block_counts or metrics.block_count <= 0:
+        if not block_counts or block_count <= 0:
             return cls((), {})
         present: dict[str, str] = {}
         wiring = set[str]()
         controls = total = heads = bases = 0
         complete = True
-        for state, count in metrics.block_counts.items():
+        for state, count in block_counts.items():
             if count <= 0:
                 continue
             total += count
@@ -51,7 +53,7 @@ class ComponentEvidence:
             elif name not in _PISTONS and material_of(block) != "quartz_like":
                 wiring.add(name)
 
-        complete = complete and total == metrics.block_count
+        complete = complete and total == block_count
         supported: list[str] = []
         conflicts: dict[str, str] = {}
         for tag in OFFICIAL_TAGS:
@@ -65,12 +67,10 @@ class ComponentEvidence:
                     # Name-only inventories cannot tell whether a detached piston head is sticky.
                     met = "sticky_piston" not in blocks or heads <= bases
                 case OnlyWiring(blocks, distinctive):
-                    met = (
-                        metrics.entity_count == 0 and controls <= 1 and wiring <= blocks and bool(wiring & distinctive)
-                    )
+                    met = entity_count == 0 and controls <= 1 and wiring <= blocks and bool(wiring & distinctive)
                 case NoEntities():
                     # Counts cannot distinguish allowed items and falling blocks from other entities.
-                    met = metrics.entity_count == 0
+                    met = entity_count == 0
                 case None:
                     continue
             if met and complete:

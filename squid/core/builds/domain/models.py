@@ -171,6 +171,10 @@ class BuildKind(StrEnum):
         return cls._value2member_map_.get(value.lower()) if isinstance(value, str) else None  # type: ignore
 
 
+SCHEMATIC_REQUIRED = frozenset({BuildKind.FLYING_MACHINE})
+"""Kinds of build that must have a schematic, which then decides their component tags."""
+
+
 @dataclass(frozen=True, slots=True)
 class BuildListFilters:
     categories: tuple[BuildKind, ...] = ()

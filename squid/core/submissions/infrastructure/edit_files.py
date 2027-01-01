@@ -7,6 +7,7 @@ from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
+from squid.core.builds.infrastructure.measured_tags import MeasuredTags
 from squid.core.builds.models import Build
 from squid.core.errors import AuthorizationError, ValidationError
 from squid.core.media.domain import MediaLimits
@@ -162,6 +163,7 @@ class BuildFileEditor:
             await session.execute(
                 update(BuildSchematic).where(BuildSchematic.id == heir.scalar_subquery()).values(is_primary=True)
             )
+            await MeasuredTags(session).refresh(build.id)
         policy = files.selection.schematic_policy
         publication = SchematicPublication(
             visibility=SchematicVisibility(policy.visibility.value),

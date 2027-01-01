@@ -40,6 +40,7 @@ from squid.core.builds.history import BuildEditActor, BuildEditContext, HistoryO
 from squid.core.builds.infrastructure.compatibility import load_versions, refresh_compatibility
 from squid.core.builds.infrastructure.edit_scope import build_edit_scope
 from squid.core.builds.infrastructure.loading import BuildLoader
+from squid.core.builds.infrastructure.measured_tags import MeasuredTags
 from squid.core.builds.infrastructure.queries import load_build_access
 from squid.core.builds.models import (
     Build,
@@ -56,6 +57,7 @@ from squid.core.errors import InvalidStateError, PersistenceError
 from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.messages.domain import MessageSnapshot, snowflake_timestamp_ms
 from squid.core.messages.models import Message
+from squid.core.schematics.models import BuildSchematic
 from squid.core.settings.infrastructure.repository import ensure_server_settings
 from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.submissions.infrastructure.edit_files import BuildFileEditor
@@ -95,6 +97,12 @@ class PostgresBuildRepository:
 
     async def apply_files(self, build: Build, files: DraftFileEdit, author_account_id: int) -> None:
         await BuildFileEditor(self._active_session).apply(build, files, author_account_id)
+
+    async def has_schematic(self, build_id: int, *, without: Sequence[int] = ()) -> bool:
+        statement = select(BuildSchematic.id).where(
+            BuildSchematic.build_id == build_id, BuildSchematic.id.not_in(without)
+        )
+        return await self._active_session().scalar(statement.limit(1)) is not None
 
     async def get(self, build_id: int, *, approved_only: bool = False) -> Build | None:
         """Load a build and its related display facts, or return None if missing."""
@@ -215,6 +223,7 @@ class PostgresBuildRepository:
             await session.flush()
         else:
             await self._update(session, build)
+            await MeasuredTags(session).refresh(build.id)
             await publish_domain_event(session, BuildEdited(build.id, build.revision))
         await refresh_compatibility(session, build.id)
 

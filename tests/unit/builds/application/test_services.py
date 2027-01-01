@@ -56,6 +56,9 @@ class FakeBuildRepository(FakeBuildEditing):
     async def apply_files(self, build: Build, files: DraftFileEdit, author_account_id: int) -> None:
         raise NotImplementedError
 
+    async def has_schematic(self, build_id: int, *, without: Sequence[int] = ()) -> bool:
+        raise NotImplementedError
+
     async def change_category(self, current: Build, target: Build) -> int:
         raise NotImplementedError
 

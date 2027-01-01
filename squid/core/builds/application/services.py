@@ -18,6 +18,7 @@ from squid.core.builds.application.restrictions import RestrictionReader
 from squid.core.builds.application.tags import BuildTagResolver, apply_build_tags, replace_showcase_tags
 from squid.core.builds.domain import BuildSpec, BuildStatus, Info, RestrictionTypeLiteral, sort_restrictions
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
+from squid.core.builds.domain.models import SCHEMATIC_REQUIRED
 from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundError, BuildRevisionMismatchError
 from squid.core.builds.form import SubmissionOrigin, build_edit_manifest
 from squid.core.builds.history import BuildEditContext, HistoryOperation
@@ -265,6 +266,15 @@ class BuildService:
         ):
             raise AuthorizationError
         return await self._apply_state(build, state)
+
+    @staticmethod
+    async def require_schematic(uow: BuildUnitOfWork, build: Build, files: DraftFileEdit | None = None) -> None:
+        """Reject an edit that leaves `build` without a schematic that its category requires."""
+        if build.category not in SCHEMATIC_REQUIRED or (files is not None and files.schematics):
+            return
+        removed = () if files is None else files.selection.remove_schematics
+        if not await uow.builds.has_schematic(build.id, without=removed):
+            raise BuildEditValidationError((SimpleIssue(field="schematic", code=FieldErrorCode.REQUIRED),))
 
     @staticmethod
     async def write_edit(uow: BuildUnitOfWork, build: Build) -> None:

@@ -822,7 +822,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=2,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             description="the use of slime blocks is not permitted.",
             blocks=Forbids(SLIME),
             rules_anchor="/rules#2.1.6-component-restrictions",
@@ -846,7 +846,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=3,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             blocks=Forbids(HONEY),
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=(
@@ -866,7 +866,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=4,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             blocks=Forbids(GRAVITY),
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=("Gravity Blockless", "Gravityblockless", "No Falling Blocks", "no sand", "sand-less", "sandless"),
@@ -879,7 +879,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=5,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             description="No sticky surfaces including sticky pistons, slime blocks and honey blocks.",
             blocks=Forbids(STICKY_PISTONS | SLIME | HONEY),
             rules_anchor="/rules#2.1.6-component-restrictions",
@@ -893,13 +893,43 @@ OFFICIAL_TAGS = OfficialTags(
             translations=(("zh-CN", "无黏性活塞"),),
         ),
         OfficialTag(
+            key="no_slime_or_honey",
+            name="Slimeless",
+            kind=TagSemanticKind.RESTRICTION,
+            restriction="component",
+            rank=2,
+            record=RecordOperator.PRESENT,
+            applies_to=("flying_machine",),
+            description="A flying machine without slime blocks or honey blocks.",
+            blocks=Forbids(SLIME | HONEY),
+            rules_anchor="/rules#2.1.6-component-restrictions",
+            opposite=("Slime or Honey Blocks",),
+            aliases=("no slime or honey", "slime-less"),
+            translations=(("zh-CN", "无黏液块与蜂蜜块"),),
+        ),
+        OfficialTag(
+            key="no_sticky_piston_blocks",
+            name="Push-only",
+            kind=TagSemanticKind.RESTRICTION,
+            restriction="component",
+            rank=5,
+            record=RecordOperator.PRESENT,
+            applies_to=("flying_machine",),
+            description="A flying machine without sticky pistons. It may use slime blocks and honey blocks.",
+            blocks=Forbids(STICKY_PISTONS),
+            rules_anchor="/rules#2.1.6-component-restrictions",
+            opposite=("Sticky Pistons",),
+            aliases=("push only", "no sticky piston blocks"),
+            translations=(("zh-CN", "仅推动"),),
+        ),
+        OfficialTag(
             key="contained_slime_blocks",
             name="Contained Slime Blocks",
             kind=TagSemanticKind.RESTRICTION,
             restriction="component",
             rank=6,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             description=(
                 "The build uses slime blocks and still works with any combination of air, quartz-like blocks, "
                 "slime blocks, honey blocks, and immovable blocks surrounding it."
@@ -914,7 +944,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=7,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             description=(
                 "The build uses honey blocks and still works with any combination of air, quartz-like blocks, "
                 "slime blocks, honey blocks, and immovable blocks surrounding it."
@@ -929,7 +959,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=8,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             description="These blocks do not appear inside the hallway.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "仅布线用黏液块"),),
@@ -941,7 +971,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=9,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             description="These blocks do not appear inside the hallway.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "仅布线用蜂蜜块"),),
@@ -953,7 +983,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=10,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             description="These blocks do not appear inside the hallway.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             translations=(("zh-CN", "仅布线用重力方块"),),
@@ -965,7 +995,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=11,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             description="the use of observers is not permitted.",
             blocks=Forbids(frozenset({"observer"})),
             rules_anchor="/rules#2.1.6-component-restrictions",
@@ -988,7 +1018,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=13,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             blocks=Forbids(frozenset({"note_block"})),
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=(
@@ -1008,7 +1038,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=14,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             description="no use of clocks that are running permanently when the door is in the closed/open state.",
             rules_anchor="/rules#2.1.6-component-restrictions",
             aliases=("clock-less", "Clockless", "no clock"),
@@ -1035,7 +1065,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=16,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             description=(
                 "no use of flying machines. A flying machine is a unit of blocks, relying on an internal loop to move "
                 "itself multiple blocks in at least 1 direction."
@@ -1051,7 +1081,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=17,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             description=(
                 "The build still works with any combination of air, hand-placed quartz-like blocks, slime blocks, "
                 "honey blocks, and immovable blocks surrounding it."
@@ -1067,7 +1097,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=18,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             description=(
                 "only uses quartz-like blocks, layout (sticky) pistons, hoppers, droppers, and comparators. Any items "
                 "are allowed inside hoppers and droppers."
@@ -1083,7 +1113,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=19,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             description="only uses quartz-like blocks, (sticky) pistons, cauldrons, and comparators.",
             blocks=OnlyWiring(CAULDRONS | COMPARATOR, distinctive=CAULDRONS),
             rules_anchor="/rules#2.1.6-component-restrictions",
@@ -1096,7 +1126,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=20,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             description="only uses quartz-like blocks, layout (sticky) pistons, redstone dust, and redstone torches.",
             blocks=OnlyWiring(TORCH_AND_DUST, distinctive=TORCH_AND_DUST),
             rules_anchor="/rules#2.1.6-component-restrictions",
@@ -1109,7 +1139,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="component",
             rank=21,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             description="only uses quartz-like blocks, (sticky) pistons, and redstone blocks.",
             blocks=OnlyWiring(REDSTONE_BLOCK, distinctive=REDSTONE_BLOCK),
             rules_anchor="/rules#2.1.6-component-restrictions",
@@ -1345,7 +1375,7 @@ OFFICIAL_TAGS = OfficialTags(
             restriction="wiring-placement",
             rank=12,
             record=RecordOperator.PRESENT,
-            applies_to=("door", "entrance", "extender", "flying_machine", "other", "utility"),
+            applies_to=("door", "entrance", "extender", "other", "utility"),
             description=(
                 "The door blocks protrude 1 block in front of the circuitry, which must be at or behind the outer "
                 "surface."

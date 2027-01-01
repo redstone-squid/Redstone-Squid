@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from typing import Protocol
 from uuid import UUID
 
-from squid.core.builds.domain.models import BuildKind
+from squid.core.builds.domain.models import SCHEMATIC_REQUIRED, BuildKind
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import InvalidStateError, JSONValue
 from squid.core.i18n import tr
@@ -111,7 +111,7 @@ class SubmissionPreparation:
                 )
         issues = _unique_issues(
             (
-                *_artifact_issues(draft.origin, assessment),
+                *_artifact_issues(draft, assessment),
                 *_sharing_issues(answers, assessment),
                 *_tags_issues(answers, draft.snapshot.category),
                 *sponsor_issues,
@@ -158,13 +158,14 @@ class SubmissionPreparation:
 
 
 def _artifact_issues(
-    origin: SubmissionOrigin,
+    draft: StoredDraft,
     readiness: SubmissionArtifactReadiness,
 ) -> tuple[SubmissionAttentionIssue, ...]:
     issues = list(readiness.issues)
     match readiness.schematic_state:
         case SchematicArtifactState.ABSENT:
-            if origin in {SubmissionOrigin.PAPER, SubmissionOrigin.FABRIC}:
+            from_world = draft.origin in {SubmissionOrigin.PAPER, SubmissionOrigin.FABRIC}
+            if from_world or BuildKind(draft.snapshot.category) in SCHEMATIC_REQUIRED:
                 issues.append(SubmissionAttentionIssue("schematic", SubmissionAttentionReason.SCHEMATIC_REQUIRED))
         case SchematicArtifactState.PROCESSING:
             issues.append(SubmissionAttentionIssue("schematic", SubmissionAttentionReason.SCHEMATIC_PROCESSING))

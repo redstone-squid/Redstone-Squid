@@ -368,9 +368,18 @@ async def _submit(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("origin", [SubmissionOrigin.PAPER, SubmissionOrigin.FABRIC])
-async def test_minecraft_origins_require_backend_verified_schematic(origin: SubmissionOrigin) -> None:
-    result, jobs = await _submit(origin, SubmissionArtifactReadiness())
+@pytest.mark.parametrize(
+    ("origin", "category"),
+    [
+        (SubmissionOrigin.PAPER, "other"),
+        (SubmissionOrigin.FABRIC, "other"),
+        (SubmissionOrigin.WEB, "flying_machine"),
+    ],
+)
+async def test_minecraft_origins_and_flying_machines_require_a_verified_schematic(
+    origin: SubmissionOrigin, category: str
+) -> None:
+    result, jobs = await _submit(origin, SubmissionArtifactReadiness(), category=category)
 
     assert result.status == DraftStatus.NEEDS_ATTENTION
     assert jobs.enqueued is None

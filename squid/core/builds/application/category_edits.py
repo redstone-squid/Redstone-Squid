@@ -100,6 +100,7 @@ class BuildCategoryEdit:
         build = await self._builds.stage(build, replace(BuildState.of(build), spec=change.spec(build)))
         if problems := category_issues(build):
             raise BuildEditValidationError(problems)
+        await self._builds.require_schematic(uow, build)
         # A category change is recorded in database history but cannot be
         # replayed by the generic editor's undo button.
         return PreparedBuildEdit(

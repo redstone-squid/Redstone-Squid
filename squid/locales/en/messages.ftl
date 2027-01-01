@@ -5937,7 +5937,7 @@ submissions-minimum-exceed-maximum = minimum cannot exceed maximum
 
 submissions-movement-modes = Movements
 
-submissions-movement-modes-help = Every way the machine can keep moving. Squid fills this in if it can fly your schematic.
+submissions-movement-modes-help = Every way the machine can keep moving. Attach a schematic, which every flying machine needs, and Squid fills this in if it can fly it.
 
 submissions-name-and-credits = Name and credits
 

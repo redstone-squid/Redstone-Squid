@@ -267,7 +267,7 @@ def test_manifest_wire_contract_changes_with_its_revision() -> None:
 
     assert (CURRENT_SUBMISSION_SCHEMA_REVISION, hashlib.sha256(canonical).hexdigest()) == (
         31,
-        "16b47f0f2c0663139225cdf337fe2cb9cb5334394d93777795c905a4005a2a02",
+        "60038fe237817701b568d71418addb5bf34cee81910038d6a1a2f60a76384efd",
     )
 
 

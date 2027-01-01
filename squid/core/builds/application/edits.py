@@ -137,6 +137,8 @@ class BuildFieldsEdit:
             requested["draft_files"] = DRAFT_FILE_EDIT.dump_python(files, mode="json")
             changes = (*changes, ("draft_files", None, requested["draft_files"]))
         changed = {key for key, _, _ in changes}
+        if files is not None or "category" in changed:
+            await self._builds.require_schematic(uow, build, files)
         nominated = await uow.builds.nominated_accounts(build.credits) if "credits" in changed else {}
         decision = await self._builds.edit_decision(current, changed, uow=uow)
         suggestion = (

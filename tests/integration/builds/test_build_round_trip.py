@@ -1,8 +1,10 @@
 """Build persistence and edit-time tag resolution against migrated PostgreSQL."""
 
+import hashlib
 from dataclasses import replace
 from functools import partial
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from hypothesis import HealthCheck, given, settings
@@ -15,6 +17,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import ClaimStatus, ProfileUpdate
 from squid.core.accounts.models import Account
 from squid.core.builds.application.queries import BuildListSort, ExpandableSummary
+from squid.core.builds.application.services import BuildService
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.application.tags import apply_build_tags, replace_showcase_tags
 from squid.core.builds.domain import (
@@ -37,7 +40,7 @@ from squid.core.builds.domain.expansion import (
 )
 from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.version_spec import EditionSpec, VersionSpec
-from squid.core.builds.errors import InvalidBuildError
+from squid.core.builds.errors import BuildEditValidationError, InvalidBuildError
 from squid.core.builds.models import (
     BUILD_CLASS_BY_CATEGORY,
     Build,
@@ -51,15 +54,22 @@ from squid.core.builds.models import (
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.messages.domain import MessageRef, MessageSnapshot
 from squid.core.schematics.domain.flight import MovementMode
+from squid.core.schematics.domain.models import SchematicFormat
+from squid.core.schematics.models import SchematicFile
 from squid.core.settings.models import ServerSetting
+from squid.core.submissions.domain.build_edit import DraftFileEdit, EditFileSelection
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
+from squid.core.tags.infrastructure.official import sync_official_tags
 from squid.core.tags.models import TagAlias, TagApplicability, TagDefinition
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.database import TEST_WORKER
 from tests.support.releases import declared
+from tests.support.submission_targets import seed_account_and_version
+from tests.unit.schematics.fakes import make_analysis
 
 # Canonical display names of the official tags seeded below, one per
 # restriction type plus two patterns. Tests that expect a clean round trip
@@ -642,6 +652,82 @@ async def test_an_edited_flying_machine_keeps_the_rows_of_unchanged_movements(
     async with factory() as uow:
         (listed,) = await uow.build_queries.get_summaries((machine.id,))
     assert "2-way Horizontal Flying Machine 2 b/s" in str(listed)
+
+
+async def test_a_flying_machines_schematic_decides_its_component_tags(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    account = await seed_account_and_version(migrated_session_factory)
+    async with migrated_session_factory.begin() as session:
+        await sync_official_tags(session, OFFICIAL_TAGS)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    machine = FlyingMachine(submitter_account_id=account, version_spec_json=declared("Java 1.21.0"))
+    machine.component_restrictions = ["Slimeless"]
+    await _resolve_and_save(migrated_session_factory, factory, machine)
+
+    async def measured(data: bytes, block: str) -> dict[str, str]:
+        digest = hashlib.sha256(data).hexdigest()
+        analysis = make_analysis(sha256=digest, block_count=2, block_counts={"minecraft:observer": 1, block: 1})
+        async with migrated_session_factory.begin() as session:
+            session.add(
+                SchematicFile(
+                    sha256=digest,
+                    byte_size=len(data),
+                    source_format=SchematicFormat.LITEMATIC,
+                    object_key=f"schematics/{digest[:2]}/{digest}",
+                )
+            )
+
+        async def attach(uow: SqlAlchemyUnitOfWork) -> None:
+            await uow.schematic_metadata.record_analysis(machine.id, digest, analysis, primary=True)
+
+        await transact(factory, attach, commit=True)
+        return await tags()
+
+    async def tags() -> dict[str, str]:
+        build = await transact(factory, lambda uow: uow.builds.get(machine.id))
+        assert build is not None
+        return {tag.definition.display_name: tag.origin for tag in build.tags}
+
+    async def require_schematic(removing: tuple[int, ...] = ()) -> None:
+        selection = EditFileSelection(remove_schematics=removing)
+        async with factory() as uow:
+            await BuildService.require_schematic(uow, machine, DraftFileEdit(uuid4(), (), (), None, selection))
+
+    with pytest.raises(BuildEditValidationError):
+        await require_schematic()
+    assert await tags() == {"Slimeless": "submitted"}
+    # A moved block's identity is missing from the counts, so the person's choice stands.
+    assert await measured(b"moving", "minecraft:moving_piston") == {"Slimeless": "submitted"}
+    everything = {"Slimeless": "measured", "Push-only": "measured", "No Entities": "measured"}
+    assert await measured(b"plain", "minecraft:piston") == everything
+    assert await measured(b"honey", "minecraft:honey_block") == {"Push-only": "measured", "No Entities": "measured"}
+
+    # An edit cannot contradict the schematic either way.
+    loaded = await transact(factory, lambda uow: uow.builds.get(machine.id))
+    assert loaded is not None
+    edited = loaded.copy_for_edit()
+    edited.component_restrictions = ["Slimeless"]
+    await _resolve_and_save(migrated_session_factory, factory, edited)
+    assert await tags() == {"Push-only": "measured", "No Entities": "measured"}
+
+    # So does a file that a later release reads differently.
+    reread = make_analysis(
+        sha256=hashlib.sha256(b"honey").hexdigest(),
+        block_count=1,
+        block_counts={"minecraft:sticky_piston": 1},
+        analyzer_version="later",
+    )
+    async with factory() as uow:
+        assert await uow.schematic_metadata.replace_analysis(reread) == 1
+        await uow.commit()
+    assert await tags() == {"Slimeless": "measured", "No Entities": "measured"}
+
+    async with factory() as uow:
+        attached = tuple(row.id for row in await uow.schematic_metadata.list_for_build(machine.id))
+    await require_schematic(attached[:1])
+    with pytest.raises(BuildEditValidationError):
+        await require_schematic(attached)
 
 
 async def test_tracked_status_change_advances_the_revision_once(

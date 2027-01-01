@@ -495,7 +495,8 @@ def _build_form_manifest(purpose: FormPurpose) -> FormManifest:
                                 help_text=localize(
                                     tr(
                                         t"submissions-movement-modes-help = Every way the machine can keep moving. "
-                                        t"Squid fills this in if it can fly your schematic."
+                                        t"Attach a schematic, which every flying machine needs, and Squid fills "
+                                        t"this in if it can fly it."
                                     )
                                 ),
                                 control=ControlKind.MOVEMENT_MODES,

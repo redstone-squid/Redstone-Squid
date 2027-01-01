@@ -404,7 +404,7 @@ class TagAssignment(AuditTimestampsMixin, Base, kw_only=True, init=False):
         ),
         CheckConstraint("display_order IS NULL OR display_order >= 0", name="build_tag_assignments_order_check"),
         CheckConstraint(
-            "origin IN ('submitted', 'inferred', 'moderated', 'legacy_import')",
+            "origin IN ('submitted', 'inferred', 'moderated', 'legacy_import', 'measured')",
             name="build_tag_assignments_origin_check",
         ),
         Index("build_tag_assignments_tag_build_idx", "tag_id", "build_id"),

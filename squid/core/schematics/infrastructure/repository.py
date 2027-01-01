@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.infrastructure.measured_tags import MeasuredTags
 from squid.core.builds.models import Build
 from squid.core.schematics.application.attachments import OutdatedSchematic, SchematicPublication, StoredSchematic
 from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateScope
@@ -119,6 +120,7 @@ class PostgresSchematicRepository:
         await self._record_simulations(schematic_id, analysis)
         if primary:
             await self._previews.featured_attachment_changed(build_id)
+            await MeasuredTags(session).refresh(build_id)
         await session.flush()
         return schematic_id
 
@@ -189,6 +191,7 @@ class PostgresSchematicRepository:
         for build_id in resized:
             # Build cards show the size, and rendering may be off.
             await session.execute(select(func.upsert_discord_sync_request("build", str(build_id), "refresh")))
+        await MeasuredTags(session).refresh_reanalyzed([row.build_id for row in attachments if row.is_primary])
         return len(attachments)
 
     async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]:

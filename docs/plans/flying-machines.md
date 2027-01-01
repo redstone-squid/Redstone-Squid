@@ -24,13 +24,18 @@ needed. Both stay unmeasured.
   submission form but never change a saved build. Speed adds the blocks moved along each axis, as FMDB
   does, and diagonal machines will rank separately. An edit keeps the row of an unchanged movement, so
   that a record can point at it.
+- A flying machine must have a schematic, even if only reviewers see it. Its blocks decide three tags:
+  Slimeless (no slime or honey), Push-only (no sticky pistons) and No Entities. Every save, new
+  schematic and reanalysis corrects them. Blocks that are mid-move hide what they are, so there the
+  person's choice stands. Piston counts and push limits stay filters.
 
 ## Next
 
 1. Let a submitter give start steps: use a control, or update or power a block at some tick.
 2. Fly machines in Nucleation too. A flying machine never rests, so its run ends when the blocks
    repeat in another place.
-3. Rank movement modes, not machines. Add speed, block count, push limit and pinhole size.
+3. Rank movement modes, not machines. Add speed, block count, push limit and pinhole size. The records page
+   calls No Slime Blocks "Slimeless", so give the two different names where both kinds are listed.
 4. Import the catalogue with its `FM-` IDs, credits, sources and FMDB's own measurements.
 5. Offer the fork's change to FMDB, then build from upstream.
 
