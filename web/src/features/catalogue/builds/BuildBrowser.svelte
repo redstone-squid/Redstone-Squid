@@ -105,6 +105,7 @@
     fastest_extension: m.buildsSortFastestExtension,
     fastest_flight: m.buildsSortFastestFlight,
     smallest_pinhole: m.buildsSortSmallestPinhole,
+    fewest_pistons: m.buildsSortFewestPistons,
     title: m.buildsSortTitle,
   } satisfies Record<BuildSort, () => string>;
   const sort = $derived({

@@ -78,12 +78,16 @@ it("lists the builds of a flying machine category and leaves its bounds removabl
     pattern_match: "exact",
     restriction_slug: [],
   });
-  const url = new URL(`${href}&speed_min=2.5&push_limit_max=12`, "https://catalogue.test");
+  const url = new URL(
+    `${href}&speed_min=2.5&push_limit_max=12&piston_count_max=6`,
+    "https://catalogue.test",
+  );
   expect(buildsQuery(readBuildsState(url.searchParams))).toMatchObject({
     category: ["flying_machine"],
     flight: "2-way Horizontal",
     speed_min: 2.5,
     push_limit_max: 12,
+    piston_count_max: 6,
   });
   render(BuildFilters, {
     url,
@@ -100,6 +104,7 @@ it("lists the builds of a flying machine category and leaves its bounds removabl
   expect(
     screen.getByRole("link", { name: m.recordsFilterClear({ filter: m.buildPushLimit() }) }),
   ).toBeVisible();
+  expect(screen.getByRole("button", { name: `${m.buildPistons()} ≤ 6` })).toBeVisible();
   // Restrictions and patterns of other kinds of build stay away.
   expect(
     screen.queryByRole("button", { name: restrictionTypeLabel("wiring-placement") }),

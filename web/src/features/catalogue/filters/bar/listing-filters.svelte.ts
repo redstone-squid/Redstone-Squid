@@ -229,5 +229,6 @@ export class ListingFilters {
 /** The unit a measurement is typed in. */
 export function unitOf(field: Measurement): string {
   if (field === "speed") return m.recordsFilterBlocksPerSecond();
+  if (field === "piston_count") return m.recordsFilterPistons();
   return field.endsWith("_time") ? m.recordsFilterTicks() : m.recordsFilterBlocks();
 }

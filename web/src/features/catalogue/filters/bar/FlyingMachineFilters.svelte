@@ -4,20 +4,25 @@
   import { lowercase } from "@/navigation/query";
   import FilterRow from "@/ui/patterns/FilterRow.svelte";
   import BoundsFields from "./BoundsFields.svelte";
-  import { boundsFor, FLIGHTS, MOVEMENT } from "@/features/catalogue/filters/catalogue-filters";
+  import {
+    boundsFor,
+    FLIGHTS,
+    FLYING_MACHINE,
+  } from "@/features/catalogue/filters/catalogue-filters";
   import FilterPill from "./FilterPill.svelte";
   import type { ListingFilters } from "./listing-filters.svelte";
   import MoreFilters from "./MoreFilters.svelte";
   import PickRow from "./PickRow.svelte";
   import RestrictionRow from "./RestrictionRow.svelte";
 
-  /** Only movements that fit the movement row count towards the directions a machine can fly in. */
+  /** Only movements within the speed, push limit and pinhole bounds count towards the directions. */
   type Props = { bar: ListingFilters };
   let { bar }: Props = $props();
   const labels = {
     speed: m.buildSpeed,
     push_limit: m.buildPushLimit,
     pinhole_size: m.buildPinholeSize,
+    piston_count: m.buildPistons,
   };
 </script>
 
@@ -32,8 +37,8 @@
     disabled: !bar.pending && !(bar.choices.flights ?? []).includes(flight),
   }))}
 />
-<FilterRow label={m.recordsFilterMovement()}>
-  {#each MOVEMENT as field (field)}
+<FilterRow label={m.recordsFilterMeasurements()}>
+  {#each FLYING_MACHINE as field (field)}
     <FilterPill
       {bar}
       fields={boundsFor([field])}
@@ -46,5 +51,9 @@
     </FilterPill>
   {/each}
 </FilterRow>
-<RestrictionRow {bar} types={["component", "miscellaneous"]} popular={["slimeless", "push-only"]} />
+<RestrictionRow
+  {bar}
+  types={["component", "miscellaneous"]}
+  popular={["slimeless", "push-only", ...(bar.builds ? ["no-redstone-blocks"] : [])]}
+/>
 <FilterRow><MoreFilters {bar} /></FilterRow>

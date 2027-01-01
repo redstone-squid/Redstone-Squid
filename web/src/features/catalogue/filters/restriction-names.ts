@@ -56,6 +56,7 @@ const POPULAR: {
   { slug: "full-floor-hipster", kind: "wiring-placement", name: m.recordsHipster },
   { slug: "slimeless", kind: "component", name: m.recordsNoSlimeOrHoney },
   { slug: "push-only", kind: "component", name: m.recordsPushOnly },
+  { slug: "no-redstone-blocks", kind: "component", name: m.recordsNoRedstoneBlocks },
   { slug: "no-entities", kind: "component", name: m.recordsNoEntities },
 ];
 

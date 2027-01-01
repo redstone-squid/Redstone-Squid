@@ -77,14 +77,14 @@ const EXTENDER_TIMINGS = [
   "extension_reset_time",
   "retraction_reset_time",
 ] as const;
-/** What a flying machine's movements must fit to count. */
-export const MOVEMENT = ["speed", "push_limit", "pinhole_size"] as const;
+/** What a flying machine has measured. A movement must fit the first three to count. */
+export const FLYING_MACHINE = ["speed", "push_limit", "pinhole_size", "piston_count"] as const;
 const MEASUREMENTS = [
   "length",
   ...SIZE,
   ...ENTRANCE_TIMINGS,
   ...EXTENDER_TIMINGS,
-  ...MOVEMENT,
+  ...FLYING_MACHINE,
 ] as const satisfies readonly MeasurementRange["measurement"][];
 export type Measurement = (typeof MEASUREMENTS)[number];
 type Bound = `${Measurement}_${"min" | "max"}`;
@@ -102,7 +102,7 @@ const KIND_FILTERS: Record<(typeof BUILD_KINDS)[number], KindFilters> = {
   door: { fields: ["opening", "door_type", "pattern"], main: [], timings: ENTRANCE_TIMINGS },
   entrance: { fields: ["opening", "pattern"], main: [], timings: ENTRANCE_TIMINGS },
   extender: { fields: ["direction", "pattern"], main: ["length"], timings: EXTENDER_TIMINGS },
-  flying_machine: { fields: ["flight"], main: MOVEMENT, timings: [] },
+  flying_machine: { fields: ["flight"], main: FLYING_MACHINE, timings: [] },
   utility: { fields: ["pattern"], main: [], timings: [] },
 };
 /** What a listing of `kind` can filter by, besides what every kind has. Null lists every kind. */
@@ -148,7 +148,7 @@ export const NO_KIND_FILTERS = pick(NO_FILTERS, [
   "flight",
   "restriction",
   "restriction_match",
-  ...boundsFor(["length", ...MOVEMENT]),
+  ...boundsFor(["length", ...FLYING_MACHINE]),
 ]);
 
 function repeatedIds(params: URLSearchParams, key: string): readonly string[] {

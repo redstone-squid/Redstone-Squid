@@ -2,6 +2,8 @@
   import type { Snippet } from "svelte";
   import type { BuildDetail } from "@/generated/types.gen";
   import { durationText, timeUnit } from "@/locales/durations";
+  import { formatNumber } from "@/locales/format";
+  import { getLocale } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import { speedText, stepText } from "@/locales/movements";
   import { recordFactLabel } from "@/locales/vocabulary.gen";
@@ -204,9 +206,19 @@
       ),
     ];
   });
+  const pistons = $derived("piston_count" in details ? details.piston_count : null);
   const headline = $derived(
     [
       ...flight,
+      ...(pistons === null
+        ? []
+        : [
+            {
+              key: "piston_count",
+              label: m.buildPistons(),
+              value: formatNumber(getLocale(), pistons),
+            },
+          ]),
       ...timings,
       ...(dimensions === null ? [] : [dimensions]),
       ...(volume === null

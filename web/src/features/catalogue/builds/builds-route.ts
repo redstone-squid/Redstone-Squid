@@ -25,6 +25,7 @@ const SORTS = {
   fastest_extension: "fastest_extension",
   fastest_flight: "fastest_flight",
   smallest_pinhole: "smallest_pinhole",
+  fewest_pistons: "fewest_pistons",
   title: "title",
 } as const satisfies Record<string, BuildListSort>;
 const SORT_NAMES = invert(SORTS);
@@ -35,7 +36,7 @@ const KIND_SORTS: Partial<Record<BuildKind, readonly BuildSort[]>> = {
   door: ["fastest_open", "fastest_close"],
   entrance: ["fastest_open", "fastest_close"],
   extender: ["longest_extension", "fastest_extension"],
-  flying_machine: ["fastest_flight", "smallest_pinhole"],
+  flying_machine: ["fastest_flight", "smallest_pinhole", "fewest_pistons"],
 };
 const OWN_SORTS = new Set(Object.values(KIND_SORTS).flat());
 
