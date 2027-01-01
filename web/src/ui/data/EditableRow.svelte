@@ -9,7 +9,8 @@
   /**
    * A fact in an `EditableList`. Clicking anywhere on it opens `editor` in its place; its check
    * button, or Enter in a single-line box, closes it again. `changed` highlights an edit that
-   * isn't saved yet.
+   * isn't saved yet, and `compared` a difference from an earlier version. `action` is a second
+   * button, such as commenting on the fact.
    */
   type Props = {
     label: string;
@@ -17,6 +18,8 @@
     doneLabel: string;
     open: boolean;
     changed?: boolean;
+    compared?: boolean;
+    action?: Snippet;
     disabled?: boolean;
     ontoggle: (open: boolean) => void;
     editor: Snippet;
@@ -28,6 +31,8 @@
     doneLabel,
     open,
     changed = false,
+    compared = false,
+    action,
     disabled = false,
     ontoggle,
     editor,
@@ -63,7 +68,9 @@
   bind:this={row}
   class={cn(
     "relative flex items-start gap-2 py-1 ps-3 pe-1 first:rounded-t-md last:rounded-b-md",
-    changed ? "forced-highlight bg-warning-soft" : !open && "hover:bg-surface-muted",
+    changed || compared
+      ? cn("forced-highlight", changed ? "bg-warning-soft" : "bg-info-soft")
+      : !open && "hover:bg-surface-muted",
   )}
 >
   {#if open}
@@ -93,6 +100,7 @@
         label={editLabel}
         onclick={() => void toggle(true)}
       />
+      {#if action}<div class="relative">{@render action()}</div>{/if}
     </dd>
   {/if}
 </div>

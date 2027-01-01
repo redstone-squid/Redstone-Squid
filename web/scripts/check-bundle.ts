@@ -77,7 +77,7 @@ const budgets: EntryBudget[] = [
   {
     entries: ["src/workbench/stories/SubmissionReviewPreview.svelte"],
     label: "Design workbench: submission review preview",
-    initialKiB: 230,
+    initialKiB: 235,
     completeKiB: 275,
   },
   {
@@ -312,6 +312,13 @@ const budgets: EntryBudget[] = [
     label: "Submission review",
     initialKiB: 300,
     completeKiB: 340,
+  },
+  {
+    // Picks the version to compare with. The comparison is rendered before this loads when idle.
+    entries: [],
+    deferredEntries: ["src/features/submissions/VersionChanges.svelte"],
+    label: "Submission versions",
+    ...interactiveBudget,
   },
   {
     // Fetches a submission's records after its page opens.

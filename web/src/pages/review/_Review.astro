@@ -9,7 +9,10 @@ import SubmissionConversation from "@/features/submissions/SubmissionConversatio
 import SubmissionEditor from "@/features/submissions/SubmissionEditor.svelte";
 import Media from "@/pages/submissions/_Media.astro";
 import Submission from "@/pages/submissions/_Submission.astro";
+import VersionChanges from "@/features/submissions/VersionChanges.svelte";
+import * as m from "@/locales/messages.gen";
 import Layout from "@/ui/layout/Layout.svelte";
+import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
 
 // A submission in the review queue, with what staff can do about it in a bar at the bottom. A
 // new build they can edit shows its facts to change in place.
@@ -49,12 +52,19 @@ const build = detail.build;
     <BuildPredecessor slot="predecessor" {build} />
     <Media slot="media" {build} />
     <PendingRecords slot="records" client:load url={recordsUrl} />
-    <SubmissionConversation slot="conversation" readOnly {detail} />
   </SubmissionEditor>
 ) : (
   <Layout pattern="stack" gap="lg">
-    <Submission {page} />
-    <SubmissionConversation readOnly {detail} />
+    <SplitLayout sidebarLabel={m.conversationTitle()} side="end" wide collapse="follow">
+      <SubmissionConversation slot="sidebar" {detail} failure={failure.conversation} />
+      <Layout pattern="stack" gap="lg">
+        <VersionChanges
+          client:idle
+          detail={{ conversation: detail.conversation, fields: detail.fields }}
+        />
+        <Submission {page} />
+      </Layout>
+    </SplitLayout>
     <DecisionBar {detail} {vote} {failure} />
   </Layout>
 )}

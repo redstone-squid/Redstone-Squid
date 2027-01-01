@@ -61,8 +61,8 @@
         ? "@5xl:grid-cols-2 @5xl:gap-8"
         : wide
           ? side === "start"
-            ? "@5xl:grid-cols-[var(--container-sidebar-wide)_minmax(0,1fr)] @5xl:gap-8"
-            : "@5xl:grid-cols-[minmax(0,1fr)_var(--container-sidebar-wide)] @5xl:gap-8"
+            ? "@5xl:grid-cols-[var(--container-sidebar-wide)_minmax(0,1fr)] @5xl:gap-6"
+            : "@5xl:grid-cols-[minmax(0,1fr)_var(--container-sidebar-wide)] @5xl:gap-6"
           : side === "start"
             ? "@3xl:grid-cols-[var(--container-sidebar)_minmax(0,1fr)] @3xl:gap-8"
             : "@3xl:grid-cols-[minmax(0,1fr)_var(--container-sidebar)] @3xl:gap-8",

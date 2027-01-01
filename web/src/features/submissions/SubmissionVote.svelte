@@ -5,13 +5,13 @@
   import { votePart } from "./status";
   import VotePanel from "./VotePanel.svelte";
 
-  /** The vote beside a submission. Renders nothing for a viewer with no part in it. */
+  /** The vote beside a submission, whose ballot is in the page's bar. Renders nothing for a viewer with no part in it. */
   type Props = { detail: SubmissionView; vote: VoteSessionDetail | null };
   let { detail, vote }: Props = $props();
 </script>
 
 {#if votePart(vote).shown}
   <Section title={m.submissionVoteTitle()} panel>
-    <VotePanel {detail} {vote} />
+    <VotePanel {detail} {vote} ballot={false} />
   </Section>
 {/if}

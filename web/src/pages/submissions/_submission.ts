@@ -147,6 +147,7 @@ async function answer(
   if (form.text("action") === "converse") {
     const kind = form.text("kind") === "note" ? "note" : "message";
     const signed = form.text("signed") === "true";
+    const field = form.optional("field");
     try {
       await load(
         submissionsConverse({
@@ -156,6 +157,7 @@ async function answer(
           body: {
             kind,
             body: form.text("body"),
+            field,
             signed_as_staff: kind === "message" && signed,
           },
         }),
@@ -168,6 +170,7 @@ async function answer(
         kind,
         signed,
         text: form.text("body"),
+        field: field ?? "",
       };
       return error;
     }

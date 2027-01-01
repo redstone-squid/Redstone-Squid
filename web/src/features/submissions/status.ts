@@ -23,6 +23,9 @@ const FIELD_LABELS: Record<string, () => string> = {
   closing_time: m.buildClosing,
   visible_opening_time: m.buildVisibleOpening,
   visible_closing_time: m.buildVisibleClosing,
+  media: m.versionMedia,
+  schematics: m.versionSchematics,
+  draft_files: m.versionFiles,
   extension_time: m.buildExtension,
   retraction_time: m.buildRetraction,
   extension_reset_time: () => recordFactLabel("extension_reset"),
@@ -32,10 +35,11 @@ const FIELD_LABELS: Record<string, () => string> = {
   completion_date: () => recordFactLabel("completion_at"),
 };
 
-/** A submitted field's label; fields this site does not know read as words. */
-function fieldLabel(key: string): string {
+/** A submitted field's label, else what the form calls it; other fields read as words. */
+export function fieldLabel(key: string, formLabel?: string): string {
   const known = FIELD_LABELS[key];
   if (known) return known();
+  if (formLabel !== undefined) return formLabel;
   const words = key.replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
@@ -112,7 +116,10 @@ export function factRows(
   });
 }
 
-export function changeRows(changes: SubmissionChange[]) {
+export function changeRows(
+  changes: SubmissionChange[],
+  label: (field: string) => string = (field) => fieldLabel(field),
+) {
   function shown(key: string, value: unknown): string | null {
     const text = display(key, value);
     if (text !== null) return text;
@@ -132,13 +139,13 @@ export function changeRows(changes: SubmissionChange[]) {
     const was = shown(field, before);
     const now = shown(field, after);
     return {
-      label: fieldLabel(field),
+      label: label(field),
       before: was,
       after: now,
       kind:
-        was === null
+        was === null && now !== null
           ? ("added" as const)
-          : now === null
+          : was !== null && now === null
             ? ("removed" as const)
             : ("changed" as const),
     };
@@ -178,5 +185,11 @@ export type SubmissionFailure = {
     reasons: string[];
     text: string;
   };
-  conversation?: { message: string; kind: "note" | "message"; signed: boolean; text: string };
+  conversation?: {
+    message: string;
+    kind: "note" | "message";
+    signed: boolean;
+    text: string;
+    field: string;
+  };
 };

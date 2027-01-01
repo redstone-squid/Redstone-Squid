@@ -2103,11 +2103,63 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
           { code: "other", uses: ["reject", "request_changes", "take_down"], fields: false },
         ],
         conversation: {
-          awaiting: null,
-          entries: [],
+          awaiting: "staff",
           notes: true,
           as_staff: true,
+          versions: [
+            {
+              number: 1,
+              created_at: week,
+              author: { name: "Builder", account_id: "fixture-builder" },
+              since: [
+                { field: "dimensions", before: [9, 7, 5], after: [9, 7, 4] },
+                { field: "media", before: null, after: null },
+              ],
+            },
+            {
+              number: 2,
+              created_at: week,
+              author: { name: "Moderator", account_id: "fixture-moderator" },
+              since: [],
+            },
+          ],
+          entries: [
+            {
+              id: 1,
+              kind: "note",
+              created_at: week,
+              author: { name: "Moderator", account_id: "fixture-moderator" },
+              from_staff: true,
+              signed_as_staff: false,
+              event: null,
+              body: "The video shows one block less.",
+              reasons: [],
+              revision: null,
+              field: "capture_width",
+              version: 1,
+            },
+            {
+              id: 2,
+              kind: "event",
+              created_at: week,
+              author: { name: "Moderator", account_id: "fixture-moderator" },
+              from_staff: true,
+              signed_as_staff: false,
+              event: "edited",
+              body: null,
+              reasons: [],
+              revision: detail.revision,
+              version: 2,
+              changes: [{ field: "dimensions", before: [9, 7, 5], after: [9, 7, 4] }],
+            },
+          ],
         },
+        fields: [
+          { id: "capture_width", label: "Width" },
+          { id: "capture_height", label: "Height" },
+          { id: "description", label: "Description" },
+          { id: "links", label: "Links" },
+        ],
       } satisfies SubmissionView);
     }
     case "/v1/submissions/00000000-0000-4000-8000-000000000032": {

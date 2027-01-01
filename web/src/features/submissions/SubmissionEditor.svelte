@@ -14,27 +14,30 @@
   import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
-  import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
+  import ChangeList from "./ChangeList.svelte";
   import DecisionBar from "./DecisionBar.svelte";
   import DraftAttachments from "./DraftAttachments.svelte";
   import DraftCategory from "./DraftCategory.svelte";
   import DraftChecklist from "./DraftChecklist.svelte";
-  import { draftFacts } from "./draft-facts";
+  import { draftFacts, type Fact } from "./draft-facts";
   import DraftFacts from "./DraftFacts.svelte";
   import type { OptionSets } from "./draft-form";
   import { formCards } from "./draft-layout";
   import { DraftSession, type DraftFiles } from "./draft-session.svelte";
   import EditSchematics from "./EditSchematics.svelte";
   import type { EditTarget } from "./edit-target";
-  import { changeRows, type SubmissionFailure } from "./status";
+  import { changesField, comparedVersion, reviewChanges, sameFact } from "./review-versions";
+  import type { SubmissionFailure } from "./status";
+  import SubmissionConversation from "./SubmissionConversation.svelte";
+  import VersionSelect from "./VersionSelect.svelte";
 
   /**
    * A new build under review, for staff who can edit it: its files, every fact in the form, the
-   * records it would take and the decision on it. Facts open in place with the draft editor's own
+   * records it would take, its timeline and the decision on it. Facts open in place with the draft editor's own
    * controls. Nothing changes until it is saved, and saving sends all the edits together; until
    * then this tab keeps them. An upload has to be stored first, so it makes them a saved draft.
    *
@@ -62,7 +65,6 @@
     predecessor?: Snippet;
     media?: Snippet;
     records?: Snippet;
-    conversation?: Snippet;
   };
   let {
     baseUrl,
@@ -84,7 +86,6 @@
     predecessor,
     media,
     records,
-    conversation,
   }: Props = $props();
 
   const api = untrack(() => new BrowserApi(baseUrl));
@@ -134,7 +135,28 @@
 
   const diff = $derived(session.diff);
   const dirty = $derived(diff.length > 0 || session.answers.unsaved.size > 0);
-  const since = $derived(changeRows(detail.changes ?? []));
+
+  const versions = $derived(detail.conversation?.versions ?? []);
+  let compared = $state(untrack(() => comparedVersion(detail) ?? 0));
+  const since = $derived(versions[compared - 1]?.since ?? []);
+  /** Changes no fact above shows, such as to files. */
+  const elsewhere = $derived(
+    since.filter(
+      (change) =>
+        !facts.some((fact) => fact.fields.some((field) => changesField(change, field.id))),
+    ),
+  );
+  let timeline = $state<SubmissionConversation>();
+  const comment = {
+    count: (fact: Fact) =>
+      detail.conversation?.entries.filter(({ field }) =>
+        fact.fields.some(({ id }) => field != null && sameFact(id, field)),
+      ).length ?? 0,
+    write: (fact: Fact) => {
+      const [field] = fact.fields;
+      if (field) timeline?.write(field.id);
+    },
+  };
   async function save(thenApprove: boolean) {
     approving = thenApprove;
     await actions.submit();
@@ -197,73 +219,66 @@
       </Layout>
     {/snippet}
   </PageHeader>
-  {#if since.length > 0}
-    <Notice title={m.reviewEditedSince()}>
-      <Text
-        >{formatList(
-          since.map(({ label, before, after }) =>
-            m.reviewEditedField({
-              field: label,
-              before: before ?? m.draftFactEmpty(),
-              after: after ?? m.draftFactEmpty(),
-            }),
-          ),
-        )}</Text
-      >
-    </Notice>
-  {/if}
   {@render predecessor?.()}
-  <SplitLayout sidebarLabel={m.submissionReviewFacts()} side="end" even="early" collapse="follow">
+  <SplitLayout sidebarLabel={m.conversationTitle()} side="end" wide collapse="follow">
     {#snippet sidebar()}
-      <Layout pattern="stack" gap="lg">
-        <DraftFacts {session} {baseUrl} facts={beside} />
-        {@render records?.()}
-      </Layout>
+      <SubmissionConversation bind:this={timeline} {detail} failure={failure?.conversation} />
     {/snippet}
-    <Layout pattern="stack" gap="lg">
-      {@render media?.()}
-      <Layout pattern="cluster">
-        <Button
-          size="sm"
-          icon={Images}
-          aria-expanded={filesShown}
-          onclick={() => {
-            filesOpened = true;
-            filesShown = !filesShown;
-          }}>{filesShown ? m.reviewFilesDone() : m.reviewFilesEdit()}</Button
-        >
+    <SplitLayout sidebarLabel={m.submissionReviewFacts()} side="end" even="early" collapse="follow">
+      {#snippet sidebar()}
+        <Layout pattern="stack" gap="lg">
+          {#if versions.length > 1}
+            <VersionSelect latest={versions.length} bind:value={compared} />
+          {/if}
+          {#if elsewhere.length > 0}<ChangeList rows={reviewChanges(elsewhere, detail)} />{/if}
+          <DraftFacts {session} {baseUrl} facts={beside} {since} {comment} />
+          {@render records?.()}
+        </Layout>
+      {/snippet}
+      <Layout pattern="stack" gap="lg">
+        {@render media?.()}
+        <Layout pattern="cluster">
+          <Button
+            size="sm"
+            icon={Images}
+            aria-expanded={filesShown}
+            onclick={() => {
+              filesOpened = true;
+              filesShown = !filesShown;
+            }}>{filesShown ? m.reviewFilesDone() : m.reviewFilesEdit()}</Button
+          >
+        </Layout>
+        {#if filesOpened && changes}
+          <div hidden={!filesShown}>
+            <Section title={m.draftFilesTitle()} panel>
+              <EditSchematics
+                {changes}
+                adding={(session.additions?.schematics.length ?? 0) > 0}
+                owner
+                disabled={session.readonly}
+              />
+              <DraftAttachments
+                bind:this={session.attachments}
+                published={changes.media.map((item) => ({ ...item, removable: true }))}
+                onpublished={(id) => changes.toggleMedia(id)}
+                {baseUrl}
+                draftId={session.draftId}
+                save={() => sync.save()}
+                editable={!session.readonly}
+                schematics={files.schematics}
+                media={files.media}
+                describe={(suggestion, review) => suggestions.describe(suggestion, review)}
+                onapply={(items) => suggestions.apply(items)}
+                onmeasured={(items) => suggestions.fill(items)}
+                onfiles={() => void sync.refresh().catch(() => undefined)}
+              />
+            </Section>
+          </div>
+        {/if}
+        <DraftFacts {session} {baseUrl} facts={prose} {since} {comment} />
       </Layout>
-      {#if filesOpened && changes}
-        <div hidden={!filesShown}>
-          <Section title={m.draftFilesTitle()} panel>
-            <EditSchematics
-              {changes}
-              adding={(session.additions?.schematics.length ?? 0) > 0}
-              owner
-              disabled={session.readonly}
-            />
-            <DraftAttachments
-              bind:this={session.attachments}
-              published={changes.media.map((item) => ({ ...item, removable: true }))}
-              onpublished={(id) => changes.toggleMedia(id)}
-              {baseUrl}
-              draftId={session.draftId}
-              save={() => sync.save()}
-              editable={!session.readonly}
-              schematics={files.schematics}
-              media={files.media}
-              describe={(suggestion, review) => suggestions.describe(suggestion, review)}
-              onapply={(items) => suggestions.apply(items)}
-              onmeasured={(items) => suggestions.fill(items)}
-              onfiles={() => void sync.refresh().catch(() => undefined)}
-            />
-          </Section>
-        </div>
-      {/if}
-      <DraftFacts {session} {baseUrl} facts={prose} />
-    </Layout>
+    </SplitLayout>
   </SplitLayout>
-  {@render conversation?.()}
   <DraftChecklist
     viewer={draft.viewer}
     mode={edit.mode}

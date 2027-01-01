@@ -7,6 +7,7 @@ import { statusLabel, voteResultLabel } from "@/locales/review";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import SubmissionLayout from "@/features/submissions/SubmissionLayout.svelte";
+import VersionChanges from "@/features/submissions/VersionChanges.svelte";
 import Submission from "./_Submission.astro";
 import Notice from "@/ui/feedback/Notice.svelte";
 import Link from "@/ui/content/Link.svelte";
@@ -57,6 +58,12 @@ const parent = detail.as_voter
     </Notice>
   )}
   <SubmissionLayout {detail} {vote} {historical} failure={page.failure}>
+    {!historical && (
+      <VersionChanges
+        client:idle
+        detail={{ conversation: detail.conversation, fields: detail.fields }}
+      />
+    )}
     <Submission {page} {parent} />
   </SubmissionLayout>
 </CatalogueLayout>

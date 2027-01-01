@@ -24,6 +24,7 @@
   const revising = $derived(
     row.status === "changes_requested" &&
       detail.conversation != null &&
+      detail.conversation.can_write !== false &&
       !detail.conversation.as_staff,
   );
   const feedback = $derived(

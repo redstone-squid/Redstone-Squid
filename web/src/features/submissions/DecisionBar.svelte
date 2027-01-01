@@ -1,6 +1,5 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
-  import MessageSquare from "@lucide/svelte/icons/message-square";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import Vote from "@lucide/svelte/icons/vote";
   import X from "@lucide/svelte/icons/x";
@@ -16,14 +15,13 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import Popover from "@/ui/overlays/Popover.svelte";
   import StickyBar from "@/ui/patterns/StickyBar.svelte";
-  import MessageForm from "./MessageForm.svelte";
   import { votePart, type SubmissionFailure } from "./status";
   import VotePanel from "./VotePanel.svelte";
 
   /**
-   * What staff can do about a submission, always in view: see the vote and cast theirs, write a
-   * note or message, and approve it, send it back or reject it. The last two ask why first. Its
-   * forms post to the current page and work without JavaScript.
+   * What staff can do about a submission, always in view: see the vote and cast theirs,
+   * and approve it, send it back or reject it. The last two ask why first. Its forms post to the
+   * current page and work without JavaScript. Renders nothing when there is nothing to do.
    *
    * `unsaved` takes the decision's place while the page has edits to save, since a decision is
    * on the saved build. `approve` binds the approval form, to send it from script.
@@ -50,6 +48,13 @@
   }: Props = $props();
   type Decision = "request_changes" | "reject";
   const refused = $derived(failure?.decision);
+  const shown = $derived(
+    detail.can_approve === true ||
+      detail.can_reject === true ||
+      unsaved !== undefined ||
+      refused !== undefined ||
+      votePart(vote).shown,
+  );
   const tally = $derived(
     vote?.tallies
       ? m.submissionTally({ up: vote.tallies.upvotes, down: vote.tallies.downvotes })
@@ -102,14 +107,6 @@
       <VotePanel {detail} {vote} />
     </Popover>
   {/if}
-  {#if detail.conversation}
-    <Popover
-      panel
-      trigger={{ label: m.conversationWrite(), icon: MessageSquare, variant: "quiet" }}
-    >
-      <MessageForm {detail} failure={failure?.conversation} />
-    </Popover>
-  {/if}
 {/snippet}
 
 {#snippet decide()}
@@ -143,17 +140,16 @@
   >
 {/snippet}
 
-<StickyBar side="bottom" start={about} end={decision}>
-  {#snippet above()}
-    {#if refused}<Notice tone="danger" role="alert">{refused.message}</Notice>{/if}
-    {#if failure?.conversation}<Notice tone="danger" role="alert"
-        >{failure.conversation.message}</Notice
-      >{/if}
-    {#if edits !== undefined}
-      <Text as="p" size="sm" weight="semibold">{m.reviewUnsaved({ edits })}</Text>
-    {/if}
-    {#if detail.can_approve === true && detail.submission.kind === "edit"}
-      <Text size="sm" tone="muted">{m.submissionDecideEditHint()}</Text>
-    {/if}
-  {/snippet}
-</StickyBar>
+{#if shown}
+  <StickyBar side="bottom" start={about} end={decision}>
+    {#snippet above()}
+      {#if refused}<Notice tone="danger" role="alert">{refused.message}</Notice>{/if}
+      {#if edits !== undefined}
+        <Text as="p" size="sm" weight="semibold">{m.reviewUnsaved({ edits })}</Text>
+      {/if}
+      {#if detail.can_approve === true && detail.submission.kind === "edit"}
+        <Text size="sm" tone="muted">{m.submissionDecideEditHint()}</Text>
+      {/if}
+    {/snippet}
+  </StickyBar>
+{/if}

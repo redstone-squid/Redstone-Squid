@@ -60,26 +60,35 @@ it("reads an edit's changes as diff rows, formatting links and version ranges", 
   ]);
 });
 
-it("puts a refused message back as it was written, still addressed to the submitter", () => {
+it("puts a refused message back as it was written, still about the same fact", () => {
   const { detail } = submissionScenarios().reviewer;
   render(SubmissionConversation, {
     detail,
-    failure: { message: "Too long", kind: "message", signed: true, text: "Please add a video" },
+    failure: {
+      message: "Too long",
+      kind: "message",
+      signed: true,
+      text: "Please add a video",
+      field: "links",
+    },
   });
   expect(screen.getByRole("alert")).toHaveTextContent("Too long");
   expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("Please add a video");
-  expect(screen.getByRole("radio", { name: /Reply to the submitter/ })).toBeChecked();
+  expect(screen.getByRole("combobox", { name: "About" })).toHaveValue("links");
   expect(screen.getByRole("checkbox", { name: /Sign as Staff/ })).toBeChecked();
 });
 
 it("says who did what in a review, with the fields a reason points at", () => {
   const { detail } = submissionScenarios().reviewer;
   render(SubmissionConversation, { detail, readOnly: true });
-  const said = screen.getByRole("list", { name: "Conversation" });
-  expect(said).toHaveTextContent("Moderator asked for changes");
+  const said = screen.getByRole("list", { name: "Timeline" });
+  expect(said).toHaveTextContent("Moderator (staff) asked for changes");
   expect(within(said).getByText(/Missing evidence.*Fields: Links/)).toBeVisible();
+  // The edit says what it changed, and a comment made before it shows both values.
+  expect(said).toHaveTextContent("Moderator (staff) edited it: version 2");
+  expect(said).toHaveTextContent(/About Build dimensions.*changed since:\s*9 × 7 × 5\s*9 × 7 × 4/);
   // A note must stand out from a message, which the submitter can read.
-  expect(said).toHaveTextContent("Moderator left a note");
+  expect(said).toHaveTextContent("Moderator (staff) left a note");
   expect(within(said).getAllByText("Staff only")).toHaveLength(1);
   expect(screen.queryByRole("textbox")).toBeNull();
 });

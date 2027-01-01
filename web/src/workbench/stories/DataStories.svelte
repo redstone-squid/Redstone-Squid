@@ -5,6 +5,7 @@
   import Button from "@/ui/actions/Button.svelte";
   import Avatar from "@/ui/data/Avatar.svelte";
   import Card from "@/ui/data/Card.svelte";
+  import ChangeList from "@/ui/data/ChangeList.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
   import Diff from "@/ui/data/Diff.svelte";
   import Disclosure from "@/ui/data/Disclosure.svelte";
@@ -294,6 +295,17 @@
 
 <Story name="ListItem" source="data/ListItem" description={m.storyListItemDescription()}>
   <Text size="sm" tone="muted">{m.storyShownAboveUnreadLeadingMetaTrailingAndCompact()}</Text>
+</Story>
+
+<Story name="ChangeList" source="data/ChangeList" description={m.storyChangeListDescription()}>
+  <ChangeList
+    rows={[
+      { label: m.buildDimensions(), before: "9 × 7 × 5", after: "9 × 7 × 4" },
+      { label: m.storyVersion(), before: m.storyJava1214(), after: null },
+      { label: m.storyCreator(), before: null, after: null },
+    ]}
+    labels={{ changed: m.submissionDiffChanged(), removed: m.submissionDiffRemoved() }}
+  />
 </Story>
 
 <Story name="Timeline" source="data/Timeline">

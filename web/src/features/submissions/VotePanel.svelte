@@ -1,36 +1,25 @@
 <script lang="ts">
-  import ThumbsDown from "@lucide/svelte/icons/thumbs-down";
-  import ThumbsUp from "@lucide/svelte/icons/thumbs-up";
   import type { SubmissionView, VoteSessionDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { decisionReasonLabel } from "@/locales/vocabulary.gen";
-  import Button from "@/ui/actions/Button.svelte";
   import BulletList from "@/ui/content/BulletList.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import Progress from "@/ui/feedback/Progress.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
-  import { votePart } from "./status";
+  import VoteButtons from "./VoteButtons.svelte";
 
   /**
    * The vote on a submission as far as the viewer may see it: its score, why voters denied it,
-   * and their ballot, which posts to the current page.
+   * and their ballot unless the page shows it elsewhere.
    */
-  type Props = { detail: SubmissionView; vote: VoteSessionDetail | null };
-  let { detail, vote }: Props = $props();
-  const choices: Record<
-    string,
-    { label: () => string; icon: typeof ThumbsUp; chosen: "success" | "danger" }
-  > = {
-    up: { label: m.submissionApprove, icon: ThumbsUp, chosen: "success" },
-    down: { label: m.submissionReject, icon: ThumbsDown, chosen: "danger" },
-  };
+  type Props = { detail: SubmissionView; vote: VoteSessionDetail | null; ballot?: boolean };
+  let { detail, vote, ballot = true }: Props = $props();
   const reasons = $derived(
     Object.entries(vote?.denial_reasons ?? {}).map(([code, count]) =>
       m.submissionVoteReason({ reason: decisionReasonLabel(code) ?? code, count }),
     ),
   );
-  const { banned } = $derived(votePart(vote));
 </script>
 
 <Layout pattern="stack" gap="md">
@@ -66,35 +55,5 @@
   {#if vote?.awaits_staff}
     <Notice tone="warning">{m.submissionAwaitsStaff()}</Notice>
   {/if}
-  {#if vote?.viewer?.eligible === true}
-    <form method="post" data-hotkey-focus="v" data-hotkey-label={m.shortcutsVote()}>
-      <input type="hidden" name="submission_id" value={detail.submission.id} />
-      <input type="hidden" name="vote_session_id" value={vote.id} />
-      <Layout pattern="cluster" gap="xs">
-        {#each vote.options as option (option.id)}
-          {@const choice = choices[option.choice]}
-          <Button
-            type="submit"
-            size="sm"
-            name="option"
-            value={option.id}
-            icon={choice?.icon}
-            variant={vote.own_selection?.option_ids.includes(option.id)
-              ? choice?.chosen
-              : "secondary"}
-            aria-pressed={vote.own_selection?.option_ids.includes(option.id) ?? false}
-          >
-            {option.label ?? choice?.label() ?? option.id}
-          </Button>
-        {/each}
-        {#if vote.own_selection}
-          <Button type="submit" size="sm" name="option" value="" variant="quiet">
-            {m.submissionWithdraw()}
-          </Button>
-        {/if}
-      </Layout>
-    </form>
-  {:else if banned}
-    <Notice tone="warning">{m.submissionVoteBanned()}</Notice>
-  {/if}
+  {#if ballot}<VoteButtons {detail} {vote} />{/if}
 </Layout>

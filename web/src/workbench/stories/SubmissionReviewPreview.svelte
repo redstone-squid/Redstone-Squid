@@ -8,6 +8,7 @@
   import SubmissionLayout from "@/features/submissions/SubmissionLayout.svelte";
   import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
   import SubmissionStatus from "@/features/submissions/SubmissionStatus.svelte";
+  import VersionChanges from "@/features/submissions/VersionChanges.svelte";
   import type { RecordPreview } from "@/generated/types.gen";
   import type { submissionScenarios } from "@/workbench/submission-fixtures";
   import Story from "./Story.svelte";
@@ -54,9 +55,10 @@
       <SubmissionConversation readOnly detail={review.detail} />
       <DecisionBar detail={review.detail} vote={review.vote} />
     {:else}
-      <SubmissionLayout detail={review.detail} vote={review.vote}
-        >{@render submitted()}</SubmissionLayout
-      >
+      <SubmissionLayout detail={review.detail} vote={review.vote}>
+        <VersionChanges detail={review.detail} />
+        {@render submitted()}
+      </SubmissionLayout>
     {/if}
   </div>
 </Story>
