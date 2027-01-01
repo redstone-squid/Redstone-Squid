@@ -85153,12 +85153,6 @@
           "facing": {
             "type": "integer"
           },
-          "compositions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "blocks": {
             "items": {
               "prefixItems": [
@@ -85176,28 +85170,20 @@
             },
             "type": "array"
           },
-          "hallway_patterns": {
+          "pattern_keys": {
             "items": {
               "type": "string"
             },
-            "type": "array",
-            "default": []
-          },
-          "modifiers": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "default": []
+            "type": "array"
           }
         },
         "type": "object",
         "required": [
           "arrangement",
           "blocks",
-          "compositions",
           "depth",
-          "facing"
+          "facing",
+          "pattern_keys"
         ],
         "title": "PatternMatch"
       },

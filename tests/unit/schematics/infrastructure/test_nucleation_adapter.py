@@ -1,6 +1,7 @@
 # pyright: reportPrivateUsage=false
 """Nucleation adapter contract tests."""
 
+import json
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -9,12 +10,16 @@ from pytest_mock import MockerFixture
 
 pytest.importorskip("nucleation")
 
+import nucleation
+
 from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.video import VideoRenderRequest
-from squid.core.schematics.domain.models import SchematicFormat
+from squid.core.schematics.domain.doors.detection import detect_cycle
+from squid.core.schematics.domain.models import SchematicFormat, Vector3
 from squid.core.schematics.domain.values import VerifiedResourcePack
 from squid.core.schematics.errors import InvalidSchematicError
 from squid.core.schematics.infrastructure import nucleation_adapter
+from squid.core.tags.illustrations import ILLUSTRATED_PATTERNS, REFERENCE_DIRECTORY
 
 
 class RecordingRenderConfig:
@@ -125,3 +130,18 @@ def test_video_failure_preserves_a_bounded_renderer_log(tmp_path: Path, mocker: 
     assert isinstance(diagnostics, str)
     assert len(diagnostics) == 8192
     assert diagnostics.endswith("encoder failed")
+
+
+def reference_blocks(pattern: str, phase: str) -> dict[Vector3, str]:
+    data = (REFERENCE_DIRECTORY / pattern / f"{phase}.schem").read_bytes()
+    blocks = json.loads(nucleation.Schematic.from_data(data).get_non_air_blocks_json())
+    return {(block["x"], block["y"], block["z"]): block["name"] for block in blocks}
+
+
+@pytest.mark.parametrize("pattern", sorted(ILLUSTRATED_PATTERNS))
+def test_reference_schematics_match_their_own_pattern(pattern: str) -> None:
+    opened, closed = reference_blocks(pattern, "open"), reference_blocks(pattern, "closed")
+    (door,) = detect_cycle(opened, closed, opened, {*opened.values(), *closed.values()}).candidates
+    # The Sand door also has the quartz-like hallway of a Hidden Sand door.
+    assert door.patterns
+    assert all(pattern in match.pattern_keys for match in door.patterns)

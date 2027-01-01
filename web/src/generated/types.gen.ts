@@ -4070,14 +4070,12 @@ export type PatternMatch = {
     arrangement: string;
     depth: number;
     facing: number;
-    compositions: Array<string>;
     blocks: Array<[
         number,
         number,
         number
     ]>;
-    hallway_patterns?: Array<string>;
-    modifiers?: Array<string>;
+    pattern_keys: Array<string>;
 };
 
 /**

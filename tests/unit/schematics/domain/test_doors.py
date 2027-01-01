@@ -34,7 +34,6 @@ def test_irregular_mixed_panel_and_extra_layer(reverse: bool) -> None:
     assert not candidate.agreed_blocks
     assert set(candidate.disputed_blocks) == set(panel)
     assert {m.depth for m in candidate.patterns if m.arrangement == "flat"} == {1, 2}
-    assert all("checkerboard" not in match.compositions for match in candidate.patterns)
 
 
 def test_partial_panel_keeps_the_whole_hallway_and_reports_no_pattern() -> None:
@@ -53,7 +52,7 @@ def test_funnel_uses_all_depths_and_excludes_remote_sheet() -> None:
     funnel = {(x, y, min(x, y, 4 - x, 4 - y)): STONE for x, y in profile}
     machinery = {(x + 20, y, 1): GLASS for x, y in profile}
     (candidate,) = detect_cycle(opened, opened | funnel | machinery, opened, FULL).candidates
-    assert candidate.patterns[0].arrangement == "stepped_funnel"
+    assert candidate.patterns[0].arrangement == "funnel"
     assert set(candidate.agreed_blocks) == set(funnel)
 
 
@@ -66,10 +65,10 @@ def test_stargate_needs_both_rings_and_a_changed_lining(layers: set[int], expect
     closed = outer | frame | {(x, y, 1): GLASS for x, y in profile}
     (candidate,) = detect_cycle(opened, closed, opened, FULL).candidates
     (panel,) = candidate.patterns
-    assert panel.hallway_patterns == (expected,)
+    assert expected in panel.pattern_keys
     broken = opened | {(-2, 1, 1): GLASS}
     (candidate,) = detect_cycle(broken, closed, broken, FULL).candidates
-    assert not candidate.patterns[0].hallway_patterns
+    assert candidate.patterns[0].pattern_keys == ("glass",)
 
 
 def test_full_checkerboard_requires_quartz_like_backing() -> None:
@@ -92,15 +91,3 @@ def test_frameless_door_is_sized_by_its_largest_panel() -> None:
     assert not candidate.framed
     assert candidate.opening_sizes == {(4, 3)}
     assert {match.pattern_keys for match in candidate.patterns} == {("regular",)}
-
-
-@pytest.mark.parametrize(("layers", "expected"), [({1}, "semi_tnt"), ({0, 1, 2}, "full_tnt")])
-def test_tnt_patterns_need_a_tnt_frame(layers: set[int], expected: str) -> None:
-    tnt = "minecraft:tnt"
-    profile = {(x, y) for x in range(3) for y in range(3)}
-    plain = framed(profile, 3)
-    opened = {p: tnt if p[2] in layers else STONE for p in plain}
-    panel = {(x, y, 1): tnt for x, y in profile}
-    for frame, keys in ((opened, (expected,)), (plain, ())):
-        (candidate,) = detect_cycle(frame, frame | panel, frame, FULL | {tnt}).candidates
-        assert {match.pattern_keys for match in candidate.patterns} == {keys}

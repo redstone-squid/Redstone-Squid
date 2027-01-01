@@ -14,15 +14,21 @@ depths as possible placements. Material checks happen after placement.
 
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
-from math import prod
+from dataclasses import dataclass
 
-from squid.core.builds.domain.door_patterns import Cell, Opening, Phase, arrangements, door_compositions
-from squid.core.builds.domain.hallway_patterns import HallwayPatterns, HallwaySlice
-from squid.core.schematics.domain.doors.hallway import AXES, Hallway, PassageAxis, Point, World
+from squid.core.builds.domain.door_patterns import Cell, Opening, Phase, Point
+from squid.core.builds.domain.hallway_patterns import HallwaySlice, HallwayView
+from squid.core.builds.domain.pattern_catalogue import (
+    ARRANGEMENTS,
+    FLAT,
+    HALLWAY_PATTERNS,
+    Arrangement,
+    HallwayPattern,
+    composition_keys,
+    is_regular,
+)
+from squid.core.schematics.domain.doors.hallway import AXES, Hallway, PassageAxis, World
 from squid.core.schematics.domain.values import Vector3
-from squid.core.tags.domain import TagSemanticKind
-from squid.core.tags.official import OFFICIAL_TAGS
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,39 +43,9 @@ class PatternMatch:
     arrangement: str
     depth: int
     facing: int
-    compositions: tuple[str, ...]
     blocks: tuple[Vector3, ...]
-    hallway_patterns: tuple[str, ...] = ()
-    modifiers: tuple[str, ...] = ()
-
-    @property
-    def pattern_keys(self) -> tuple[str, ...]:
-        """Translate a placement into official patterns. Facing alone gives no reference front."""
-        keys = {*self.compositions, *self.modifiers, *self.hallway_patterns}
-        match self.arrangement:
-            case "flat":
-                # Regular is implicit alongside a named composition or modifier.
-                if (
-                    not keys
-                    and self.blocks
-                    and len(self.blocks) == prod(max(axis) - min(axis) + 1 for axis in zip(*self.blocks, strict=True))
-                ):
-                    keys.add("regular")
-            case "layered":
-                pass
-            case "stepped_funnel":
-                keys.add("funnel")
-            case "vertical_bar":
-                keys.update(("vertical", "bar"))
-            case other:
-                keys.add(other)
-        return tuple(
-            sorted(
-                key
-                for key in keys
-                if (tag := OFFICIAL_TAGS.get(key)) and tag.kind is TagSemanticKind.PATTERN and not tag.archived
-            )
-        )
+    pattern_keys: tuple[str, ...]
+    """Official patterns of the whole door. Empty when the arrangement has no name."""
 
 
 def material_of(state: str) -> str:
@@ -88,166 +64,152 @@ def material_of(state: str) -> str:
     return name
 
 
-def arrangement_matches(
-    opening: Opening,
-    origin: Point,
-    hallway: Hallway,
-    depth: int,
-    opened: World,
-    closed: World,
-    occupied_columns: set[Point],
-) -> Iterator[PatternMatch]:
-    """Bind the shared patterns to this slice and inspect both endpoints."""
-    left, bottom = origin
-    axis = AXES[hallway.axis]
+@dataclass(frozen=True, slots=True)
+class DoorSlice:
+    """A cross-section of the hallway that may hold the door, and what was seen there."""
 
-    def position(cell: Cell) -> Vector3:
+    hallway: Hallway
+    depth: int
+    origin: Point
+    section: HallwaySlice
+    opened: World
+    closed: World
+
+    @classmethod
+    def measure(cls, hallway: Hallway, depth: int, outline: set[Point], opened: World, closed: World) -> DoorSlice:
+        """Size the opening here, since a tunnel can narrow along its length."""
+        axis = AXES[hallway.axis]
+        xs, ys = zip(*outline, strict=True)
+        left, bottom = min(xs), min(ys)
+        opening = Opening(
+            max(xs) - left + 1, max(ys) - bottom + 1, frozenset((x - left, y - bottom) for x, y in outline)
+        )
+
+        def material(world: World, point: Point) -> str:
+            return material_of(world.get(axis.position((point[0] + left, point[1] + bottom), depth), ""))
+
+        frame = HallwaySlice.surround(opening.outline)
+        ring = HallwaySlice.surround(frame) - opening.outline
+        floor = [point for point in opening.outline if point[1] == 0 and hallway.axis != 1]
+        section = HallwaySlice(
+            opening,
+            open_lining=frozenset(material(opened, point) for point in frame),
+            closed_lining=frozenset(material(closed, point) for point in frame),
+            open_ring=frozenset(material(opened, point) for point in ring),
+            tracks=frozenset(point[0] for point in floor if material(opened, point) == "rail"),
+        )
+        return cls(hallway, depth, (left, bottom), section, opened, closed)
+
+    @property
+    def axis(self) -> PassageAxis:
+        return AXES[self.hallway.axis]
+
+    @property
+    def opening(self) -> Opening:
+        return self.section.opening
+
+    def position(self, cell: Cell) -> Vector3:
         x, y, z = cell
-        return axis.position((left + x, bottom + y), depth + z)
+        return self.axis.position((self.origin[0] + x, self.origin[1] + y), self.depth + z)
 
-    def observe(phase: Phase, cell: Cell, material: str) -> bool | None:
-        pos = position(cell)
-        if pos not in hallway.interior:
+    def local(self, point: Point) -> Point:
+        return point[0] - self.origin[0], point[1] - self.origin[1]
+
+    def observe(self, phase: Phase, cell: Cell, material: str) -> bool | None:
+        position = self.position(cell)
+        if position not in self.hallway.interior:
             return None
-        world = opened if phase == Phase.OPEN else closed
+        world = self.opened if phase == Phase.OPEN else self.closed
         if material == "air":
-            return pos not in world or (phase == Phase.OPEN and material_of(world[pos]) == "rail")
+            return position not in world or (phase == Phase.OPEN and material_of(world[position]) == "rail")
         if material == "occupied":
             # An arm reaching into the passage moves the door blocks but isn't one.
-            return pos in world and material_of(world[pos]) not in {"rail", "piston_head", "moving_piston"}
-        return material_of(world.get(pos, "")) == material
+            return position in world and material_of(world[position]) not in {"rail", "piston_head", "moving_piston"}
+        return material_of(world.get(position, "")) == material
 
-    center = opening.center
-    clear_center = bool(center) and all((left + x, bottom + y) not in occupied_columns for x, y in center)
-    for name, facing, pattern in arrangements(opening):
+    def materials(self, blocks: Sequence[Vector3]) -> Mapping[str, set[Point]]:
+        """List the columns each material fills, across every layer of the door."""
+        columns: defaultdict[str, set[Point]] = defaultdict(set)
+        for position in blocks:
+            columns[material_of(self.closed[position])].add(self.local(self.axis.face(position)))
+        return columns
+
+    def place(
+        self, arrangement: Arrangement, direction: int, occupied: set[Point]
+    ) -> tuple[tuple[Vector3, ...], bool] | None:
+        """Return the door blocks if the arrangement fits here, and whether an Iris was cut from it."""
+        opening = self.opening
+        pattern = arrangement.facing(direction)
         template = pattern.template_for(opening, {})
+        center = opening.center
         # Only apply Iris when it changes the base shape. Onion and some
         # perforated patterns already have an empty center.
-        iris = clear_center and any(cell[:2] in center for cell in template.door_blocks)
+        iris = bool(center) and center.isdisjoint(occupied) and any(cell[:2] in center for cell in template.door_blocks)
         if iris:
             template = pattern.iris().template_for(opening, {})
             # Cutting the center from a small Funnel leaves one sheet, which is a plain Iris.
-            if name != "flat" and len({z for _, _, z in template.door_blocks}) == 1:
-                continue
-        if template.door_blocks and template.match(observe).supported:
-            occupied = tuple(sorted(position(cell) for cell in template.door_blocks))
-            yield PatternMatch(
-                name,
-                depth,
-                facing,
-                compositions(closed, occupied, axis, opening, origin),
-                occupied,
-                modifiers=("iris",) if iris else (),
-            )
-
-
-def compositions(
-    observed: Mapping[Vector3, str], blocks: Sequence[Vector3], axis: PassageAxis, opening: Opening, origin: Point
-) -> tuple[str, ...]:
-    """Check materials across every layer of the placed door."""
-    columns: defaultdict[str, set[Point]] = defaultdict(set)
-    for position in blocks:
-        across, up = axis.face(position)
-        material = material_of(observed[position])
-        columns[material].add((across - origin[0], up - origin[1]))
-
-    result = []
-    for key, rule in door_compositions(opening):
-        selected = columns.get(rule.material)
-        if not selected:
-            continue
-        if rule.columns is None:
-            if len(columns) == 1:
-                result.append(key)
-        elif (
-            len(columns) == 2
-            and selected <= rule.columns
-            and "quartz_like" in columns
-            and columns["quartz_like"].isdisjoint(rule.columns)
-        ):
-            result.append(key)
-    return tuple(result)
+            if arrangement is not FLAT and len({z for _, _, z in template.door_blocks}) == 1:
+                return None
+        if not template.door_blocks or not template.match(self.observe).supported:
+            return None
+        if arrangement.gaps_stay_open:
+            filled = {cell[:2] for cell in template.door_blocks}
+            if not occupied.isdisjoint(opening.outline - filled):
+                return None
+        return tuple(sorted(self.position(cell) for cell in template.door_blocks)), iris
 
 
 def matches(hallway: Hallway, observed: World, opened: World, closed: World) -> Iterator[PatternMatch]:
-    """Try each occupied depth as the reference sheet of a possible door.
-
-    A tunnel can narrow along its length. Size the template to the opening
-    at the proposed sheet, so a small plug can match where the tunnel narrows.
-    """
+    """Try each occupied depth as the reference sheet of a possible door."""
     axis = AXES[hallway.axis]
     outlines: defaultdict[int, set[Point]] = defaultdict(set)
     for cell in hallway.interior:
         outlines[cell[axis.travel]].add(axis.face(cell))
-
-    layers: dict[int, PatternMatch] = {}
-    openings: dict[int, tuple[Opening, Point]] = {}
-    sections: dict[int, HallwaySlice] = {}
-    for depth, outline in outlines.items():
-        xs, ys = zip(*outline, strict=True)
-        left, bottom = min(xs), min(ys)
-        opening = Opening(
-            max(xs) - left + 1,
-            max(ys) - bottom + 1,
-            frozenset((x - left, y - bottom) for x, y in outline),
-        )
-        openings[depth] = opening, (left, bottom)
-        frame = HallwaySlice.surround(opening.outline)
-        ring = HallwaySlice.surround(frame) - opening.outline
-
-        def lining(
-            world: World, points: frozenset[Point], depth: int = depth, left: int = left, bottom: int = bottom
-        ) -> frozenset[str]:
-            return frozenset(
-                material_of(world.get(axis.position((x + left, y + bottom), depth), "")) for x, y in points
-            )
-
-        tracks = frozenset(
-            x
-            for x, y in opening.outline
-            if y == 0
-            and hallway.axis != 1
-            and material_of(opened.get(axis.position((x + left, bottom), depth), "")) == "rail"
-        )
-        sections[depth] = HallwaySlice(
-            opening, lining(opened, frame), lining(closed, frame), lining(opened, ring), tracks
-        )
-
+    slices = {depth: DoorSlice.measure(hallway, depth, outline, opened, closed) for depth, outline in outlines.items()}
+    sections = tuple(door.section for door in slices.values())
     occupied_columns = {axis.face(pos) for pos, state in observed.items() if material_of(state) != "rail"}
-    profile = HallwayPatterns.measure(list(sections.values()))
+
+    # Each sheet is compared with many arrangements, so look at its surroundings once.
+    surroundings: dict[int, list[HallwayPattern]] = {}
+    layers: dict[int, tuple[tuple[Vector3, ...], bool]] = {}
+
+    def name(
+        door: DoorSlice, arrangement: Arrangement | None, blocks: Sequence[Vector3], iris: bool
+    ) -> tuple[str, ...]:
+        """Combine what every table says about these blocks. A thick door has no arrangement."""
+        materials = door.materials(blocks)
+        flat = arrangement is FLAT
+        keys = composition_keys(materials, door.opening)
+        keys.update(arrangement.keys if arrangement else ())
+        keys.update(entry.key for entry in surroundings[door.depth] if entry.allows(materials, flat=flat))
+        if iris:
+            keys.add("iris")
+        if flat and not keys and is_regular(materials, door.opening):
+            keys.add("regular")
+        return tuple(sorted(keys))
+
     for depth in sorted({cell[axis.travel] for cell in observed}):
-        opening, origin = openings[depth]
-        for match in arrangement_matches(opening, origin, hallway, depth, opened, observed, occupied_columns):
-            # A single layer of a solid door can resemble a perforated
-            # one. Its gaps must stay open along the passage.
-            if match.arrangement in {"sissy_bar", "checkerboard", "onion"}:
-                filled = {axis.face(pos) for pos in match.blocks}
-                if occupied_columns.intersection(outlines[depth] - filled):
+        door = slices[depth]
+        view = HallwayView(door.section, sections)
+        surroundings[depth] = [entry for entry in HALLWAY_PATTERNS if entry.test(view)]
+        occupied = {door.local(point) for point in occupied_columns}
+        for arrangement in ARRANGEMENTS:
+            if not arrangement.applies_to(door.opening):
+                continue
+            for facing in arrangement.facings:
+                if (placed := door.place(arrangement, facing, occupied)) is None:
                     continue
-            if match.arrangement == "flat":
-                layers[depth] = match
-            yield replace(
-                match,
-                hallway_patterns=profile.for_door(
-                    sections[depth], match.compositions, flat=match.arrangement == "flat"
-                ),
-            )
+                blocks, iris = placed
+                if arrangement is FLAT:
+                    layers[depth] = placed
+                yield PatternMatch(arrangement.name, depth, facing, blocks, name(door, arrangement, blocks, iris))
 
     # Grow one plug from each possible front sheet. Starting from every sheet
     # retains the distinction between a thick door and a shallow door with extras.
-    for front, layer in layers.items():
-        thick = list(layer.blocks)
+    for front, (sheet, iris) in layers.items():
+        thick = list(sheet)
         back = front + 1
-        while back in layers and outlines[back] == outlines[front] and layers[back].modifiers == layer.modifiers:
-            thick.extend(layers[back].blocks)
-            materials = compositions(observed, thick, axis, *openings[front])
-            yield PatternMatch(
-                "layered",
-                front,
-                1,
-                materials,
-                tuple(sorted(thick)),
-                profile.for_door(sections[front], materials, flat=False),
-                layer.modifiers,
-            )
+        while back in layers and outlines[back] == outlines[front] and layers[back][1] == iris:
+            thick.extend(layers[back][0])
+            yield PatternMatch("layered", front, 1, tuple(sorted(thick)), name(slices[front], None, thick, iris))
             back += 1
