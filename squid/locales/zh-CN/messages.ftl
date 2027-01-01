@@ -2494,6 +2494,7 @@ ui-form-upload-minimum = 请至少上传 { NUMBER($minimum) } 个文件。
 ui-items-per-page = 每页条数
 ui-page-jump-number = 页码
 ui-page-jump-range = 请输入 1 至 { $pages } 之间的页码。
+ui-control-unavailable = 此控件已无法使用。
 ui-page-jump-unavailable = 此分页控件已无法使用。
 ui-tally-option = { $label } — { NUMBER($count) }
 ui-tally-voters = { NUMBER($count) } 位投票者

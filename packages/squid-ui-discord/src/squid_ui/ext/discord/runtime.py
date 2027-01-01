@@ -20,7 +20,6 @@ from anyio.abc import TaskStatus
 
 import discord
 from discord.ext import commands
-from squid_ui.content.text import plain
 from squid_ui.ext.discord import live
 from squid_ui.ext.discord.access import AccessPolicy
 from squid_ui.ext.discord.acknowledgement import seconds_to_respond, watch_acknowledgement
@@ -398,7 +397,7 @@ class AddressControl(discord.ui.DynamicItem[discord.ui.Item[Any]], template=r"ui
         try:
             match = router.resolve(self.custom_id.removeprefix(CONTROL_PREFIX).removeprefix(IN_PLACE_PREFIX))
         except InvalidAddress:
-            await context.respond(paragraph(plain("This control is no longer available.")), audience="personal")
+            await context.respond(paragraph(runtime.defaults.chrome.control_unavailable), audience="personal")
             return
         profiler = runtime.config.profiler or _NOOP_PROFILER
         with profiler.operation(OperationKind.ROUTE_DISPATCH, name=match.endpoint.path) as profile:

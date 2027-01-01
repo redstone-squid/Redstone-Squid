@@ -311,6 +311,7 @@ class Chrome:
     form_time_nonexistent: TextLike = "This local time does not exist in the selected timezone."
     form_timezone_offset_mismatch: TextLike = "The UTC offset does not match this local time in the selected timezone."
     form_scale_integer: Callable[[int | float, int | float], TextLike] = _default_form_scale_integer
+    control_unavailable: TextLike = "This control is no longer available."
     page_jump_unavailable: TextLike = "This pager is no longer available."
     items_per_page: TextLike = "Items per page"
     page_jump_number: TextLike = "Page number"

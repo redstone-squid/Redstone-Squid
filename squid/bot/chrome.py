@@ -290,6 +290,7 @@ CHROME = ui.chrome.Chrome(
         t"ui-form-timezone-offset-mismatch = The UTC offset does not match this local time in the selected timezone."
     ),
     form_scale_integer=_form_scale_integer,
+    control_unavailable=tr(t"ui-control-unavailable = This control is no longer available."),
     page_jump_unavailable=tr(t"ui-page-jump-unavailable = This pager is no longer available."),
     items_per_page=tr(t"ui-items-per-page = Items per page"),
     page_jump_number=tr(t"ui-page-jump-number = Page number"),

@@ -6353,6 +6353,8 @@ ui-chrome-waitlist = Waitlist
 
 ui-chrome-withdraw = Withdraw
 
+ui-control-unavailable = This control is no longer available.
+
 ui-form-color-format = Enter a color such as #3498DB.
 
 ui-form-date-format = Enter a date as YYYY-MM-DD.
