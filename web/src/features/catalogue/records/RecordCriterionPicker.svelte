@@ -23,7 +23,7 @@
   // These kinds keep their criteria when nothing matches, so the rows below don't jump.
   const usual: Partial<Record<RecordsState["kind"], readonly RecordCriterion[]>> = {
     door: CRITERION_COLUMNS,
-    flying_machine: ["smallest", "fastest"],
+    flying_machine: ["smallest", "fastest", "frontier"],
   };
   const available = $derived(criteria.length > 0 ? criteria : (usual[state.kind] ?? []));
   const offered = $derived(

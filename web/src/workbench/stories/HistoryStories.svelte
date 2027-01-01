@@ -14,6 +14,7 @@
     creatorStats,
     doorSizeRows,
     doorSizes,
+    flightFrontier,
     frontierCompetitors,
     frontierRecord,
     holderChanges,
@@ -29,6 +30,7 @@
   import RecentHolderChanges from "@/features/catalogue/records/RecentHolderChanges.svelte";
   import RecordChangeCards from "@/features/catalogue/records/RecordChangeCards.svelte";
   import RecordVariants from "@/features/catalogue/records/RecordVariants.svelte";
+  import { buildKindLabel } from "@/locales/vocabulary.gen";
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
 
@@ -109,6 +111,9 @@
       <RecordFrontierChart {record} competitors={frontierCompetitors()} />
     {/snippet}
   </RecordFrontier>
+  <Variant label={buildKindLabel("flying_machine")}>
+    <RecordFrontierChart {...flightFrontier()} />
+  </Variant>
 </Story>
 
 <Story name="RecordVariants" source="features/catalogue/records/RecordVariants.svelte">

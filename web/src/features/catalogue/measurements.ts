@@ -72,6 +72,15 @@ export function metricValue(value: number | string, unit: string, time?: TimeUni
   return String(value);
 }
 
+/**
+ * One timing of a frontier point. A flying machine's is its game ticks per block, which reads as
+ * a speed.
+ */
+export const frontierTiming = (fact: RecordFact, value: number, unit?: TimeUnit): string =>
+  fact === "speed"
+    ? metricValue(Number((TICKS_PER_SECOND / value).toFixed(2)), "blocks_per_second")
+    : durationText(value, unit);
+
 /** One deciding metric, shaped for `StatGroup`. */
 export type Measurement = { key: string; label: string; value: TimeText | string };
 

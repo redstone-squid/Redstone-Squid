@@ -9,7 +9,7 @@
   import type { ChartAxis, ChartTable, FrontierMark } from "./types";
 
   /**
-   * A frontier where lower is better on both axes, drawn as a staircase: from each point the
+   * A frontier where lower values are better on both axes, drawn as a staircase: from each point the
    * best `y` holds until the next point's `x`, then drops. Pass `marks` in frontier order.
    * Both axes are logarithmic, since a frontier's sizes and times often span orders of
    * magnitude; zero is still drawn.
@@ -34,7 +34,11 @@
     others?: FrontierMark[];
     /** Ticks fall on 1, 2, 3 or 5 of a power of ten times `tickUnit`, such as 20 for seconds. */
     x: ChartAxis<number> & { tickUnit?: number };
-    y: ChartAxis<number> & { tickUnit?: number };
+    /**
+     * With `rate`, a `y` is shown as `rate / y`, such as ticks per block as blocks per second.
+     * Higher rates then sit higher, and the ticks fall on round ones.
+     */
+    y: ChartAxis<number> & { tickUnit?: number; rate?: number };
     table?: ChartTable;
     height?: "sm" | "md" | "lg";
     interactive?: boolean;
@@ -89,6 +93,7 @@
     unit: number,
     length: number,
     gap: number,
+    least = 1,
   ): number[] {
     const perRatio = length / Math.log(high / Math.max(low, unit));
     const tiers = [[1, 1.5, 2, 3, 4, 5, 7], [1, 2, 3, 5], [1, 2, 5], [1, 3], [1]];
@@ -97,13 +102,20 @@
       return Math.log(closest) * perRatio >= gap;
     }) ?? [1];
     const ticks = low <= 0 ? [0] : [];
-    for (let power = Math.floor(Math.log10(Math.max(1, low) / unit)); ; power++) {
+    for (let power = Math.floor(Math.log10(Math.max(least, low) / unit)); ; power++) {
       // Rounded so 0.1 × 3 × 20 lands on 6 and not 6.000000000000001.
       const values = steps.map((step) => Number((step * 10 ** power * unit).toPrecision(12)));
       if (values[0] === undefined || values[0] > high) break;
       ticks.push(...values.filter((value) => value >= low && value <= high));
     }
     return ticks;
+  }
+
+  function yAxisTicks(length: number): number[] {
+    const { rate } = y;
+    if (rate === undefined) return logTicks(yDomain, y.tickUnit ?? 1, length, 28);
+    const [low, high] = yDomain;
+    return logTicks([rate / high, rate / low], 0.01, length, 28, 0.01).map((v) => rate / v);
   }
 
   // The caption may not fit on the plot, so the tiebreak is always in the spoken name.
@@ -161,7 +173,7 @@
       xScale={scaleSymlog()}
       yScale={scaleSymlog()}
       {xDomain}
-      {yDomain}
+      yDomain={y.rate === undefined ? yDomain : yDomain.toReversed()}
       {padding}
       tooltipContext={false}
       class="w-full!"
@@ -175,7 +187,7 @@
           mark.y === null ? yLane : (context.yScale(mark.y) as number)}
         {@const unknown = (mark: FrontierMark) => mark.x === null || mark.y === null}
         {@const last = marks.at(-1)}
-        {@const yTicks = logTicks(yDomain, y.tickUnit ?? 1, context.height, 28)}
+        {@const yTicks = yAxisTicks(context.height)}
         {@const nearest = (event: PointerEvent | MouseEvent) => {
           const svg = (event.currentTarget as SVGElement).ownerSVGElement;
           const box = svg?.getBoundingClientRect();

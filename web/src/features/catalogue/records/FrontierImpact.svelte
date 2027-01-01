@@ -2,14 +2,14 @@
   import BuildLabel from "@/features/catalogue/builds/BuildLabel.svelte";
   import { buildHref } from "@/features/catalogue/builds/presentation";
   import { linkPreview } from "@/features/catalogue/links";
-  import { metricValue } from "@/features/catalogue/measurements";
+  import { frontierTiming, metricValue } from "@/features/catalogue/measurements";
   import type {
     FrontierImpact,
     FrontierPoint,
     FrontierRival,
     PreviewHolder,
   } from "@/generated/types.gen";
-  import { durationText, timeUnit } from "@/locales/durations";
+  import { timeUnit } from "@/locales/durations";
   import * as m from "@/locales/messages.gen";
   import { recordFactLabel } from "@/locales/vocabulary.gen";
   import Link from "@/ui/content/Link.svelte";
@@ -45,7 +45,7 @@
         const label = recordFactLabel(fact);
         const ticks = timings[index];
         if (ticks == null) return m.recordHistoryMetric({ label, value: m.buildTimingUnknown() });
-        const value = durationText(ticks, unit);
+        const value = frontierTiming(fact, ticks, unit);
         return index === 0 ? value : m.recordHistoryMetric({ label, value });
       }),
     ].join(" · ");
@@ -67,7 +67,7 @@
       const limit =
         unmeasured === "fixed_volume"
           ? metricValue(frontier.points.at(-1)?.volume ?? 0, "blocks")
-          : durationText(frontier.points[0]?.timings[0] ?? 0, unit);
+          : frontierTiming(unmeasured, frontier.points[0]?.timings[0] ?? 0, unit);
       const build = point.holder_ids.map((id) => m.submissionBuildNumber({ id })).join(", ");
       return [m.submissionFrontierUnmeasured({ build, fact: recordFactLabel(unmeasured), limit })];
     }),

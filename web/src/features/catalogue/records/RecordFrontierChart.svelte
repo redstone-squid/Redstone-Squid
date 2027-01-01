@@ -4,7 +4,7 @@
   import { BrowserApi } from "@/api-client/mutation";
   import { recordsCompetitors } from "@/generated/sdk.gen";
   import type { MeasuredBuilds, RecordView } from "@/generated/types.gen";
-  import { durationText, TICKS_PER_SECOND, timeUnit } from "@/locales/durations";
+  import { TICKS_PER_SECOND, timeUnit } from "@/locales/durations";
   import * as m from "@/locales/messages.gen";
   import { recordFactLabel } from "@/locales/vocabulary.gen";
   import FrontierChart from "@/ui/chart/FrontierChart.svelte";
@@ -14,7 +14,7 @@
   import type { FrontierMark } from "@/ui/chart/types";
   import { buildHref } from "@/features/catalogue/builds/presentation";
   import { frontierTiebreak, HOLDER_LIMIT, timingMethods } from "./presentation";
-  import { metricValue } from "@/features/catalogue/measurements";
+  import { frontierTiming, metricValue } from "@/features/catalogue/measurements";
 
   /**
    * A frontier record's points as a staircase of size against the first timing, each point
@@ -91,7 +91,7 @@
       label: name,
       details: [
         { label: m.catalogueVolume(), value: metricValue(volume, "blocks") },
-        { label: speed, value: metricValue(time, "game_ticks") },
+        { label: speed, value: frontierTiming(methods[0], time) },
       ],
       href: buildHref(id),
     })),
@@ -120,9 +120,10 @@
         details: [
           ...[0, ...(decisive > 0 ? [decisive] : [])].map((i) => {
             const ticks = point.timings[i];
+            const method = methods[i] ?? methods[0];
             return {
-              label: recordFactLabel(methods[i] ?? methods[0]),
-              value: ticks == null ? m.buildTimingUnknown() : metricValue(ticks, "game_ticks"),
+              label: recordFactLabel(method),
+              value: ticks == null ? m.buildTimingUnknown() : frontierTiming(method, ticks),
               changed: i === decisive,
             };
           }),
@@ -171,8 +172,10 @@
   y={{
     label: speed,
     domain: yDomain,
-    format: (ticks) => durationText(ticks, unit),
-    tickUnit: unit === "seconds" ? TICKS_PER_SECOND : 1,
+    format: (ticks) => frontierTiming(methods[0], ticks, unit),
+    ...(methods[0] === "speed"
+      ? { rate: TICKS_PER_SECOND }
+      : { tickUnit: unit === "seconds" ? TICKS_PER_SECOND : 1 }),
   }}
   interactive
   labels={{

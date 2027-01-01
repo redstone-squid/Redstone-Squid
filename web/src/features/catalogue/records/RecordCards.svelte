@@ -7,9 +7,19 @@
   import Card from "@/ui/data/Card.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildPreview from "@/features/catalogue/builds/BuildPreview.svelte";
-  import { HOLDER_LIMIT, frontierTiebreak, recordHref, seriesSizeLabel } from "./presentation";
+  import {
+    HOLDER_LIMIT,
+    frontierTiebreak,
+    recordHref,
+    seriesSizeLabel,
+    timingMethods,
+  } from "./presentation";
   import { holderBuild } from "@/features/catalogue/builds/presentation";
-  import { metricValue, recordMeasurements, timing } from "@/features/catalogue/measurements";
+  import {
+    frontierTiming,
+    metricValue,
+    recordMeasurements,
+  } from "@/features/catalogue/measurements";
   import RecordHolder from "./RecordHolder.svelte";
   import type { RecordScope } from "./records-route";
 
@@ -55,14 +65,14 @@
     if (record.criterion === "frontier" && points.length > 0) {
       const unit = timeUnit(points.flatMap((point) => point.timings[0] ?? []));
       return points.map((point, index) => {
-        const time = timing(point.timings[0] ?? null, unit);
+        const time = point.timings[0];
         const volume =
           point.volume === null
             ? m.recordFrontierUnknownVolume()
             : metricValue(point.volume, "blocks");
         return {
           key: `point-${String(index)}`,
-          title: `${volume} · ${typeof time === "object" ? time.label : time}`,
+          title: `${volume} · ${time == null ? m.buildTimingUnknown() : frontierTiming(timingMethods(record.build_kind)[0], time, unit)}`,
           note: frontierTiebreak(record.build_kind, point, points[index - 1]).text,
           holders: record.holders.filter((holder) => point.holder_ids.includes(holder.build_id)),
         };

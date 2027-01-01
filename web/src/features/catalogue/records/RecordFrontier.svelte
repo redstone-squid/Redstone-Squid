@@ -16,7 +16,7 @@
   import { buildHref } from "@/features/catalogue/builds/presentation";
   import { frontierTiebreak, timingMethods } from "./presentation";
   import { linkPreview } from "@/features/catalogue/links";
-  import { metricValue } from "@/features/catalogue/measurements";
+  import { frontierTiming, metricValue } from "@/features/catalogue/measurements";
 
   /**
    * A frontier record: the chart of size against speed, then each step as the build that holds
@@ -27,7 +27,7 @@
   const builds = $derived(
     new Map([...(record.tied_builds ?? []), ...record.holder_builds].map((b) => [b.id, b])),
   );
-  const speed = $derived(recordFactLabel(timingMethods(record.build_kind)[0]));
+  const [fact] = $derived(timingMethods(record.build_kind));
   const steps = $derived(
     (record.frontier?.points ?? []).map((point, index, points) => ({
       key: String(point.volume),
@@ -49,8 +49,8 @@
           : metricValue(point.volume, "blocks"),
       speed:
         point.timings[0] == null
-          ? m.recordHistoryMetric({ label: speed, value: m.buildTimingUnknown() })
-          : metricValue(point.timings[0], "game_ticks"),
+          ? m.recordHistoryMetric({ label: recordFactLabel(fact), value: m.buildTimingUnknown() })
+          : frontierTiming(fact, point.timings[0]),
       tiebreak: frontierTiebreak(record.build_kind, point, points[index - 1]).text,
     })),
   );

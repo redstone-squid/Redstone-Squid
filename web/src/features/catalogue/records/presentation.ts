@@ -154,16 +154,18 @@ export const criterionName = (criterion: RecordCriterion): string =>
 
 /** The timings a build kind ranks by, in priority order: frontier points list theirs in it. */
 export const timingMethods = (kind: BuildKind) =>
-  kind === "extender"
-    ? (["retraction", "extension", "retraction_reset", "extension_reset"] as const)
-    : ([
-        "opening",
-        "opening_visible",
-        "closing",
-        "closing_visible",
-        "opening_reset",
-        "closing_reset",
-      ] as const);
+  kind === "flying_machine"
+    ? (["speed"] as const)
+    : kind === "extender"
+      ? (["retraction", "extension", "retraction_reset", "extension_reset"] as const)
+      : ([
+          "opening",
+          "opening_visible",
+          "closing",
+          "closing_visible",
+          "opening_reset",
+          "closing_reset",
+        ] as const);
 
 /** A record's size, such as "3x3" or "Length 4"; one without a size uses its full name. */
 export function seriesSizeLabel({

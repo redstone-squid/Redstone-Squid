@@ -531,6 +531,37 @@ export const frontierCompetitors = (): MeasuredBuilds => ({
   unmeasured: 31,
 });
 
+/** A flying machine frontier. Its timings are game ticks per block, from 2 to 5 blocks per second. */
+export const flightFrontier = (): {
+  record: Pick<RecordView, "record_id" | "build_kind" | "frontier">;
+  competitors: MeasuredBuilds;
+} => ({
+  record: {
+    record_id: 37,
+    build_kind: "flying_machine",
+    frontier: {
+      points: [
+        [8, 10],
+        [14, 20 / 3],
+        [24, 5],
+        [60, 4],
+      ].map(([volume = null, pace = null], index) => ({
+        volume,
+        timings: [pace],
+        holder_ids: [index + 1],
+        tied_ids: [],
+      })),
+    },
+  },
+  competitors: {
+    builds: [
+      { id: 21, name: m.storyFastestFlushDoor(), volume: 20, time: 10 },
+      { id: 22, name: m.storyFastestFlushDoor(), volume: 40, time: 20 },
+    ],
+    unmeasured: 0,
+  },
+});
+
 /** Named holders of the frontier scenario's points, all but build 101. */
 const frontierHolders = () => {
   const [copper, iris, slim] = buildFixtures() as [
