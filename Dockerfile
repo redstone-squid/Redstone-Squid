@@ -64,7 +64,8 @@ RUN .venv/bin/python -c "import ffmpeg_core.common.cache"
 
 FROM builder AS application
 WORKDIR /source
-COPY --link . .
+# The app runs as another user, so a checkout made under a private umask must still be readable.
+COPY --link --chmod=u=rwX,go=rX . .
 # Validate shipped Fluent resources and generated binding manifests.
 RUN /app/.venv/bin/squid-i18n check
 
