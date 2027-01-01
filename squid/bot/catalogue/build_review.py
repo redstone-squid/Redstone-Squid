@@ -13,6 +13,7 @@ from squid.bot.routes import AppRequest
 from squid.bot.submission.ui import controls as build_controls
 from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.utils.permissions import Grants
+from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT
 from squid.core.builds.domain import BuildStatus, EditAccess
 from squid.core.conversations.reasons import REASONS, ReasonChoice, ReasonUse, suggested_reasons
@@ -25,6 +26,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_REJECT,
 )
+from squid_i18n import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
@@ -41,6 +43,35 @@ class BuildReview(ui.Reactive):
         self.actor_account_id = actor_account_id
         ui.contribute(build.review, self.decisions)
         ui.contribute(build.manage, self.edit)
+        ui.contribute(build.evidence, self.simulated_timing)
+
+    def simulated_timing(self, view: build.View) -> build.AppNode | None:
+        """Show reviewers how long the door took in the simulation."""
+        cycle = view.door_cycle
+        if (
+            cycle is None
+            or BUILD_SUBMISSION_APPROVE not in self.grants
+            or not (view.timing_disputed or view.build.submission_status is BuildStatus.PENDING)
+        ):
+            return None
+        unit = TimeUnit.for_timings((cycle.opening_time, cycle.closing_time))
+        facts: list[Text] = []
+        if cycle.opening_time is not None:
+            opening = unit.text(cycle.opening_time)
+            facts.append(tr(t"build-review-simulated-opening = Simulated opening time: {opening}"))
+        if cycle.closing_time is not None:
+            closing = unit.text(cycle.closing_time)
+            facts.append(tr(t"build-review-simulated-closing = Simulated closing time: {closing}"))
+        if not facts:
+            return None
+        if view.timing_disputed:
+            facts.append(
+                tr(
+                    t"build-review-timing-disputed = This differs from the submitted timing. "
+                    t"The simulation can be wrong, so check the build in game."
+                )
+            )
+        return ui.note(Text.join("\n", facts))
 
     def edit(self, view: build.View) -> Iterator[build.Action]:
         access = view.build.edit_access(self.actor_account_id, may_edit_any=BUILD_SUBMISSION_EDIT in self.grants)
@@ -76,7 +107,11 @@ class BuildReview(ui.Reactive):
         if BUILD_SUBMISSION_REJECT in self.grants:
             yield ui.form_trigger(
                 tr(t"build-review-ask-changes = Ask for changes"),
-                ChangesForm(reasons=suggested_reasons(view.build, has_schematic=view.has_schematic)).spec(),
+                ChangesForm(
+                    reasons=suggested_reasons(
+                        view.build, has_schematic=view.schematic is not None, timing_disputed=view.timing_disputed
+                    )
+                ).spec(),
                 on_submit=partial(self._request_changes, view.id, view.build.revision),
             )
             yield ui.form_trigger(

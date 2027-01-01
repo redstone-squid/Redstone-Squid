@@ -26,13 +26,13 @@ from squid.core.schematics.application.duplicates import DuplicateScope
 from squid.core.schematics.application.jobs import SchematicJobService, VideoListFilters
 from squid.core.schematics.application.preview_storage import SchematicPreviewStorage
 from squid.core.schematics.application.storage import SchematicStorageService
+from squid.core.schematics.domain.doors.detection import ControlUse, DoorCycle
 from squid.core.schematics.domain.models import (
     ANALYSIS_SCHEMA_VERSION,
     FingerprintPreset,
     SchematicFormat,
     SchematicLicense,
     SchematicVisibility,
-    SimulationResult,
 )
 from squid.core.schematics.models import SchematicJob
 from tests.support.build_edits import build_edit_session
@@ -338,31 +338,20 @@ async def test_publication_round_trips_and_reanalysis_does_not_reset_it(
     assert stored.analysis.metrics.block_count == 59
 
 
-async def test_simulation_evidence_round_trips_without_changing_the_analysis(
+async def test_a_door_timing_survives_an_analysis_that_cannot_time_the_door(
     repository: partial[SchematicStorageService],
 ) -> None:
-    digest = await repository(actor=TEST_WORKER.effective).put_file(b"door", source_format=SchematicFormat.LITEMATIC)
-    schematic_id = await repository(actor=WorkerActor(worker_name="test")).record_analysis(
-        1, digest, make_analysis(), primary=True
-    )
-    evidence = SimulationResult(
-        ticks_run=9,
-        settled_tick=9,
-        input_position=(7, 3, 0),
-        input_source="heuristic",
-        last_piston_tick=8,
-        block_changes=621,
-        piston_events=30,
-        redstone_events=60,
-        trustworthy=True,
-    )
+    worker = repository(actor=WorkerActor(worker_name="test"))
+    digest = await worker.put_file(b"door", source_format=SchematicFormat.LITEMATIC)
+    schematic_id = await worker.record_analysis(1, digest, make_analysis(), primary=True)
+    cycle = DoorCycle((ControlUse(0, (7, 3, 0)), ControlUse(9, (7, 3, 0))), opening_time=6, closing_time=7)
 
-    await repository(actor=TEST_WORKER.effective).record_simulation(schematic_id, evidence)
+    await worker.record_door_cycle(schematic_id, cycle)
+    await worker.record_analysis(1, digest, make_analysis(), primary=True)
 
-    stored = await repository(actor=TEST_WORKER.effective).get_featured(1)
+    stored = await worker.get_featured(1)
     assert stored is not None
-    assert stored.simulation_evidence == evidence
-    assert stored.analysis.metrics.block_count == make_analysis().metrics.block_count
+    assert stored.door_cycle == cycle
 
 
 async def test_video_listing_keeps_the_callers_jobs_for_files_their_attachment_still_holds(

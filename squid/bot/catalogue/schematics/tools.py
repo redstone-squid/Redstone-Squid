@@ -72,7 +72,7 @@ class BuildSchematics(ui.Reactive):
             self.tools = None
 
     def actions(self, view: build.View) -> Iterator[ui.semantic.Action[AppRequest]]:
-        if view.has_schematic:
+        if view.schematic is not None:
             yield ui.action(
                 tr(t"build-schematic-tools-hide = Hide schematic")
                 if self.expanded
@@ -81,7 +81,7 @@ class BuildSchematics(ui.Reactive):
             )
 
     def section(self, view: build.View) -> SchematicTools | None:
-        return self.tools if view.has_schematic else None
+        return self.tools if view.schematic is not None else None
 
     async def toggle(self, event: PressEvent[RedstoneSquid]) -> None:
         if self.tools is None:

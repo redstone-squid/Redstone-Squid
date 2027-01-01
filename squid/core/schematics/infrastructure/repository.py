@@ -10,15 +10,15 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
 from squid.core.schematics.application.attachments import OutdatedSchematic, SchematicPublication, StoredSchematic
 from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateScope
+from squid.core.schematics.domain.doors.detection import DoorCycle
 from squid.core.schematics.domain.models import (
     ANALYSIS_SCHEMA_VERSION,
     FingerprintPreset,
     SchematicAnalysis,
     SchematicFormat,
     SchematicMetrics,
-    SimulationResult,
 )
-from squid.core.schematics.infrastructure.mapping import simulation_to_json, to_row_values, to_stored_schematic
+from squid.core.schematics.infrastructure.mapping import door_cycle_to_json, to_row_values, to_stored_schematic
 from squid.core.schematics.infrastructure.preview_publisher import PostgresSchematicPreviewRepository
 from squid.core.schematics.models import BuildSchematic, SchematicFile
 
@@ -279,13 +279,10 @@ class PostgresSchematicRepository:
         )
         return await self._fetch(statement.order_by(func.abs(BuildSchematic.block_count - blocks)).limit(limit))
 
-    async def record_simulation(self, schematic_id: int, result: SimulationResult) -> None:
-        """Replace the latest moderator-triggered evidence for one schematic."""
+    async def record_door_cycle(self, schematic_id: int, cycle: DoorCycle) -> None:
         session = self._active_session()
         await session.execute(
-            update(BuildSchematic)
-            .where(BuildSchematic.id == schematic_id)
-            .values(simulation_evidence=simulation_to_json(result))
+            update(BuildSchematic).where(BuildSchematic.id == schematic_id).values(door_cycle=door_cycle_to_json(cycle))
         )
         await session.flush()
 

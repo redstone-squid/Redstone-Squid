@@ -26,7 +26,7 @@ from typing import IO, Annotated, Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, TypeAdapter, ValidationError, model_validator
 
-from squid.core.schematics.application.commands import RenderRequest, SimulationRequest
+from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.video import VideoRenderRequest
 from squid.core.schematics.domain.doors.detection import DoorDetection
 from squid.core.schematics.domain.models import (
@@ -37,10 +37,9 @@ from squid.core.schematics.domain.models import (
     SchematicComparison,
     SchematicFormat,
     SchematicLimits,
-    SimulationResult,
     VersionLossEntry,
 )
-from squid.core.schematics.domain.values import RESOURCE_PACK_MEDIA_TYPE, RgbaColor, VerifiedResourcePack
+from squid.core.schematics.domain.values import RESOURCE_PACK_MEDIA_TYPE, RgbaColor, Vector3, VerifiedResourcePack
 from squid.core.schematics.errors import AmbiguousSimulationInputError
 
 LENGTH_PREFIX_BYTES = 4
@@ -48,13 +47,13 @@ MAX_FRAME_BYTES = 256 * 1024 * 1024
 """Maximum combined header and body size, excluding the eight-byte length prefix."""
 
 type Operation = Literal[
-    "capabilities", "analyze", "convert", "compare", "render", "render_video", "simulate", "detect_door", "autostack"
+    "capabilities", "analyze", "convert", "compare", "render", "render_video", "detect_door", "autostack"
 ]
 type ErrorKind = Literal["invalid", "ambiguous_simulation_input", "too_large", "unavailable", "internal"]
 """Error kinds the supervisor accepts when reconstructing a typed exception."""
 
 _OPERATIONS: frozenset[str] = frozenset(
-    {"capabilities", "analyze", "convert", "compare", "render", "render_video", "simulate", "detect_door", "autostack"}
+    {"capabilities", "analyze", "convert", "compare", "render", "render_video", "detect_door", "autostack"}
 )
 _REQUEST_PAYLOAD_ARITY: Mapping[Operation, int] = {
     "capabilities": 0,
@@ -63,7 +62,6 @@ _REQUEST_PAYLOAD_ARITY: Mapping[Operation, int] = {
     "compare": 2,
     "render": 1,
     "render_video": 1,
-    "simulate": 1,
     "detect_door": 1,
     "autostack": 1,
 }
@@ -74,7 +72,6 @@ _RESPONSE_PAYLOAD_ARITY: Mapping[Operation, int] = {
     "compare": 0,
     "render": 1,
     "render_video": 1,
-    "simulate": 0,
     "detect_door": 0,
     "autostack": 1,
 }
@@ -110,12 +107,6 @@ class _RenderRequestJson(_WorkerJson):
     pitch: _FiniteFloat | None = None
     zoom: _FiniteFloat | None = None
     background: tuple[_UnitFloat, _UnitFloat, _UnitFloat, _UnitFloat]
-
-
-class _SimulationRequestJson(_WorkerJson):
-    input_position: _StrictVector3 | None = None
-    watch_positions: tuple[_StrictVector3, ...]
-    max_ticks: _PositiveInt
 
 
 class _LimitsJson(_WorkerJson):
@@ -248,29 +239,6 @@ class _CapabilitiesJson(_WorkerJson):
     unavailable_reason: str | None = None
 
 
-class _SimulationSampleJson(_WorkerJson):
-    tick: _NonnegativeInt
-    x: StrictInt
-    y: StrictInt
-    z: StrictInt
-    powered: StrictBool
-    signal_strength: Annotated[int, Field(strict=True, ge=0, le=15)]
-
-
-class _SimulationJson(_WorkerJson):
-    ticks_run: _NonnegativeInt
-    settled_tick: _NonnegativeInt | None
-    input_position: _StrictVector3 | None = None
-    input_source: Literal["insign", "heuristic", "manual"] | None = None
-    last_piston_tick: _NonnegativeInt | None = None
-    block_changes: _NonnegativeInt
-    piston_events: _NonnegativeInt
-    redstone_events: _NonnegativeInt
-    trustworthy: StrictBool
-    samples: tuple[_SimulationSampleJson, ...]
-    notes: tuple[str, ...]
-
-
 class _ResourcePackJson(_WorkerJson):
     sha256: str
     media_type: str
@@ -299,7 +267,6 @@ _LATTICE = TypeAdapter(AutostackLattice)
 _COMPARISON = TypeAdapter(SchematicComparison)
 _LOSSES = TypeAdapter(tuple[VersionLossEntry, ...])
 _CAPABILITIES = TypeAdapter(AnalyzerCapabilities)
-_SIMULATION = TypeAdapter(SimulationResult)
 _OPTIONAL_TIMEOUT = TypeAdapter(_OptionalTimeout)
 
 
@@ -478,6 +445,7 @@ def _read_exactly(stream: IO[bytes], size: int) -> bytes:
 
 
 _DOOR = TypeAdapter(DoorDetection)
+_CONTROL = TypeAdapter(_StrictVector3 | None)
 
 
 def encode_door(door: DoorDetection) -> dict[str, Any]:
@@ -486,6 +454,10 @@ def encode_door(door: DoorDetection) -> dict[str, Any]:
 
 def decode_door(payload: object) -> DoorDetection:
     return _DOOR.validate_python(payload)
+
+
+def decode_control(payload: object) -> Vector3 | None:
+    return _CONTROL.validate_python(payload)
 
 
 def encode_analysis(analysis: SchematicAnalysis) -> Mapping[str, Any]:
@@ -556,25 +528,6 @@ def decode_render_request(payload: object) -> RenderRequest:
     )
 
 
-def encode_simulation_request(request: SimulationRequest) -> Mapping[str, Any]:
-    """Encode a simulation request into explicit JSON arrays and scalars."""
-    return _SimulationRequestJson(
-        input_position=request.input_position,
-        watch_positions=request.watch_positions,
-        max_ticks=request.max_ticks,
-    ).model_dump(mode="json")
-
-
-def decode_simulation_request(payload: object) -> SimulationRequest:
-    """Decode and validate a simulation request received across a worker boundary."""
-    value = _SimulationRequestJson.model_validate(payload)
-    return SimulationRequest(
-        input_position=value.input_position,
-        watch_positions=value.watch_positions,
-        max_ticks=value.max_ticks,
-    )
-
-
 def decode_analyze_params(
     payload: Mapping[str, Any],
 ) -> tuple[SchematicLimits, bool, SchematicFormat | None, int]:
@@ -636,14 +589,6 @@ def decode_resource_pack(payload: object, data: bytes) -> VerifiedResourcePack:
     """Rebuild a verified pack from raw bytes and its JSON metadata."""
     metadata = _ResourcePackJson.model_validate(payload)
     return VerifiedResourcePack(data, metadata.sha256, RESOURCE_PACK_MEDIA_TYPE)
-
-
-def encode_simulation(result: SimulationResult) -> Mapping[str, Any]:
-    return _SimulationJson.model_validate(dataclasses.asdict(result)).model_dump(mode="json")
-
-
-def decode_simulation(payload: object) -> SimulationResult:
-    return _SIMULATION.validate_python(_SimulationJson.model_validate(payload).model_dump())
 
 
 def encode_simulation_input_error(error: AmbiguousSimulationInputError) -> Mapping[str, Any]:

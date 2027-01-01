@@ -206,8 +206,8 @@ class BuildSchematic(Base, kw_only=True):
 
     lattice: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True), default=None)
     """The highest-coverage repeating unit cell found, if the build has one."""
-    simulation_evidence: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True), default=None)
-    """Staff-triggered tick-engine evidence. It never changes the build's declared timing."""
+    door_cycle: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True), default=None)
+    """Simulated door timing and the control uses behind it. It never changes the build's declared timing."""
 
     visibility: Mapped[str] = mapped_column(
         Text,
@@ -360,7 +360,7 @@ class SchematicJob(QueueColumns, DeadLetterColumns, Base, kw_only=True):
     __tablename__ = "schematic_jobs"
     __table_args__ = (
         CheckConstraint(
-            "operation IN ('capabilities', 'analyze', 'convert', 'compare', 'render', 'render_video', 'simulate', 'autostack')",
+            "operation IN ('capabilities', 'analyze', 'convert', 'compare', 'render', 'render_video', 'detect_door', 'autostack')",
             name="schematic_jobs_operation_check",
         ),
         CheckConstraint(

@@ -1,6 +1,7 @@
 """Presentation helpers shared by the canonical build schematic workspace."""
 
 from squid.bot.ui import truncate_display_text
+from squid.core.builds.application.durations import TimeUnit
 from squid.core.i18n import tr
 from squid.core.schematics.application import RenderSkipReason, StoredSchematic
 from squid.core.schematics.domain.models import SchematicFormat
@@ -57,14 +58,16 @@ def _describe(stored: StoredSchematic, *, render_skip: RenderSkipReason | None =
     if metrics.declared_author:
         author = metrics.declared_author
         lines.append(md_tr(t"bot-submission-schematics-declared-author = **Declared author**: {author}"))
-    if stored.simulation_evidence is not None and stored.simulation_evidence.last_piston_tick is not None:
-        ticks = stored.simulation_evidence.last_piston_tick + 1
-        lines.append(
-            md_tr(
-                t"schematic-simulated-piston-evidence = **Simulated "
-                t"piston activity**: {ticks} gt (moderator evidence only)",
-            )
-        )
+    if (cycle := stored.door_cycle) is not None:
+        x, y, z = cycle.uses[0].position
+        unit = TimeUnit.for_timings((cycle.opening_time, cycle.closing_time))
+        if cycle.opening_time is not None:
+            opening = unit.text(cycle.opening_time)
+            lines.append(md_tr(t"schematic-simulated-opening = **Simulated opening time**: {opening}"))
+        if cycle.closing_time is not None:
+            closing = unit.text(cycle.closing_time)
+            lines.append(md_tr(t"schematic-simulated-closing = **Simulated closing time**: {closing}"))
+        lines.append(md_tr(t"schematic-simulated-control = **Control used**: {x}, {y}, {z}"))
     if metrics.signs:
         text = " / ".join(sign.text.replace("\n", " ") for sign in metrics.signs[:5])
         lines.append(md_tr(t"bot-submission-schematics-signs = **Signs**: {text}"))

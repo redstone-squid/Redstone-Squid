@@ -13,9 +13,10 @@ import anyio
 import pytest
 
 from squid.config import SchematicConfig
-from squid.core.schematics.application.commands import SimulationRequest
+from squid.core.schematics.domain.doors.detection import ControlUse
 from squid.core.schematics.domain.models import FingerprintPreset, SchematicFormat, SchematicLimits
 from squid.core.schematics.errors import (
+    AmbiguousSimulationInputError,
     InvalidSchematicError,
     SchematicWorkerCrashedError,
 )
@@ -69,15 +70,20 @@ async def test_shape_separates_builds_that_structural_lumps_together(
 
 
 @owned_pool
-async def test_tick_simulation_moves_a_piston_and_settles(pool: SchematicWorkerPool, piston_door: bytes) -> None:
-    result = await pool.simulate(piston_door, request=SimulationRequest())
+async def test_a_door_is_timed_by_the_blocks_of_its_hallway(
+    pool: SchematicWorkerPool, framed_piston_door: bytes
+) -> None:
+    """One sticky piston takes 1.5 redstone ticks each way, whichever way the lever is found."""
+    lever = (-10, 1, 0)
+    door = await pool.detect_door(framed_piston_door, source_format=SchematicFormat.LITEMATIC)
+    chosen = await pool.detect_door(framed_piston_door, source_format=SchematicFormat.LITEMATIC, control=lever)
 
-    assert result.input_position == (0, 1, 0)
-    assert result.input_source == "heuristic"
-    assert result.settled_tick is not None
-    assert result.last_piston_tick is not None
-    assert result.piston_events > 0
-    assert result.trustworthy is True
+    assert door.cycle is not None
+    assert door.cycle.uses[0] == ControlUse(0, lever)
+    assert (door.cycle.opening_time, door.cycle.closing_time) == (3, 3)
+    assert chosen.cycle == door.cycle
+    with pytest.raises(AmbiguousSimulationInputError):
+        await pool.detect_door(framed_piston_door, source_format=SchematicFormat.LITEMATIC, control=(-5, 2, 0))
 
 
 @owned_pool

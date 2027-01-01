@@ -11,7 +11,7 @@ import anyio
 import pytest
 
 from squid.config import SchematicConfig
-from squid.core.schematics.application.commands import RenderRequest, SimulationRequest
+from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.domain.models import AutostackLattice, FingerprintPreset, SchematicFormat, SchematicLimits
 from squid.core.schematics.errors import SchematicTimeoutError
 from squid.core.schematics.infrastructure.wire import Frame, Operation
@@ -178,7 +178,7 @@ async def test_every_public_operation_selects_its_configured_deadline(monkeypatc
     with pytest.raises(CallObserved):
         await pool.render(b"data", request=RenderRequest())
     with pytest.raises(CallObserved):
-        await pool.simulate(b"data", request=SimulationRequest())
+        await pool.detect_door(b"data", source_format=SchematicFormat.LITEMATIC)
     with pytest.raises(CallObserved):
         await pool.autostack(b"data", lattice=lattice, counts=(2,))
 
@@ -191,7 +191,7 @@ async def test_every_public_operation_selects_its_configured_deadline(monkeypatc
         ("convert", 3.0),
         ("compare", 2.0),
         ("render", 4.0),
-        ("simulate", 5.0),
+        ("detect_door", 5.0),
         ("autostack", 3.0),
         ("compare", 0.5),
     ]

@@ -16,7 +16,7 @@ from squid_i18n import Text
 SCHEMATIC_FILE_SCHEMA_MAX_BYTES = 16 * 1024 * 1024
 """Fixed compressed-byte ceiling encoded in the database schema."""
 
-ANALYSIS_SCHEMA_VERSION = 4
+ANALYSIS_SCHEMA_VERSION = 5
 """Raise this when the same engine would now give a stored file a different analysis."""
 
 PREVIEW_RENDER_WIDTH = 1280
@@ -253,40 +253,6 @@ class SchematicComparison:
     edit_distance: int | None = None
     support: float | None = None
     summary: str | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class SimulationSample:
-    """The observed state of one watched position after a given tick."""
-
-    tick: int
-    x: int
-    y: int
-    z: int
-    powered: bool
-    signal_strength: int
-
-
-@dataclass(frozen=True, slots=True)
-class SimulationResult:
-    """Piston timing and observations from one simulated input actuation.
-
-    trustworthy records whether the adapter's checks passed, including settling and unsupported
-    simulation features. It is evidence for moderator review, not permission to overwrite a build's
-    declared opening or closing time. notes explain limitations encountered during the run.
-    """
-
-    ticks_run: int
-    settled_tick: int | None
-    input_position: Vector3 | None = None
-    input_source: Literal["insign", "heuristic", "manual"] | None = None
-    last_piston_tick: int | None = None
-    block_changes: int = 0
-    piston_events: int = 0
-    redstone_events: int = 0
-    trustworthy: bool = False
-    samples: tuple[SimulationSample, ...] = ()
-    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

@@ -5,10 +5,10 @@ from typing import Protocol
 from whenever import Instant
 
 from squid.core.schematics.application.attachments import OutdatedSchematic, SchematicPublication, StoredSchematic
-from squid.core.schematics.application.commands import RenderRequest, SimulationRequest
+from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateScope
 from squid.core.schematics.application.previews import PreviewObjectReservation, StoredRender
-from squid.core.schematics.domain.doors.detection import DoorDetection
+from squid.core.schematics.domain.doors.detection import DoorCycle, DoorDetection
 from squid.core.schematics.domain.models import (
     AnalyzerCapabilities,
     AutostackLattice,
@@ -18,10 +18,9 @@ from squid.core.schematics.domain.models import (
     SchematicFormat,
     SchematicLimits,
     SchematicMetrics,
-    SimulationResult,
     VersionLossEntry,
 )
-from squid.core.schematics.domain.values import VerifiedResourcePack
+from squid.core.schematics.domain.values import Vector3, VerifiedResourcePack
 
 
 class SchematicAnalyzer(Protocol):
@@ -66,9 +65,15 @@ class SchematicAnalyzer(Protocol):
         self, data: bytes, *, request: RenderRequest, resource_pack: VerifiedResourcePack | None = None
     ) -> bytes: ...
 
-    async def detect_door(self, data: bytes, *, source_format: SchematicFormat) -> DoorDetection: ...
+    async def detect_door(
+        self, data: bytes, *, source_format: SchematicFormat, control: Vector3 | None = None
+    ) -> DoorDetection:
+        """Open and close a door with one lever or button, and describe its hallway and timing.
 
-    async def simulate(self, data: bytes, *, request: SimulationRequest) -> SimulationResult: ...
+        Without `control`, an annotated or sole control is used. Raise AmbiguousSimulationInputError
+        if `control` is not a lever or button.
+        """
+        ...
 
     async def autostack(self, data: bytes, *, lattice: AutostackLattice, counts: tuple[int, ...]) -> bytes: ...
 
@@ -166,8 +171,8 @@ class SchematicRepository(Protocol):
         """Shortlist schematics of comparable size for pairwise near-duplicate ranking."""
         ...
 
-    async def record_simulation(self, schematic_id: int, result: SimulationResult) -> None:
-        """Persist moderator-facing simulation evidence for one attachment."""
+    async def record_door_cycle(self, schematic_id: int, cycle: DoorCycle) -> None:
+        """Replace one attachment's simulated door timing."""
         ...
 
 

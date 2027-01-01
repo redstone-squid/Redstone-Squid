@@ -26,7 +26,7 @@ from squid.core.actors import ActingContext, Actor
 from squid.core.artifacts import ArtifactStore
 from squid.core.concurrency import run_all, run_all_settled
 from squid.core.errors import DatabaseUnavailableError, InfrastructureError, SquidError
-from squid.core.schematics.application.commands import RenderRequest, SimulationRequest
+from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.jobs import (
     ClaimedSchematicJob,
     SchematicJobErrorKind,
@@ -45,10 +45,9 @@ from squid.core.schematics.domain.models import (
     SchematicComparison,
     SchematicFormat,
     SchematicLimits,
-    SimulationResult,
     VersionLossEntry,
 )
-from squid.core.schematics.domain.values import VerifiedResourcePack
+from squid.core.schematics.domain.values import Vector3, VerifiedResourcePack
 from squid.core.schematics.errors import (
     AmbiguousSimulationInputError,
     InvalidSchematicError,
@@ -184,26 +183,17 @@ class QueuedSchematicAnalyzer:
         )
         return response.payload or b""
 
-    async def detect_door(self, data: bytes, *, source_format: SchematicFormat) -> DoorDetection:
-        """Queue a two-use simulation using the same staged inputs as timing jobs."""
+    async def detect_door(
+        self, data: bytes, *, source_format: SchematicFormat, control: Vector3 | None = None
+    ) -> DoorDetection:
         self._require_enabled()
         response = await self._request(
-            "simulate",
-            {"measurement": "door_geometry", "source_format": source_format.value},
+            "detect_door",
+            {"source_format": source_format.value, "control": control},
             (data,),
             timeout_seconds=self._config.job_wait_timeout_seconds,
         )
         return wire.decode_door(response.result["door"])
-
-    async def simulate(self, data: bytes, *, request: SimulationRequest) -> SimulationResult:
-        self._require_enabled()
-        response = await self._request(
-            "simulate",
-            {"request": wire.encode_simulation_request(request)},
-            (data,),
-            timeout_seconds=self._config.job_wait_timeout_seconds,
-        )
-        return wire.decode_simulation(response.result["simulation"])
 
     async def autostack(self, data: bytes, *, lattice: AutostackLattice, counts: tuple[int, ...]) -> bytes:
         self._require_enabled()
@@ -435,14 +425,13 @@ class SchematicJobRunner:
                 resource_pack=wire.decode_resource_pack(params.get("resource_pack"), inputs[1]),
             )
             return {}, rendered
-        if operation == "simulate" and params.get("measurement") == "door_geometry":
-            door = await self._analyzer.detect_door(inputs[0], source_format=SchematicFormat(params["source_format"]))
-            return {"door": wire.encode_door(door)}, None
-        if operation == "simulate":
-            simulation = await self._analyzer.simulate(
-                inputs[0], request=wire.decode_simulation_request(params.get("request"))
+        if operation == "detect_door":
+            door = await self._analyzer.detect_door(
+                inputs[0],
+                source_format=SchematicFormat(params["source_format"]),
+                control=wire.decode_control(params.get("control")),
             )
-            return {"simulation": wire.encode_simulation(simulation)}, None
+            return {"door": wire.encode_door(door)}, None
         if operation == "autostack":
             lattice, counts = wire.decode_autostack_params(params)
             output = await self._analyzer.autostack(

@@ -3,10 +3,10 @@
 from whenever import Instant
 
 from squid.core.schematics.application.attachments import OutdatedSchematic, SchematicPublication, StoredSchematic
-from squid.core.schematics.application.commands import RenderRequest, SimulationRequest
+from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateScope
 from squid.core.schematics.application.previews import PreviewObjectReservation, StoredRender
-from squid.core.schematics.domain.doors.detection import DoorDetection
+from squid.core.schematics.domain.doors.detection import DoorCycle, DoorDetection
 from squid.core.schematics.domain.models import (
     AnalyzerCapabilities,
     AutostackLattice,
@@ -19,10 +19,9 @@ from squid.core.schematics.domain.models import (
     SchematicLimits,
     SchematicMetrics,
     SchematicSign,
-    SimulationResult,
     VersionLossEntry,
 )
-from squid.core.schematics.domain.values import VerifiedResourcePack
+from squid.core.schematics.domain.values import Vector3, VerifiedResourcePack
 from tests.support.acting import ActorBound
 
 
@@ -73,19 +72,8 @@ class FakeSchematicAnalyzer:
         self.convert_calls: list[tuple[SchematicFormat, int | None]] = []
         self.compare_calls: list[tuple[bytes, bytes, FingerprintPreset, float | None]] = []
         self.render_calls: list[tuple[bytes, RenderRequest, VerifiedResourcePack | None]] = []
-        self.simulate_calls: list[tuple[bytes, SimulationRequest]] = []
+        self.door_controls: list[Vector3 | None] = []
         self.render_output = b"\x89PNG\r\n\x1a\nrendered"
-        self.simulation_output = SimulationResult(
-            ticks_run=9,
-            settled_tick=9,
-            input_position=(7, 3, 0),
-            input_source="heuristic",
-            last_piston_tick=8,
-            block_changes=621,
-            piston_events=30,
-            redstone_events=60,
-            trustworthy=True,
-        )
         self.comparisons: dict[bytes, SchematicComparison] = {}
         self.capabilities_calls = 0
         self.closed = False
@@ -140,14 +128,11 @@ class FakeSchematicAnalyzer:
             raise self.failure
         return self.render_output
 
-    async def detect_door(self, data: bytes, *, source_format: SchematicFormat) -> DoorDetection:
+    async def detect_door(
+        self, data: bytes, *, source_format: SchematicFormat, control: Vector3 | None = None
+    ) -> DoorDetection:
+        self.door_controls.append(control)
         return self.analysis.door or DoorDetection()
-
-    async def simulate(self, data: bytes, *, request: SimulationRequest) -> SimulationResult:
-        self.simulate_calls.append((data, request))
-        if self.failure is not None:
-            raise self.failure
-        return self.simulation_output
 
     async def autostack(self, data: bytes, *, lattice: AutostackLattice, counts: tuple[int, ...]) -> bytes:
         return b"stacked"
@@ -173,7 +158,7 @@ class FakeSchematicStore(ActorBound):
 
         Tests populate these bytes explicitly because recording a render does not upload its PNG.
         """
-        self.simulations: dict[int, SimulationResult] = {}
+        self.door_cycles: dict[int, DoorCycle] = {}
 
     async def put_file(self, data: bytes, *, source_format: SchematicFormat) -> str:
         import hashlib
@@ -208,7 +193,7 @@ class FakeSchematicStore(ActorBound):
                     original_filename=stored.original_filename,
                     analysis=stored.analysis,
                     publication=stored.publication,
-                    simulation_evidence=stored.simulation_evidence,
+                    door_cycle=stored.door_cycle,
                     uploaded_by_account_id=stored.uploaded_by_account_id,
                     attached_at=stored.attached_at,
                 )
@@ -349,8 +334,8 @@ class FakeSchematicStore(ActorBound):
         del older_than, limit
         return 0
 
-    async def record_simulation(self, schematic_id: int, result: SimulationResult) -> None:
-        self.simulations[schematic_id] = result
+    async def record_door_cycle(self, schematic_id: int, cycle: DoorCycle) -> None:
+        self.door_cycles[schematic_id] = cycle
 
 
 class FakeVersionResolver:

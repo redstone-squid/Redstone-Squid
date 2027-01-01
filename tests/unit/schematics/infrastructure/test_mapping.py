@@ -1,13 +1,12 @@
 """Tests for persisted schematic row decoding."""
 
-import json
 from collections.abc import Callable
 
 import pytest
 
 from squid.core.errors import DataIntegrityError
-from squid.core.schematics.infrastructure.mapping import simulation_to_json, to_row_values, to_stored_schematic
-from squid.core.schematics.infrastructure.wire import decode_simulation
+from squid.core.schematics.domain.doors.detection import ControlUse, DoorCycle
+from squid.core.schematics.infrastructure.mapping import door_cycle_to_json, to_row_values, to_stored_schematic
 from squid.core.schematics.models import BuildSchematic
 
 
@@ -47,18 +46,6 @@ def lattice() -> dict[str, object]:
     }
 
 
-def simulation() -> dict[str, object]:
-    return {
-        "ticks_run": 10,
-        "settled_tick": 8,
-        "input_position": [1, 2, 3],
-        "input_source": "manual",
-        "trustworthy": True,
-        "samples": [{"tick": 1, "x": 1, "y": 2, "z": 3, "powered": False, "signal_strength": 0}],
-        "notes": ["complete"],
-    }
-
-
 @pytest.mark.parametrize(
     ("source_format", "mutate"),
     [
@@ -66,7 +53,7 @@ def simulation() -> dict[str, object]:
         ("litematic", lambda stored: setattr(stored, "visibility", "world_readable")),
         ("litematic", lambda stored: setattr(stored, "signs", [{"x": 1}])),
         ("litematic", lambda stored: setattr(stored, "lattice", {"mode": "1d"})),
-        ("litematic", lambda stored: setattr(stored, "simulation_evidence", {"ticks_run": "never"})),
+        ("litematic", lambda stored: setattr(stored, "door_cycle", {"uses": "never"})),
     ],
 )
 def test_corrupt_persisted_values_raise_structured_error(
@@ -88,7 +75,7 @@ def test_valid_persisted_json_is_decoded_without_coercion() -> None:
     stored.region_names = ["Main", "Control"]
     stored.signs = [{"x": 1, "y": 2, "z": 3, "text": "open"}]
     stored.lattice = lattice()
-    stored.simulation_evidence = simulation()
+    stored.door_cycle = {"uses": [{"tick": 0, "position": [1, 2, 3]}], "opening_time": 6, "closing_time": None}
 
     decoded = to_stored_schematic(stored, source_format="litematic", byte_size=256)
 
@@ -96,10 +83,7 @@ def test_valid_persisted_json_is_decoded_without_coercion() -> None:
     assert decoded.analysis.metrics.signs[0].text == "open"
     assert decoded.analysis.lattice is not None
     assert decoded.analysis.lattice.mode == "1d"
-    assert decoded.simulation_evidence is not None
-    assert decoded.simulation_evidence.trustworthy is True
+    assert decoded.door_cycle == DoorCycle((ControlUse(0, (1, 2, 3)),), opening_time=6)
 
     assert to_row_values(decoded.analysis)["lattice"] == lattice()
-    evidence = simulation_to_json(decoded.simulation_evidence)
-    assert evidence == json.loads(json.dumps(evidence))
-    assert decode_simulation(evidence) == decoded.simulation_evidence
+    assert door_cycle_to_json(decoded.door_cycle) == stored.door_cycle

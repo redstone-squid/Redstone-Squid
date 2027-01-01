@@ -14,8 +14,6 @@ from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.domain.models import (
     AutostackLattice,
     SchematicSign,
-    SimulationResult,
-    SimulationSample,
 )
 from squid.core.schematics.domain.values import RgbaColor
 from squid.core.schematics.infrastructure import wire
@@ -93,7 +91,7 @@ async def test_payload_part_totals_must_equal_the_declared_body() -> None:
         ("convert", 1),
         ("compare", 2),
         ("render", 1),
-        ("simulate", 1),
+        ("detect_door", 1),
         ("autostack", 1),
     ],
 )
@@ -117,7 +115,7 @@ def test_every_worker_request_operation_enforces_its_payload_arity(operation: wi
         ("convert", 1),
         ("compare", 0),
         ("render", 1),
-        ("simulate", 0),
+        ("detect_door", 0),
         ("autostack", 1),
     ],
 )
@@ -177,21 +175,3 @@ def test_render_requests_keep_the_rgba_json_array_shape() -> None:
 
     assert round_tripped["background"] == [0.1, 0.2, 0.3, 1.0]
     assert wire.decode_render_request(round_tripped) == request
-
-
-def test_a_simulation_result_survives_encoding_and_decoding() -> None:
-    result = SimulationResult(
-        ticks_run=40,
-        settled_tick=32,
-        input_position=(1, 2, 3),
-        input_source="insign",
-        last_piston_tick=9,
-        block_changes=51,
-        piston_events=12,
-        redstone_events=24,
-        trustworthy=True,
-        samples=(SimulationSample(tick=4, x=1, y=2, z=3, powered=True, signal_strength=15),),
-        notes=("capture-backed",),
-    )
-
-    assert wire.decode_simulation(json.loads(json.dumps(wire.encode_simulation(result)))) == result

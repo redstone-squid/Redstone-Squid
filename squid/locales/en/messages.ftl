@@ -1644,11 +1644,17 @@ build-review-reject = Reject build
 
 build-review-remove = Remove from the public catalogue?
 
+build-review-simulated-closing = Simulated closing time: { $closing }
+
+build-review-simulated-opening = Simulated opening time: { $opening }
+
 build-review-state-updated = Build review state updated.
 
 build-review-superseded = The build changed after this review started, so the vote was closed.
 
 build-review-take-down = Take down
+
+build-review-timing-disputed = This differs from the submitted timing. The simulation can be wrong, so check the build in game.
 
 build-save-action = Save
 
@@ -5103,7 +5109,11 @@ schematic-convert-selected = Conversion release: { $label }
 
 schematic-download-label = Download schematic
 
-schematic-simulated-piston-evidence = **Simulated piston activity**: { $ticks } gt (moderator evidence only)
+schematic-simulated-closing = **Simulated closing time**: { $closing }
+
+schematic-simulated-control = **Control used**: { $x }, { $y }, { $z }
+
+schematic-simulated-opening = **Simulated opening time**: { $opening }
 
 schematic-video-action = Render video
 
@@ -5148,6 +5158,10 @@ schematics-build-schematic-previewed = This build's schematic cannot be previewe
 schematics-claim-limit = Render claim limit must be between 1 and 32.
 
 schematics-crop-schematic-build = Crop the schematic to the build itself and try again.
+
+schematics-door-not-timed = Squid could not time the door with this control.
+
+schematics-door-not-timed-action = Try another lever or button.
 
 schematics-errors-add-an-io-input-sign-or-use = Add an @io.* input sign, or use a schematic with an interactable input.
 

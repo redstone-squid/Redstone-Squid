@@ -159,15 +159,15 @@ VOTER_REASONS = tuple(
 """The reasons a voter may give for denying a build or edit."""
 
 
-def suggested_reasons(build: Build, *, has_schematic: bool) -> tuple[str, ...]:
+def suggested_reasons(build: Build, *, has_schematic: bool, timing_disputed: bool = False) -> tuple[str, ...]:
     """Reasons to ask for changes that match what `build` visibly lacks, for a form to preselect.
 
-    These are the gaps the review inbox flags. Staff still choose; a suggestion is only a start.
+    These are the gaps the review inbox flags, and a simulated timing that disagrees. Staff still choose; a suggestion is only a start.
     """
     gaps = {
         "missing_evidence": not (build.links or build.source_messages or has_schematic)
         or bool(build.extra_info.get("attachment_failures")),
-        "details": not build.credits or build.lacks_size or build.pictured_size.volume_conflict,
+        "details": not build.credits or build.lacks_size or build.pictured_size.volume_conflict or timing_disputed,
     }
     return tuple(code for code, missing in gaps.items() if missing)
 

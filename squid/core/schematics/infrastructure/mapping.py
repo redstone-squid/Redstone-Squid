@@ -5,8 +5,11 @@ from dataclasses import asdict
 from math import isfinite
 from typing import Any, Literal, cast
 
+from pydantic import TypeAdapter
+
 from squid.core.errors import DataIntegrityError
 from squid.core.schematics.application.attachments import SchematicPublication, StoredSchematic
+from squid.core.schematics.domain.doors.detection import DoorCycle
 from squid.core.schematics.domain.models import (
     AutostackLattice,
     SchematicAnalysis,
@@ -17,17 +20,26 @@ from squid.core.schematics.domain.models import (
     SchematicMetrics,
     SchematicSign,
     SchematicVisibility,
-    SimulationResult,
-    SimulationSample,
     Vector3,
 )
 from squid.core.schematics.models import BuildSchematic
 
+_DOOR_CYCLE = TypeAdapter(DoorCycle)
+
+
+def door_cycle_to_json(cycle: DoorCycle) -> dict[str, Any]:
+    return _DOOR_CYCLE.dump_python(cycle, mode="json")
+
 
 def to_row_values(analysis: SchematicAnalysis) -> dict[str, Any]:
-    """Flatten an analysis into the denormalised columns of `build_schematics`."""
+    """Flatten an analysis into the denormalised columns of `build_schematics`.
+
+    An analysis that could not time the door leaves `door_cycle` out, so an update keeps the timing
+    of a control that someone chose.
+    """
     metrics = analysis.metrics
     fingerprints = analysis.fingerprints
+    cycle = analysis.door.cycle if analysis.door is not None else None
     return {
         "width": metrics.dimensions.width,
         "height": metrics.dimensions.height,
@@ -52,7 +64,7 @@ def to_row_values(analysis: SchematicAnalysis) -> dict[str, Any]:
         "analyzer_version": analysis.analyzer_version,
         "analysis_schema_version": analysis.analysis_schema_version,
         "lattice": _lattice_to_json(analysis.lattice),
-    }
+    } | ({} if cycle is None else {"door_cycle": door_cycle_to_json(cycle)})
 
 
 def to_stored_schematic(row: BuildSchematic, *, source_format: str, byte_size: int) -> StoredSchematic:
@@ -123,7 +135,7 @@ def _to_stored_schematic(row: BuildSchematic, *, source_format: str, byte_size: 
             analysis_schema_version=row.analysis_schema_version,
             lattice=_lattice_from_json(row.lattice),
         ),
-        simulation_evidence=_simulation_from_json(row.simulation_evidence),
+        door_cycle=None if row.door_cycle is None else _DOOR_CYCLE.validate_python(row.door_cycle),
     )
 
 
@@ -168,73 +180,6 @@ def _lattice_from_json(payload: object | None) -> AutostackLattice | None:
         region_min=_vector(value["region_min"], field="lattice.region_min"),
         region_max=_vector(value["region_max"], field="lattice.region_max"),
         label=None if label is None else _string(label, field="lattice.label"),
-    )
-
-
-def simulation_to_json(result: SimulationResult) -> dict[str, Any]:
-    """Flatten persisted simulation evidence into JSON-safe values."""
-    values: dict[str, Any] = asdict(result)
-    values["input_position"] = list(result.input_position) if result.input_position is not None else None
-    values["samples"] = list(values["samples"])
-    values["notes"] = list(result.notes)
-    return values
-
-
-def _simulation_from_json(payload: object | None) -> SimulationResult | None:
-    if payload is None:
-        return None
-    value = _mapping(payload, field="simulation_evidence")
-    input_position = value.get("input_position")
-    source = value.get("input_source")
-    settled_tick = value.get("settled_tick")
-    last_piston_tick = value.get("last_piston_tick")
-    return SimulationResult(
-        ticks_run=_integer(value["ticks_run"], field="simulation_evidence.ticks_run"),
-        settled_tick=(
-            None if settled_tick is None else _integer(settled_tick, field="simulation_evidence.settled_tick")
-        ),
-        input_position=(
-            None if input_position is None else _vector(input_position, field="simulation_evidence.input_position")
-        ),
-        # Cast for the same reason as `lattice.mode` above: `_literal` validates the value against
-        # its options at runtime, but the checker widens the type variable back to `str`.
-        input_source=(
-            None
-            if source is None
-            else cast(
-                Literal["insign", "heuristic", "manual"],
-                _literal(source, ("insign", "heuristic", "manual"), field="simulation_evidence.input_source"),
-            )
-        ),
-        last_piston_tick=(
-            None
-            if last_piston_tick is None
-            else _integer(last_piston_tick, field="simulation_evidence.last_piston_tick")
-        ),
-        block_changes=_integer(value.get("block_changes", 0), field="simulation_evidence.block_changes"),
-        piston_events=_integer(value.get("piston_events", 0), field="simulation_evidence.piston_events"),
-        redstone_events=_integer(value.get("redstone_events", 0), field="simulation_evidence.redstone_events"),
-        trustworthy=_boolean(value.get("trustworthy", False), field="simulation_evidence.trustworthy"),
-        samples=tuple(
-            _simulation_sample(sample)
-            for sample in _sequence(value.get("samples", ()), field="simulation_evidence.samples")
-        ),
-        notes=tuple(
-            _string(note, field="simulation_evidence.notes item")
-            for note in _sequence(value.get("notes", ()), field="simulation_evidence.notes")
-        ),
-    )
-
-
-def _simulation_sample(payload: object) -> SimulationSample:
-    sample = _mapping(payload, field="simulation_evidence.samples item")
-    return SimulationSample(
-        tick=_integer(sample["tick"], field="simulation sample tick"),
-        x=_integer(sample["x"], field="simulation sample x"),
-        y=_integer(sample["y"], field="simulation sample y"),
-        z=_integer(sample["z"], field="simulation sample z"),
-        powered=_boolean(sample["powered"], field="simulation sample powered"),
-        signal_strength=_integer(sample["signal_strength"], field="simulation sample signal_strength"),
     )
 
 

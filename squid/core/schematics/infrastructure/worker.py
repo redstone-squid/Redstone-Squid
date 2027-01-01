@@ -39,7 +39,7 @@ import squid.config
 from squid.config import SchematicConfig
 from squid.core.errors import DomainError, InfrastructureError
 from squid.core.observability import add_counter, record_gauge, record_histogram, trace_context_headers
-from squid.core.schematics.application.commands import RenderRequest, SimulationRequest
+from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.video import VideoRenderRequest
 from squid.core.schematics.domain.doors.detection import DoorDetection
 from squid.core.schematics.domain.models import (
@@ -50,10 +50,9 @@ from squid.core.schematics.domain.models import (
     SchematicComparison,
     SchematicFormat,
     SchematicLimits,
-    SimulationResult,
     VersionLossEntry,
 )
-from squid.core.schematics.domain.values import VerifiedResourcePack
+from squid.core.schematics.domain.values import Vector3, VerifiedResourcePack
 from squid.core.schematics.errors import (
     InvalidSchematicError,
     SchematicSupportUnavailableError,
@@ -558,16 +557,16 @@ class SchematicWorkerPool:
                 frame = await self._call("render_video", params, (data,), self._config.video_timeout_seconds)
                 return _payload(frame)
 
-    async def detect_door(self, data: bytes, *, source_format: SchematicFormat) -> DoorDetection:
+    async def detect_door(
+        self, data: bytes, *, source_format: SchematicFormat, control: Vector3 | None = None
+    ) -> DoorDetection:
         frame = await self._call(
-            "detect_door", {"source_format": source_format.value}, (data,), self._config.simulate_timeout_seconds
+            "detect_door",
+            {"source_format": source_format.value, "control": control},
+            (data,),
+            self._config.simulate_timeout_seconds,
         )
         return wire.decode_door(_result(frame)["door"])
-
-    async def simulate(self, data: bytes, *, request: SimulationRequest) -> SimulationResult:
-        params = {"request": wire.encode_simulation_request(request)}
-        frame = await self._call("simulate", params, (data,), self._config.simulate_timeout_seconds)
-        return wire.decode_simulation(_result(frame)["simulation"])
 
     async def autostack(self, data: bytes, *, lattice: AutostackLattice, counts: tuple[int, ...]) -> bytes:
         params = {"lattice": wire.encode_lattice(lattice), "counts": list(counts)}

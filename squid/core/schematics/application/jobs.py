@@ -21,7 +21,7 @@ type SchematicJobOperation = Literal[
     "compare",
     "render",
     "render_video",
-    "simulate",
+    "detect_door",
     "autostack",
 ]
 RENDER_OPERATIONS: frozenset[SchematicJobOperation] = frozenset({"render", "render_video"})

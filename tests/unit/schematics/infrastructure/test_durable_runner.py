@@ -144,7 +144,7 @@ def test_historical_invalid_jobs_recover_input_choices_without_reclassifying_oth
         error_context=original.context,
     )
 
-    rebuilt = _job_failure("simulate", 10, snapshot)
+    rebuilt = _job_failure("detect_door", 10, snapshot)
 
     assert isinstance(rebuilt, AmbiguousSimulationInputError)
     assert rebuilt.candidates == original.candidates
@@ -153,7 +153,7 @@ def test_historical_invalid_jobs_recover_input_choices_without_reclassifying_oth
     assert rebuilt.context["job_id"] == snapshot.id
 
     invalid = _job_failure(
-        "simulate", 10, replace(snapshot, last_error="invalid file", error_context={"reason": "NBT"})
+        "detect_door", 10, replace(snapshot, last_error="invalid file", error_context={"reason": "NBT"})
     )
     assert type(invalid) is InvalidSchematicError
     assert invalid.context == {"reason": "NBT", "job_id": snapshot.id}

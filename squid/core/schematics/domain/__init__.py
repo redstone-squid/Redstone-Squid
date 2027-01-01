@@ -23,8 +23,6 @@ from squid.core.schematics.domain.models import (
     SchematicMetrics,
     SchematicSign,
     SchematicVisibility,
-    SimulationResult,
-    SimulationSample,
     Vector3,
     VersionLossEntry,
 )
@@ -48,8 +46,6 @@ __all__ = [
     "SchematicMetrics",
     "SchematicSign",
     "SchematicVisibility",
-    "SimulationResult",
-    "SimulationSample",
     "Vector3",
     "VerifiedResourcePack",
     "VersionLossEntry",

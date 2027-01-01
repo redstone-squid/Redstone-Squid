@@ -1,6 +1,7 @@
 """Durable schematic jobs using PostgreSQL, local artifacts, and a fake native analyzer."""
 
 from collections.abc import AsyncGenerator, Coroutine, Mapping
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Any, Literal, override
@@ -16,9 +17,10 @@ from squid.core.artifacts.application import ArtifactMetadata
 from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.errors import RateLimitedError
 from squid.core.persistence.base import Base
-from squid.core.schematics.application.commands import RenderRequest, SimulationRequest
+from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.jobs import ClaimedSchematicJob, SchematicJobService
 from squid.core.schematics.application.video import VideoRenderRequest
+from squid.core.schematics.domain.doors.detection import ControlUse, DoorCycle, DoorDetection
 from squid.core.schematics.domain.models import AutostackLattice, FingerprintPreset, SchematicFormat, SchematicLimits
 from squid.core.schematics.domain.values import VerifiedResourcePack
 from squid.core.schematics.errors import InvalidSchematicError
@@ -122,7 +124,12 @@ async def test_every_native_operation_crosses_the_durable_worker_boundary(
         )
         == native.render_output
     )
-    assert await _with_runner(runner, client.simulate(data, request=SimulationRequest())) == native.simulation_output
+    native.analysis = replace(native.analysis, door=DoorDetection(cycle=DoorCycle((ControlUse(3, (1, 2, 3)),), 6, 7)))
+    assert (
+        await _with_runner(runner, client.detect_door(data, source_format=SchematicFormat.LITEMATIC, control=(1, 2, 3)))
+        == native.analysis.door
+    )
+    assert native.door_controls == [(1, 2, 3)]
     assert await _with_runner(runner, client.autostack(data, lattice=lattice, counts=(2,))) == b"stacked"
 
 

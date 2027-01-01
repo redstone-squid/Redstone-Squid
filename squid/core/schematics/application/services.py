@@ -10,6 +10,7 @@ import anyio
 
 from squid.core.actors import Actor, WorkerActor
 from squid.core.errors import DataIntegrityError, InfrastructureError, SquidError
+from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, collection_page
 from squid.core.permissions.domain.catalogue import (
     BUILD_SCHEMATIC_DOWNLOAD_PRIVATE,
@@ -23,7 +24,7 @@ from squid.core.schematics.application.attachments import (
     SchematicPublication,
     StoredSchematic,
 )
-from squid.core.schematics.application.commands import ConvertRequest, IngestRequest, RenderRequest, SimulationRequest
+from squid.core.schematics.application.commands import ConvertRequest, IngestRequest, RenderRequest
 from squid.core.schematics.application.duplicates import (
     ALL_BUILDS,
     DuplicateCandidate,
@@ -47,7 +48,7 @@ from squid.core.schematics.application.previews import (
     StoredRender,
 )
 from squid.core.schematics.application.video_service import SchematicVideoService
-from squid.core.schematics.domain.doors.detection import MAX_WORLD_VOLUME, DoorDetection
+from squid.core.schematics.domain.doors.detection import MAX_WORLD_VOLUME, DoorCycle, DoorDetection
 from squid.core.schematics.domain.formats import inflated_size_at_most, sniff_schematic_format
 from squid.core.schematics.domain.models import (
     ANALYSIS_SCHEMA_VERSION,
@@ -57,7 +58,6 @@ from squid.core.schematics.domain.models import (
     SchematicComparison,
     SchematicFormat,
     SchematicLimits,
-    SimulationResult,
     Vector3,
     VersionLossEntry,
 )
@@ -163,21 +163,7 @@ class SchematicService:
         analysis = await self._analyze(
             sha256, request.data, source_format=source_format, with_lattice=request.with_lattice
         )
-        metrics = analysis.metrics
-        names = {state.partition("[")[0] for state in metrics.block_counts or ()}
-        if (
-            names & {"minecraft:piston", "minecraft:sticky_piston"}
-            and metrics.allocated_dimensions.volume <= MAX_WORLD_VOLUME
-        ):
-            try:
-                with self._quarantining(sha256, operation="detect_door"):
-                    door = await self._analyzer.detect_door(request.data, source_format=source_format)
-            except SquidError as exc:
-                # Optional simulation must not reject an otherwise readable upload.
-                logger.warning("Door detection for %s failed: %s", sha256, exc)
-                door = DoorDetection(reason="Door simulation was unavailable.")
-            analysis = replace(analysis, door=door)
-        return IngestedSchematic(sha256, analysis)
+        return IngestedSchematic(sha256, await self._with_door(request.data, analysis))
 
     async def _analyze(
         self, sha256: str, data: bytes, *, source_format: SchematicFormat, with_lattice: bool = True
@@ -186,6 +172,24 @@ class SchematicService:
             return await self._analyzer.analyze(
                 data, limits=self._limits, with_lattice=with_lattice, source_format=source_format
             )
+
+    async def _with_door(self, data: bytes, analysis: SchematicAnalysis) -> SchematicAnalysis:
+        """Add what opening and closing the door shows, if the file has pistons."""
+        metrics = analysis.metrics
+        names = {state.partition("[")[0] for state in metrics.block_counts or ()}
+        if (
+            names & {"minecraft:piston", "minecraft:sticky_piston"}
+            and metrics.allocated_dimensions.volume <= MAX_WORLD_VOLUME
+        ):
+            try:
+                with self._quarantining(metrics.sha256, operation="detect_door"):
+                    door = await self._analyzer.detect_door(data, source_format=metrics.source_format)
+            except SquidError as exc:
+                # Optional simulation must not reject an otherwise readable upload.
+                logger.warning("Door detection for %s failed: %s", metrics.sha256, exc)
+                door = DoorDetection(reason="Door simulation was unavailable.")
+            return replace(analysis, door=door)
+        return analysis
 
     async def outdated_files(self) -> tuple[OutdatedSchematic, ...]:
         """List attached files whose stored analysis this release would no longer produce."""
@@ -210,7 +214,7 @@ class SchematicService:
         if analysis.analysis_schema_version != ANALYSIS_SCHEMA_VERSION:
             msg = "The schematic worker runs another release. Deploy it before analyzing files again."
             raise InfrastructureError(msg, resource="schematic")
-        return await self._store.replace_analysis(analysis)
+        return await self._store.replace_analysis(await self._with_door(data, analysis))
 
     async def attach(
         self,
@@ -320,13 +324,17 @@ class SchematicService:
 
     async def public_view(self, build_id: int, schematic_id: int) -> bytes:
         """Return the bytes of a public attachment for the 3D viewer, even if it is not downloadable."""
+        _, content = await self._public_file(build_id, schematic_id)
+        return content
+
+    async def _public_file(self, build_id: int, schematic_id: int) -> tuple[StoredSchematic, bytes]:
         stored = await self._store.get_for_build(build_id, schematic_id)
         if stored is None or not stored.publication.is_public:
             raise SchematicNotFoundError
         content = await self._store.get_file(stored.file_sha256)
         if content is None:
             raise SchematicNotFoundError
-        return content
+        return stored, content
 
     async def featured_for_build(self, build_id: int) -> StoredSchematic | None:
         """Return this build's primary attachment, used for previews, conversion, and timing."""
@@ -602,31 +610,27 @@ class SchematicService:
         with self._quarantining(stored.file_sha256, operation="convert", stored=stored):
             return await self._analyzer.convert(data, target=request.target_format, data_version=data_version)
 
-    async def measure_timing(
-        self, build_id: int, *, input_position: Vector3 | None = None, max_ticks: int = 200
-    ) -> SimulationResult:
-        """Run and persist staff-facing timing evidence without editing the build timing."""
-        if not isinstance(self._actor, WorkerActor):
-            await self._permissions.require(self._actor, BUILD_SCHEMATIC_MEASURE_TIMING)
+    async def measure_door(self, build_id: int, schematic_id: int, control: Vector3) -> DoorCycle:
+        """Time a public schematic's door using the lever or button at `control`, and keep the result.
+
+        This is for doors whose control Squid cannot pick by itself. The build's own timing stays as it is.
+        """
+        await self._permissions.require(self._actor, BUILD_SCHEMATIC_MEASURE_TIMING)
         self._require_available()
-        capabilities = await self._analyzer.capabilities()
-        if not capabilities.can_simulate:
-            msg = "This schematic engine does not provide the verified tick simulator."
-            raise SchematicSupportUnavailableError(msg)
-        stored = await self._store.get_featured(build_id)
-        if stored is None:
-            raise SchematicNotFoundError(context={"build_id": build_id}, public_context={"build_id": build_id})
+        stored, data = await self._public_file(build_id, schematic_id)
         self._refuse_poisoned(stored.file_sha256)
-        data = await self._store.get_file(stored.file_sha256)
-        if data is None:
-            raise SchematicNotFoundError(context={"sha256": stored.file_sha256})
-        with self._quarantining(stored.file_sha256, operation="simulate", stored=stored):
-            result = await self._analyzer.simulate(
-                data,
-                request=SimulationRequest(input_position=input_position, max_ticks=max_ticks),
+        with self._quarantining(stored.file_sha256, operation="detect_door", stored=stored):
+            door = await self._analyzer.detect_door(
+                data, source_format=stored.analysis.metrics.source_format, control=control
             )
-        await self._store.record_simulation(stored.id, result)
-        return result
+        if door.cycle is None or not door.cycle.timed:
+            raise InvalidSchematicError(
+                tr(t"schematics-door-not-timed = Squid could not time the door with this control."),
+                end_user_action=tr(t"schematics-door-not-timed-action = Try another lever or button."),
+                developer_action=door.reason,
+            )
+        await self._store.record_door_cycle(stored.id, door.cycle)
+        return door.cycle
 
     def _vet(self, data: bytes, *, filename: str) -> SchematicFormat:
         """Check upload and inflation budgets, then infer a supported format.

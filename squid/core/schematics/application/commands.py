@@ -6,7 +6,7 @@ from typing import Literal
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
 from squid.core.media.domain.framing import PREVIEW_RATIO
-from squid.core.schematics.domain.models import PREVIEW_RENDER_WIDTH, SchematicFormat, Vector3
+from squid.core.schematics.domain.models import PREVIEW_RENDER_WIDTH, SchematicFormat
 from squid.core.schematics.domain.values import RgbaColor
 from squid_i18n import md_tr
 
@@ -78,19 +78,3 @@ class RenderRequest:
             self.zoom,
             self.background.as_tuple(),
         )
-
-
-@dataclass(frozen=True, slots=True)
-class SimulationRequest:
-    """An input actuation and the positions to observe during simulation.
-
-    input_position selects a lever or button explicitly. With None, the adapter first looks for a
-    single usable Insign input annotation, then for a single lever or button. Ambiguous controls
-    raise AmbiguousSimulationInputError rather than selecting one arbitrarily.
-    """
-
-    input_position: Vector3 | None = None
-    watch_positions: tuple[Vector3, ...] = ()
-    """Blocks to observe without actuating them during the simulation."""
-    max_ticks: int = 200
-    """Maximum simulated ticks before the run ends as a safety budget."""

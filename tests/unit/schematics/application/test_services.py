@@ -25,6 +25,7 @@ from squid.core.schematics.application import (
     SkippedRender,
 )
 from squid.core.schematics.application.duplicates import DuplicateDetectionPolicy
+from squid.core.schematics.domain.doors.detection import ControlUse, DoorCycle, DoorDetection
 from squid.core.schematics.domain.models import (
     SchematicFormat,
     SchematicLicense,
@@ -381,16 +382,21 @@ async def test_rendering_now_serves_the_recipe_the_queue_already_rendered() -> N
     assert len(analyzer.render_calls) == 1
 
 
-async def test_measure_timing_persists_evidence_without_editing_a_build() -> None:
+async def test_a_chosen_control_times_a_public_door() -> None:
+    cycle = DoorCycle((ControlUse(0, (12, 5, -3)), ControlUse(14, (12, 5, -3))), opening_time=6, closing_time=7)
     schematics, analyzer, store = service()
-    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
-        7, IngestRequest(data=litematic_bytes(), filename="door.litematic")
+    worker = schematics(actor=UserActor(account_id=1, is_bot_owner=True))
+    await worker.attach(
+        7,
+        IngestRequest(data=litematic_bytes(), filename="door.litematic"),
+        publication=original_publication(public=True),
     )
 
-    result = await schematics(actor=WorkerActor(worker_name="test-worker")).measure_timing(
-        7, input_position=(12, 5, -3)
-    )
+    with pytest.raises(InvalidSchematicError):
+        await worker.measure_door(7, 1, (12, 5, -3))
+    assert store.door_cycles == {}
 
-    assert result is analyzer.simulation_output
-    assert analyzer.simulate_calls[0][1].input_position == (12, 5, -3)
-    assert store.simulations[1] is result
+    analyzer.analysis = replace(analyzer.analysis, door=DoorDetection(cycle=cycle))
+    assert await worker.measure_door(7, 1, (12, 5, -3)) == cycle
+    assert analyzer.door_controls[-1] == (12, 5, -3)
+    assert store.door_cycles == {1: cycle}

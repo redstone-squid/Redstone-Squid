@@ -9,12 +9,12 @@ from squid.core.builds.application.ports import BuildEditingUnitOfWork
 from squid.core.errors import DataIntegrityError
 from squid.core.schematics.application.attachments import OutdatedSchematic, SchematicPublication, StoredSchematic
 from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateScope
+from squid.core.schematics.domain.doors.detection import DoorCycle
 from squid.core.schematics.domain.models import (
     FingerprintPreset,
     SchematicAnalysis,
     SchematicFormat,
     SchematicMetrics,
-    SimulationResult,
 )
 from squid.core.schematics.models import SchematicFile
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -58,7 +58,7 @@ class SchematicMetadataRepository(Protocol):
     async def find_metric_neighbours(
         self, metrics: SchematicMetrics, *, tolerance: float, limit: int = 25, scope: DuplicateScope = ALL_BUILDS
     ) -> list[StoredSchematic]: ...
-    async def record_simulation(self, schematic_id: int, result: SimulationResult) -> None: ...
+    async def record_door_cycle(self, schematic_id: int, cycle: DoorCycle) -> None: ...
 
 
 class SchematicStorageService:
@@ -208,9 +208,9 @@ class SchematicStorageService:
                 metrics, tolerance=tolerance, limit=limit, scope=scope
             )
 
-    async def record_simulation(self, schematic_id: int, result: SimulationResult) -> None:
+    async def record_door_cycle(self, schematic_id: int, cycle: DoorCycle) -> None:
         async with self._uow_factory() as uow:
-            await uow.schematic_metadata.record_simulation(schematic_id, result)
+            await uow.schematic_metadata.record_door_cycle(schematic_id, cycle)
             await uow.commit()
 
 

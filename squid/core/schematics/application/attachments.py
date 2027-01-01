@@ -7,12 +7,12 @@ from whenever import Instant
 
 from squid.core.errors import DataIntegrityError
 from squid.core.i18n import tr
+from squid.core.schematics.domain.doors.detection import DoorCycle
 from squid.core.schematics.domain.models import (
     SchematicAnalysis,
     SchematicFormat,
     SchematicLicense,
     SchematicVisibility,
-    SimulationResult,
 )
 
 
@@ -85,7 +85,8 @@ class StoredSchematic:
     original_filename: str | None
     analysis: SchematicAnalysis
     publication: SchematicPublication = SchematicPublication()
-    simulation_evidence: SimulationResult | None = None
+    door_cycle: DoorCycle | None = None
+    """Simulated door timing. It never changes the build's declared timing."""
     uploaded_by_account_id: int | None = None
     """Account that supplied the file, or None for legacy rows and deleted accounts."""
     attached_at: Instant | None = None

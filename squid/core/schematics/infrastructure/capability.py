@@ -3,7 +3,7 @@
 import importlib.util
 from functools import cache
 
-from squid.core.schematics.application.commands import RenderRequest, SimulationRequest
+from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.domain.doors.detection import DoorDetection
 from squid.core.schematics.domain.models import (
     AnalyzerCapabilities,
@@ -13,10 +13,9 @@ from squid.core.schematics.domain.models import (
     SchematicComparison,
     SchematicFormat,
     SchematicLimits,
-    SimulationResult,
     VersionLossEntry,
 )
-from squid.core.schematics.domain.values import VerifiedResourcePack
+from squid.core.schematics.domain.values import Vector3, VerifiedResourcePack
 from squid.core.schematics.errors import SchematicSupportUnavailableError
 
 ENGINE_MODULE = "nucleation"
@@ -80,10 +79,9 @@ class NullSchematicAnalyzer:
     ) -> bytes:
         raise self._unavailable()
 
-    async def detect_door(self, data: bytes, *, source_format: SchematicFormat) -> DoorDetection:
-        raise self._unavailable()
-
-    async def simulate(self, data: bytes, *, request: SimulationRequest) -> SimulationResult:
+    async def detect_door(
+        self, data: bytes, *, source_format: SchematicFormat, control: Vector3 | None = None
+    ) -> DoorDetection:
         raise self._unavailable()
 
     async def autostack(self, data: bytes, *, lattice: AutostackLattice, counts: tuple[int, ...]) -> bytes:

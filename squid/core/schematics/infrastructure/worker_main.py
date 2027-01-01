@@ -179,15 +179,12 @@ def handle(
         )
 
     if operation == "detect_door":
-        door = engine.detect_door(payloads[0], source_format=SchematicFormat(params["source_format"]))
-        return {"door": wire.encode_door(door)}, b""
-
-    if operation == "simulate":
-        result = engine.simulate(
+        door = engine.detect_door(
             payloads[0],
-            request=wire.decode_simulation_request(params.get("request")),
+            source_format=SchematicFormat(params["source_format"]),
+            control=wire.decode_control(params.get("control")),
         )
-        return {"simulation": wire.encode_simulation(result)}, b""
+        return {"door": wire.encode_door(door)}, b""
 
     if operation == "autostack":
         lattice, counts = wire.decode_autostack_params(params)

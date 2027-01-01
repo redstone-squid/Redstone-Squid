@@ -1,7 +1,7 @@
 """Public application API for schematics."""
 
 from squid.core.schematics.application.attachments import SchematicPublication, StoredSchematic
-from squid.core.schematics.application.commands import ConvertRequest, IngestRequest, RenderRequest, SimulationRequest
+from squid.core.schematics.application.commands import ConvertRequest, IngestRequest, RenderRequest
 from squid.core.schematics.application.duplicates import DuplicateCandidate
 from squid.core.schematics.application.jobs import (
     ClaimedSchematicJob,
@@ -61,7 +61,6 @@ __all__ = [
     "SchematicRepository",
     "SchematicService",
     "SchematicVersionResolver",
-    "SimulationRequest",
     "SkippedRender",
     "StoredSchematic",
     "VerifiedResourcePack",

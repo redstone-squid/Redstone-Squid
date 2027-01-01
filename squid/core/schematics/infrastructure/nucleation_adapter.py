@@ -17,6 +17,7 @@ import os
 import shutil
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Annotated, Any, Literal, cast
@@ -24,9 +25,16 @@ from typing import Annotated, Any, Literal, cast
 import nucleation
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, TypeAdapter, ValidationError
 
-from squid.core.schematics.application.commands import RenderRequest, SimulationRequest
+from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.video import VideoRenderRequest
-from squid.core.schematics.domain.doors.detection import MAX_WORLD_VOLUME, DoorDetection, detect_cycle
+from squid.core.schematics.domain.doors.detection import (
+    MAX_WORLD_VOLUME,
+    ControlUse,
+    DoorCycle,
+    DoorDetection,
+    Movement,
+    detect_cycle,
+)
 from squid.core.schematics.domain.formats import sniff_schematic_format
 from squid.core.schematics.domain.models import (
     ANALYSIS_SCHEMA_VERSION,
@@ -41,8 +49,6 @@ from squid.core.schematics.domain.models import (
     SchematicLimits,
     SchematicMetrics,
     SchematicSign,
-    SimulationResult,
-    SimulationSample,
     Vector3,
     VersionLossEntry,
 )
@@ -101,14 +107,15 @@ class _SnapshotBlock(_EngineRecord):
     state: str
 
 
-class _SimulationEvent(_EngineRecord):
-    tick: int
-    piston: int = 0
-    redstone: int = 0
-
-
 class _BlockEntityAudit(_EngineRecord):
     missing_total: int = 0
+
+
+class _MovingBlock(_EngineRecord):
+    source: Vector3 = Field(alias="from")
+    target: Vector3 = Field(alias="to")
+    started: int
+    lands: int
 
 
 _PositionWire = Annotated[list[StrictInt], Field(min_length=3, max_length=3)]
@@ -128,9 +135,8 @@ class _LatticeWire(_EngineRecord):
 _CONVERSION_WIRE = TypeAdapter(_ConversionWire)
 _BOUNDS_WIRE = TypeAdapter(tuple[int, int, int, int, int, int])
 _SNAPSHOT_WIRE = TypeAdapter(list[_SnapshotBlock])
-_EVENTS_WIRE = TypeAdapter(list[_SimulationEvent])
+_MOVING_WIRE = TypeAdapter(list[_MovingBlock])
 _AUDIT_WIRE = TypeAdapter(_BlockEntityAudit)
-_PROBES_WIRE = TypeAdapter(list[str])
 _BLOCK_COUNTS_WIRE = TypeAdapter(dict[str, Annotated[StrictInt, Field(ge=0)]])
 _REGION_NAMES_WIRE = TypeAdapter(list[str])
 _LOSSES_WIRE = TypeAdapter(list[_LossWire])
@@ -283,7 +289,7 @@ def _world_snapshot(simulation: nucleation.TickSimulation, origin: Vector3) -> d
     return {(row.pos[0] + ox, row.pos[1] + oy, row.pos[2] + oz): row.state for row in rows}
 
 
-def detect_door(data: bytes, *, source_format: SchematicFormat) -> DoorDetection:
+def detect_door(data: bytes, *, source_format: SchematicFormat, control: Vector3 | None = None) -> DoorDetection:
     """Operate one control twice to observe the two settled layouts of a door.
 
     Native snapshots contain only non-air states. GameTest import subtracts the
@@ -301,7 +307,7 @@ def detect_door(data: bytes, *, source_format: SchematicFormat) -> DoorDetection
         return DoorDetection(reason="Schematic exceeds the hallway search volume.")
     origin = ox, oy, oz
     simulation = _tick_simulation(schematic, origin)
-    budget = SimulationRequest().max_ticks
+    budget = _SETTLE_TICKS
     if not simulation.run_until_quiescent(budget):
         return DoorDetection(reason="The starting state did not settle.")
     initial = _world_snapshot(simulation, origin)
@@ -312,15 +318,24 @@ def detect_door(data: bytes, *, source_format: SchematicFormat) -> DoorDetection
     ]
     if not controls:
         return DoorDetection(reason="No supported door control was found.")
+    chosen = None if control is None else (control[0] - ox, control[1] - oy, control[2] - oz)
     try:
-        control, _ = _resolve_simulation_input(schematic, controls, None)
+        local = _resolve_simulation_input(schematic, controls, chosen)
     except AmbiguousSimulationInputError:
+        if control is not None:
+            raise
         return DoorDetection(reason="Several possible door controls were found.")
-    endpoints = []
+    position = (local[0] + ox, local[1] + oy, local[2] + oz)
+    uses: list[ControlUse] = []
+    movements: list[list[Movement]] = []
+    endpoints: list[dict[Vector3, str]] = []
     for _ in range(2):
-        simulation.use_block(*control)
-        if not simulation.run_until_quiescent(budget):
+        uses.append(ControlUse(simulation.tick_count(), position))
+        simulation.use_block(*local)
+        moved = _movements_until_settled(simulation, origin, budget)
+        if moved is None:
             return DoorDetection(reason="The input cycle did not settle.")
+        movements.append(moved)
         endpoints.append(_world_snapshot(simulation, origin))
     if simulation.piston_retract_contacts():
         return DoorDetection(reason="The engine reported unsupported piston/entity contacts.")
@@ -339,70 +354,39 @@ def detect_door(data: bytes, *, source_format: SchematicFormat) -> DoorDetection
         if _json_object(facts, "block geometry").get("full_cube") is True:
             full_names.add(name)
     full_states = {state for state in states if state.partition("[")[0] in full_names}
-    return detect_cycle(initial, actuated, returned, full_states)
-
-
-def simulate(data: bytes, *, request: SimulationRequest) -> SimulationResult:
-    """Actuate one input in a quiescent schematic and collect piston timing evidence.
-
-    InWorld loading treats blocks as already placed, avoiding observer pulses caused by placing
-    the schematic itself. Reject a world that is already changing, actuate the selected input,
-    then run until it settles or reaches max_ticks. With watched positions, collect a sample after
-    each step. Mark evidence trustworthy only when it settles, has piston events, and reports neither
-    missing block entities nor unsupported piston/entity contacts.
-    """
-    schematic = _load(data)
-    simulation = _tick_simulation(schematic, (0, 0, 0))
-
-    if simulation.changes_count() != 0 or not simulation.is_quiescent():
-        msg = "This schematic was already active when loaded, so a timing would be unreliable."
-        raise InvalidSchematicError(msg, end_user_action="Save the build while it is completely at rest.")
-
-    # Start timing from the chosen input, after confirming the saved circuit is at rest.
-    snapshot = _engine_json(simulation.world_snapshot_json(), _SNAPSHOT_WIRE, "simulation snapshot")
-    input_position, input_source = _resolve_simulation_input(schematic, snapshot, request.input_position)
-    simulation.use_block(*input_position)
-    samples: list[SimulationSample] = []
-    if request.watch_positions:
-        settled = False
-        for _ in range(request.max_ticks):
-            simulation.step()
-            samples.extend(_simulation_samples(simulation, request.watch_positions))
-            if simulation.is_quiescent():
-                settled = True
-                break
-    else:
-        settled = simulation.run_until_quiescent(request.max_ticks)
-
-    # Audit the run before presenting its piston timing as usable evidence.
-    event_rows = _engine_json(simulation.events_summary_json(), _EVENTS_WIRE, "simulation event summary")
-    piston_ticks = [row.tick for row in event_rows if row.piston > 0]
+    door = detect_cycle(initial, actuated, returned, full_states)
     audit = _engine_json(
         nucleation.TickSimulation.block_entity_audit_json(schematic), _AUDIT_WIRE, "block entity audit"
     )
-    missing_block_entities = audit.missing_total
-    unsupported_contacts = simulation.piston_retract_contacts()
-    notes: list[str] = []
-    if not settled:
-        notes.append(f"The build did not settle within the {request.max_ticks} gt budget.")
-    if missing_block_entities:
-        notes.append(f"The file is missing {missing_block_entities} block entity record(s).")
-    if unsupported_contacts:
-        notes.append(f"The run encountered {unsupported_contacts} unsupported piston/entity contact(s).")
+    # Containers and comparators without their data can change when pistons fire.
+    if audit.missing_total or not all(movements):
+        return door
+    return replace(door, cycle=DoorCycle.measure((uses[0], uses[1]), (movements[0], movements[1]), door.candidates))
 
-    return SimulationResult(
-        ticks_run=simulation.tick_count(),
-        settled_tick=simulation.tick_count() if settled else None,
-        input_position=input_position,
-        input_source=input_source,
-        last_piston_tick=max(piston_ticks) if piston_ticks else None,
-        block_changes=simulation.changes_count(),
-        piston_events=sum(row.piston for row in event_rows),
-        redstone_events=sum(row.redstone for row in event_rows),
-        trustworthy=settled and missing_block_entities == 0 and unsupported_contacts == 0 and bool(piston_ticks),
-        samples=tuple(samples),
-        notes=tuple(notes),
-    )
+
+def _movements_until_settled(
+    simulation: nucleation.TickSimulation, origin: Vector3, budget: int
+) -> list[Movement] | None:
+    """Run until the circuit rests, returning every piston movement, or None if it outlasts the budget."""
+    ox, oy, oz = origin
+    started = simulation.tick_count()
+    landed: dict[tuple[Vector3, Vector3, int], int] = {}
+    for _ in range(budget):
+        simulation.step()
+        tick = simulation.tick_count()
+        for block in _engine_json(simulation.moving_blocks_json(), _MOVING_WIRE, "moving blocks"):
+            # A piston that reverses early places its blocks before they were due to land.
+            landed[block.source, block.target, block.started] = min(block.lands, tick) - started
+        if simulation.is_quiescent():
+            return [
+                Movement(
+                    (source[0] + ox, source[1] + oy, source[2] + oz),
+                    (target[0] + ox, target[1] + oy, target[2] + oz),
+                    ticks,
+                )
+                for (source, target, _), ticks in landed.items()
+            ]
+    return None
 
 
 def autostack(data: bytes, *, lattice: AutostackLattice, counts: tuple[int, ...]) -> bytes:
@@ -421,62 +405,15 @@ def autostack(data: bytes, *, lattice: AutostackLattice, counts: tuple[int, ...]
 
 
 _INPUT_BLOCK_NAMES = ("lever", "_button")
-
-
-def _simulation_samples(
-    simulation: nucleation.TickSimulation, watch_positions: Sequence[Vector3]
-) -> tuple[SimulationSample, ...]:
-    """Read every requested observation after the simulation's current tick."""
-    payload = _engine_json(
-        simulation.read_probes(json.dumps([list(position) for position in watch_positions])),
-        _PROBES_WIRE,
-        "simulation probes",
-    )
-    if len(payload) != len(watch_positions):
-        msg = "The engine returned the wrong number of simulation probes."
-        raise InvalidSchematicError(
-            msg,
-            context={"expected": len(watch_positions), "actual": len(payload)},
-        )
-    tick = simulation.tick_count()
-    return tuple(
-        _simulation_sample(tick, position, state) for position, state in zip(watch_positions, payload, strict=True)
-    )
-
-
-def _simulation_sample(tick: int, position: Vector3, state: str) -> SimulationSample:
-    properties: dict[str, str] = {}
-    if "[" in state and state.endswith("]"):
-        raw_properties = state.partition("[")[2][:-1]
-        for item in raw_properties.split(","):
-            key, separator, value = item.partition("=")
-            if separator:
-                properties[key] = value
-    raw_signal = properties.get("power", "0")
-    try:
-        signal_strength = int(raw_signal)
-    except ValueError:
-        signal_strength = 0
-    if not 0 <= signal_strength <= 15:
-        signal_strength = 0
-    powered = signal_strength > 0 or properties.get("powered") == "true" or properties.get("lit") == "true"
-    if powered and signal_strength == 0:
-        signal_strength = 15
-    return SimulationSample(
-        tick=tick,
-        x=position[0],
-        y=position[1],
-        z=position[2],
-        powered=powered,
-        signal_strength=signal_strength,
-    )
+_SETTLE_TICKS = 200
+"""How long a circuit may run before the simulation gives up on it."""
 
 
 def _resolve_simulation_input(
     schematic: nucleation.Schematic,
     snapshot: Sequence[_SnapshotBlock],
     manual: Vector3 | None,
-) -> tuple[Vector3, Literal["insign", "heuristic", "manual"]]:
+) -> Vector3:
     """Choose one actuator without ever guessing between ambiguous controls.
 
     The snapshot, `manual`, and the result count from the schematic's lowest corner, as the simulator does.
@@ -492,7 +429,7 @@ def _resolve_simulation_input(
     if manual is not None:
         if manual not in controls:
             raise AmbiguousSimulationInputError(candidates=controls, rejected=manual)
-        return manual, "manual"
+        return manual
 
     # The compiler rejects the whole schematic when any sign has an "@" that is not an annotation.
     # https://github.com/Schem-at/Nucleation/issues/81
@@ -507,9 +444,9 @@ def _resolve_simulation_input(
     annotated = {(x - ox, y - oy, z - oz) for x, y, z in _insign_input_positions(compiled)}
     annotated_controls = sorted(annotated & controls.keys())
     if len(annotated_controls) == 1:
-        return annotated_controls[0], "insign"
+        return annotated_controls[0]
     if len(controls) == 1:
-        return next(iter(controls)), "heuristic"
+        return next(iter(controls))
     raise AmbiguousSimulationInputError(candidates=controls)
 
 
@@ -983,7 +920,7 @@ def render_video(
             )
         simulation.run(interaction.tick - simulation.tick_count())
         snapshot = _engine_json(simulation.world_snapshot_json(), _SNAPSHOT_WIRE, "simulation snapshot")
-        position, _ = _resolve_simulation_input(schematic, snapshot, position)
+        position = _resolve_simulation_input(schematic, snapshot, position)
         simulation.use_block(*position)
         args.extend(("--click", f"{position[0]},{position[1]},{position[2]}@{interaction.tick}"))
     # The supervisor enforces the deadline and kills this process group, including FFmpeg.

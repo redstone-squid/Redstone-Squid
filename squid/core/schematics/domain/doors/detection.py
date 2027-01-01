@@ -1,7 +1,7 @@
 """Compare repeatable endpoints of an input cycle in source coordinates."""
 
 from collections import defaultdict
-from collections.abc import Set
+from collections.abc import Sequence, Set
 from dataclasses import dataclass
 from math import prod
 from typing import Literal
@@ -97,11 +97,74 @@ class DoorCandidate:
 
 
 @dataclass(frozen=True, slots=True)
+class ControlUse:
+    """One press of a lever or button, `tick` game ticks after the schematic is loaded."""
+
+    tick: int
+    position: Vector3
+
+
+@dataclass(frozen=True, slots=True)
+class Movement:
+    """A block that a piston moved. `landed` counts game ticks from the control's use."""
+
+    source: Vector3
+    target: Vector3
+    landed: int
+
+
+@dataclass(frozen=True, slots=True)
+class DoorCycle:
+    """A simulated opening and closing, with the control uses that reproduce it.
+
+    The times are evidence to compare with what the submitter measured, in game ticks. They end
+    when the last block entering or leaving the hallway lands. A time is None when the hallway is
+    unknown or its interpretations disagree.
+    """
+
+    uses: tuple[ControlUse, ...]
+    opening_time: int | None = None
+    closing_time: int | None = None
+
+    @property
+    def timed(self) -> bool:
+        return self.opening_time is not None or self.closing_time is not None
+
+    @classmethod
+    def measure(
+        cls,
+        uses: tuple[ControlUse, ControlUse],
+        movements: tuple[Sequence[Movement], Sequence[Movement]],
+        candidates: Sequence[DoorCandidate],
+    ) -> DoorCycle:
+        """Time the hallway's blocks after each of the two uses."""
+        openings: set[int | None] = set()
+        closings: set[int | None] = set()
+        for candidate in candidates:
+            interior = set(candidate.interior)
+            # A player's click is handled after that tick's pistons, so the first ones start a tick later.
+            first, second = (
+                max((move.landed + 1 for move in moves if {move.source, move.target} & interior), default=None)
+                for moves in movements
+            )
+            closing, opening = (first, second) if candidate.closed_endpoint == "actuated" else (second, first)
+            openings.add(opening)
+            closings.add(closing)
+        return cls(
+            uses,
+            opening_time=openings.pop() if len(openings) == 1 else None,
+            closing_time=closings.pop() if len(closings) == 1 else None,
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class DoorDetection:
     """All surviving interpretations, or a reason when the detector has no conclusion."""
 
     candidates: tuple[DoorCandidate, ...] = ()
     reason: str = ""
+    cycle: DoorCycle | None = None
+    """Missing when the door could not be opened and closed by one control."""
 
 
 def detect_cycle(initial: World, actuated: World, returned: World, full_blocks: Set[str]) -> DoorDetection:

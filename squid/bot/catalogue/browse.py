@@ -250,8 +250,8 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
                 else None
             )
             owners = await application.accounts.credit_owners(self._build_id) if model.credits else {}
-        has_schematic = schematic is not None and schematic.return_value is not None
-        return build.View(model, self.render_build(model), has_schematic, owners)
+        featured = schematic.return_value if schematic is not None else None
+        return build.View(model, self.render_build(model), featured, owners)
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
@@ -270,6 +270,7 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
         edits = review.edits
         return (
             view.card,
+            *(section(view) for section in ui.use(build.evidence)),
             bool(view.build.credits) and credit_choices(view.build.credits, view.owners),
             (bool(actions) or any(group.controls for group in more))
             and ui.actions(*actions, more=more, overflow=ui.semantic.ControlOverflow.WRAP),

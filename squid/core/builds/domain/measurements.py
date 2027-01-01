@@ -78,6 +78,16 @@ class EntranceSpec:
             if getattr(self, name) is None:
                 object.__setattr__(self, f"{name}_approximate", False)
 
+    def disputed_by(self, opening_time: int | None, closing_time: int | None) -> bool:
+        """Whether another measurement differs from a time given here as exact."""
+        return any(
+            stated is not None and measured is not None and not approximate and stated != measured
+            for stated, approximate, measured in (
+                (self.normal_opening_time, self.normal_opening_time_approximate, opening_time),
+                (self.normal_closing_time, self.normal_closing_time_approximate, closing_time),
+            )
+        )
+
     @property
     def opening(self) -> tuple[int, int, int] | None:
         """The opening once its width and height are known. An unknown depth means one block."""
