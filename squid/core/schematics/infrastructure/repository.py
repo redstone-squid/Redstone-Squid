@@ -13,6 +13,7 @@ from squid.core.builds.infrastructure.measured_tags import MeasuredTags
 from squid.core.builds.models import Build
 from squid.core.schematics.application.attachments import OutdatedSchematic, SchematicPublication, StoredSchematic
 from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateScope
+from squid.core.schematics.domain.components import OldestRelease
 from squid.core.schematics.domain.doors.detection import DoorCycle
 from squid.core.schematics.domain.flight import Launch
 from squid.core.schematics.domain.models import (
@@ -130,6 +131,7 @@ class PostgresSchematicRepository:
         if launches is None and kept_launches:
             analysis = replace(analysis, flight=None)
         await self._record_simulations(schematic_id, analysis)
+        await self._record_components(sha256, analysis)
         if primary:
             await self._previews.featured_attachment_changed(build_id)
             await MeasuredTags(session).refresh(build_id)
@@ -229,6 +231,7 @@ class PostgresSchematicRepository:
             for column, value in to_row_values(analysis).items():
                 setattr(row, column, value)
             await self._record_simulations(row.id, analysis)
+        await self._record_components(metrics.sha256, analysis)
         await session.flush()
         for build_id in redrawn:
             await self._previews.queue_render(build_id)
@@ -375,6 +378,21 @@ class PostgresSchematicRepository:
                     for run in analysis.flight.engines
                 ],
             )
+
+    async def _record_components(self, sha256: str, analysis: SchematicAnalysis) -> None:
+        # A draft analyzed by an older release has no layout, and must not clear a newer one.
+        if analysis.layout is None:
+            return
+        oldest = OldestRelease.measure(analysis.metrics.block_counts)
+        await self._active_session().execute(
+            update(SchematicFile)
+            .where(SchematicFile.sha256 == sha256)
+            .values(
+                layout=analysis.layout.parts,
+                oldest_release=oldest.release if oldest else None,
+                oldest_release_component=oldest.component if oldest else None,
+            )
+        )
 
     @staticmethod
     def _joined() -> Select[BuildSchematic, str, int]:

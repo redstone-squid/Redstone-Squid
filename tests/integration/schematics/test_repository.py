@@ -11,7 +11,7 @@ from pathlib import Path
 
 import anyio
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -35,6 +35,7 @@ from squid.core.schematics.domain.flight import (
     LaunchStep,
     MovementMode,
 )
+from squid.core.schematics.domain.layout import ComponentLayout
 from squid.core.schematics.domain.models import (
     ANALYSIS_SCHEMA_VERSION,
     FingerprintPreset,
@@ -43,7 +44,7 @@ from squid.core.schematics.domain.models import (
     SchematicVisibility,
 )
 from squid.core.schematics.domain.simulation import ControlUse
-from squid.core.schematics.models import SchematicJob
+from squid.core.schematics.models import SchematicFile, SchematicJob
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
 from tests.unit.schematics.fakes import make_analysis
@@ -156,13 +157,20 @@ async def test_a_new_analysis_replaces_outdated_ones_and_redraws_only_changed_bu
     before = [await store.get_featured(build_id) for build_id in (1, 2)]
 
     assert [set(file.build_ids) for file in await store.outdated_files("new")] == [{1, 2}]
-    assert await store.replace_analysis(current, ()) == 2
+    layout = ComponentLayout({"repeater[delay=1,facing=east]": ((0, 0, 0),)})
+    assert await store.replace_analysis(replace(current, layout=layout), ()) == 2
 
     assert [await store.get_featured(build_id) for build_id in (1, 2)] == [
         replace(stored, analysis=current) for stored in before if stored is not None
     ]
     async with async_session_factory() as session:
         assert (await session.scalars(text("SELECT build_id FROM schematic_render_queue"))).all() == [1]
+        components = select(SchematicFile.layout, SchematicFile.oldest_release, SchematicFile.oldest_release_component)
+        assert (await session.execute(components)).one() == (
+            {"repeater[delay=1,facing=east]": [[0, 0, 0]]},
+            "Beta 1.3",
+            "repeater",
+        )
     assert await store.outdated_files("new") == ()
     assert await store.replace_analysis(current, ()) == 0
 

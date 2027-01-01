@@ -11,16 +11,18 @@ from typing import Literal
 from squid.core.i18n import tr
 from squid.core.schematics.domain.doors.detection import DoorDetection
 from squid.core.schematics.domain.flight import FlightDetection
+from squid.core.schematics.domain.layout import ComponentLayout
 from squid.core.schematics.domain.values import Vector3 as Vector3
 from squid_i18n import Text
 
 SCHEMATIC_FILE_SCHEMA_MAX_BYTES = 16 * 1024 * 1024
 """Fixed compressed-byte ceiling encoded in the database schema."""
 
-ANALYSIS_SCHEMA_VERSION = 5
+ANALYSIS_SCHEMA_VERSION = 6
+"""Raise this when the same engine would now give a stored file a different analysis."""
+
 RELAUNCHED_SCHEMA_VERSION = 0
 """Stored for a file whose launches changed since it was analyzed, so the worker analyzes it again."""
-"""Raise this when the same engine would now give a stored file a different analysis."""
 
 PREVIEW_RENDER_WIDTH = 1280
 """The default width of a build's preview render; its height follows `PREVIEW_RATIO`."""
@@ -246,6 +248,8 @@ class SchematicAnalysis:
     door: DoorDetection | None = None
     flight: FlightDetection | None = None
     """None if the file has a door, no pistons, or nothing here can measure flight."""
+    layout: ComponentLayout | None = None
+    """Kept on the file, so an analysis read back from a build leaves it out."""
 
 
 @dataclass(frozen=True, slots=True)

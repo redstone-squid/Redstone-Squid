@@ -30,6 +30,7 @@ from squid.core.schematics.application.commands import RenderRequest
 from squid.core.schematics.application.video import VideoRenderRequest
 from squid.core.schematics.domain.doors.detection import DoorDetection
 from squid.core.schematics.domain.flight import FlightDetection, Launch
+from squid.core.schematics.domain.layout import ComponentLayout
 from squid.core.schematics.domain.models import (
     AnalyzerCapabilities,
     AutostackLattice,
@@ -233,6 +234,7 @@ class _AnalysisJson(_WorkerJson):
     lattice: _LatticeJson | None = None
     door: DoorDetection | None = None
     flight: FlightDetection | None = None
+    layout: ComponentLayout | None = None
 
 
 class _ComparisonJson(_WorkerJson):

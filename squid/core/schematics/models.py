@@ -1,6 +1,7 @@
 """SQLAlchemy schematic storage models."""
 
 import uuid
+from collections.abc import Mapping, Sequence
 
 from sqlalchemy import (
     BigInteger,
@@ -40,6 +41,10 @@ class SchematicFile(Base):
             f"byte_size > 0 AND byte_size <= {SCHEMATIC_FILE_SCHEMA_MAX_BYTES}",
             name="schematic_files_size_bounded",
         ),
+        CheckConstraint(
+            "(oldest_release IS NULL) = (oldest_release_component IS NULL)",
+            name="schematic_files_oldest_release_complete",
+        ),
     )
 
     sha256: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -52,6 +57,21 @@ class SchematicFile(Base):
     created_at: Mapped[Instant] = mapped_column(
         InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now
     )
+    layout: Mapped[Mapping[str, Sequence[Sequence[int]]] | None] = mapped_column(
+        JSONB(none_as_null=True), default=None, deferred=True, deferred_raiseload=True
+    )
+    """Positions of the redstone components by kind and settings. See `ComponentLayout`.
+
+    Null until the file is analyzed again. Large builds take megabytes, so select it only when needed.
+    """
+    oldest_release: Mapped[str | None] = mapped_column(Text, default=None)
+    """The first Java release with every component in the file, such as `1.11.0`. See `OldestRelease`.
+
+    The build may need a newer one. Null until the file is analyzed again, or if its components are all older
+    than the version catalogue.
+    """
+    oldest_release_component: Mapped[str | None] = mapped_column(Text, default=None)
+    """A component added in `oldest_release`, such as `observer`."""
 
 
 class BuildSchematic(Base, kw_only=True):

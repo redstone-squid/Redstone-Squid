@@ -34,6 +34,7 @@ from squid.core.schematics.domain.doors.detection import (
     detect_cycle,
 )
 from squid.core.schematics.domain.formats import sniff_schematic_format
+from squid.core.schematics.domain.layout import ComponentLayout
 from squid.core.schematics.domain.models import (
     ANALYSIS_SCHEMA_VERSION,
     AnalyzerCapabilities,
@@ -106,6 +107,14 @@ class _SnapshotBlock(_EngineRecord):
     state: str
 
 
+class _PlacedBlock(_EngineRecord):
+    name: str
+    properties: list[list[str]]
+    x: int
+    y: int
+    z: int
+
+
 class _BlockEntityAudit(_EngineRecord):
     missing_total: int = 0
 
@@ -136,6 +145,7 @@ _BOUNDS_WIRE = TypeAdapter(tuple[int, int, int, int, int, int])
 _SNAPSHOT_WIRE = TypeAdapter(list[_SnapshotBlock])
 _MOVING_WIRE = TypeAdapter(list[_MovingBlock])
 _AUDIT_WIRE = TypeAdapter(_BlockEntityAudit)
+_PLACED_WIRE = TypeAdapter(list[_PlacedBlock])
 _BLOCK_COUNTS_WIRE = TypeAdapter(dict[str, Annotated[StrictInt, Field(ge=0)]])
 _REGION_NAMES_WIRE = TypeAdapter(list[str])
 _LOSSES_WIRE = TypeAdapter(list[_LossWire])
@@ -190,6 +200,10 @@ def analyze(
         analyzer_version=analyzer_version(),
         analysis_schema_version=ANALYSIS_SCHEMA_VERSION,
         lattice=lattice,
+        layout=ComponentLayout.from_blocks(
+            (block.name, {key: value for key, value in block.properties}, (block.x, block.y, block.z))
+            for block in _engine_json(schematic.get_non_air_blocks_json(), _PLACED_WIRE, "blocks")
+        ),
     )
 
 

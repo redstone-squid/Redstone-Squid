@@ -2,12 +2,71 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Self
 
 from squid.core.schematics.domain.doors.patterns import material_of
+from squid.core.schematics.domain.layout import component_name
 from squid.core.tags.domain.blocks import Forbids, NoEntities, OnlyWiring
 from squid.core.tags.official import OFFICIAL_TAGS
 
 _PISTONS = {"piston", "sticky_piston", "piston_head"}
+
+_ADDED_IN = (
+    ("1.21.0", ("crafter", "copper_bulb")),
+    ("1.20.0", ("calibrated_sculk_sensor",)),
+    ("1.19.0", ("sculk_sensor",)),
+    ("1.17.0", ("lightning_rod",)),
+    ("1.16.0", ("target",)),
+    ("1.15.0", ("honey_block",)),
+    ("1.14.0", ("lectern",)),
+    ("1.11.0", ("observer",)),
+    ("1.8.0", ("slime_block",)),
+    (
+        "1.5.0",
+        (
+            "comparator",
+            "redstone_block",
+            "hopper",
+            "dropper",
+            "daylight_detector",
+            "trapped_chest",
+            "activator_rail",
+            "light_weighted_pressure_plate",
+            "heavy_weighted_pressure_plate",
+        ),
+    ),
+    ("1.3.1", ("tripwire_hook",)),
+    ("1.2.1", ("redstone_lamp",)),
+    ("Beta 1.7", ("piston", "sticky_piston")),
+    ("Beta 1.3", ("repeater",)),
+)
+"""The Java release that added each component, newest first. Leaves out blocks an older one can stand in for.
+
+Stored files keep the result, so raise `ANALYSIS_SCHEMA_VERSION` after a change here.
+"""
+
+
+@dataclass(frozen=True, slots=True)
+class OldestRelease:
+    """The first Java release that has every redstone component in a build.
+
+    A build can still need a newer one, for example because pistons changed.
+    """
+
+    release: str
+    """The number as the version catalogue writes it, such as `1.11.0` or `Beta 1.7`."""
+    component: str
+    """A component added in that release."""
+
+    @classmethod
+    def measure(cls, block_counts: Mapping[str, int] | None) -> Self | None:
+        """Return None without block counts or when the components are older than the catalogue."""
+        present = {component_name(state.partition("[")[0]) for state, count in (block_counts or {}).items() if count}
+        for release, components in _ADDED_IN:
+            for component in components:
+                if component in present:
+                    return cls(release, component)
+        return None
 
 
 @dataclass(frozen=True, slots=True)
