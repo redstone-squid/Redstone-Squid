@@ -2,6 +2,8 @@
   import { cn } from "@/ui/cn";
   import Timestamp from "@/ui/content/Timestamp.svelte";
   import type { TimeText } from "@/ui/content/types";
+  import type { FieldHelp as FieldHelpText } from "@/ui/forms/field";
+  import FieldHelp from "@/ui/forms/FieldHelp.svelte";
 
   type Stat = {
     label: string;
@@ -9,6 +11,8 @@
     unit?: string;
     hint?: string;
     href?: string;
+    /** Explains the label behind an (i). */
+    help?: FieldHelpText;
   };
 
   /**
@@ -50,7 +54,10 @@
         layout === "tiles" ? "gap-1 rounded-sm border border-line bg-surface p-4" : "gap-0.5",
       )}
     >
-      <dt class={cn("text-fg-muted", layout === "tiles" ? "text-sm" : "text-xs")}>{stat.label}</dt>
+      <dt class={cn("text-fg-muted", layout === "tiles" ? "text-sm" : "text-xs")}>
+        {stat.label}
+        <FieldHelp help={stat.help} />
+      </dt>
       <dd
         class={cn(
           "font-bold tracking-tight wrap-break-word tabular-nums",

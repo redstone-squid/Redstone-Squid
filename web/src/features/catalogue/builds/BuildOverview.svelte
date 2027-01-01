@@ -187,12 +187,20 @@
     if (mode === undefined) return [];
     const facts = [
       { key: "push_limit", label: m.buildPushLimit(), value: mode.push_limit },
-      { key: "pinhole_size", label: m.buildPinholeSize(), value: mode.pinhole_size },
+      {
+        key: "pinhole_size",
+        label: m.buildPinholeSize(),
+        value: mode.pinhole_size,
+        help: {
+          label: m.draftHelpAbout({ label: m.buildPinholeSize() }),
+          text: m.draftMovementPinholeHelp(),
+        },
+      },
     ];
     return [
       { key: "speed", label: m.buildSpeed(), value: speedText(mode), hint: stepText(mode) },
-      ...facts.flatMap(({ key, label, value }) =>
-        value === null ? [] : [{ key, label, value: m.buildBlocks({ count: value }) }],
+      ...facts.flatMap(({ key, label, value, help }) =>
+        value === null ? [] : [{ key, label, value: m.buildBlocks({ count: value }), help }],
       ),
     ];
   });

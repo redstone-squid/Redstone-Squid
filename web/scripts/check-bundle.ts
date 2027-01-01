@@ -49,7 +49,7 @@ const budgets: EntryBudget[] = [
     // Most of this is the header search, the link hover cards, tooltips, and Vite's helper for
     // loading the rest on demand: the key listener, the visitor's place in a listing, and
     // updating the page in place.
-    initialKiB: 10,
+    initialKiB: 10.5,
     completeKiB: 17,
     renderer: false,
   },
