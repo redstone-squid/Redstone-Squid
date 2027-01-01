@@ -7,7 +7,7 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag, door_category
-from squid.core.records.application.computation.brackets import ScopePool
+from squid.core.records.application.computation.brackets import CategoryMembers, ScopePool
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.opening_regions import analyze_door_regions, analyze_door_span
@@ -115,7 +115,7 @@ def analyze_spans(sources: Sequence[CandidateBuild]) -> tuple[SpanAnalysis, ...]
 
 
 class SpanAnalyses:
-    """Span comparisons kept from one batch to the next.
+    """Span comparisons, and the records titled from them, kept from one batch to the next.
 
     Comparing doors over a span is slow, and an edit changes few of the sets of doors compared.
     Only what the latest batch used is kept. Used by one computation at a time.
@@ -125,10 +125,13 @@ class SpanAnalyses:
         self._facts: dict[object, int] = {}
         self._kept: dict[tuple[int, ...], tuple[SpanAnalysis, ...]] = {}
         self._used: dict[tuple[int, ...], tuple[SpanAnalysis, ...]] = {}
+        self._kept_records: dict[object, tuple[ComputedMultiSizeRecord, ...]] = {}
+        self._used_records: dict[object, tuple[ComputedMultiSizeRecord, ...]] = {}
 
     def start_batch(self) -> None:
         """Forget comparisons the previous batch didn't use."""
         self._kept, self._used = self._used, {}
+        self._kept_records, self._used_records = self._used_records, {}
         used = {token for key in self._kept for token in key}
         self._facts = {facts: token for facts, token in self._facts.items() if token in used}
 
@@ -148,6 +151,31 @@ class SpanAnalyses:
         if (found := self._used.get(key)) is None:
             found = self._used[key] = self._kept.get(key) or analyze_spans(sources)
         return found
+
+    def records(
+        self, members: CategoryMembers, version_id: int | None, tokens: Mapping[int, int], formatter: TitleFormatter
+    ) -> tuple[ComputedMultiSizeRecord, ...]:
+        """Return the records of one category, including those without a winner or that could not be proven."""
+        types = members.builds[0].types
+        # The tags hold the wording that titles use, so a renamed tag gets new titles.
+        key = (
+            members.identity,
+            version_id,
+            types,
+            members.restrictions,
+            tuple(tokens[build.candidate.build_id] for build in members.builds),
+        )
+        found = self._kept_records.get(key)
+        if found is None and (query := DoorRecordQuery.comparing(members.identity, version_id)) is not None:
+            found = tuple(
+                ComputedMultiSizeRecord.name(analysis, query, version_id, types, members.restrictions, formatter)
+                for analysis in self.compare(members.builds, tokens)
+            )
+        elif found:
+            # Keep the comparison as well, or its builds would be numbered again.
+            self.compare(members.builds, tokens)
+        self._used_records[key] = found or ()
+        return found or ()
 
 
 def compute_multi_size_records(
@@ -169,10 +197,4 @@ def compute_multi_size_records(
         entrants = [build for build in bracket.builds if described_spans(build)]
         for members in bracket.categories(limits, max_size=category_limit, entrants=entrants):
             record_rebuild_checkpoint("comparing doors across sizes")
-            query = DoorRecordQuery.comparing(members.identity, version_id)
-            if query is None:
-                break
-            for analysis in analyses.compare(members.builds, tokens):
-                yield ComputedMultiSizeRecord.name(
-                    analysis, query, version_id, members.builds[0].types, members.restrictions, formatter
-                )
+            yield from analyses.records(members, version_id, tokens, formatter)
