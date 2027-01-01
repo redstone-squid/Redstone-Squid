@@ -29,7 +29,7 @@ Discord's `/review` has the same four tabs. Edits, version disputes and build-lo
 
 | Queue | Current work | Other views |
 | --- | --- | --- |
-| Submissions | Open builds and edits needing a decision, vote or reply, or whose passed edit was never applied | With author and Decided. A submission link with `review_session_id` shows a past round and its result separately from the current status. |
+| Submissions | Open builds and edits needing a decision, vote or reply, or whose passed edit was never applied | With author and Decided. A submission link with `review_session_id` shows a past round and its result separately from the current status. The review page shows messages, edits and decisions in one [timeline](case-conversations.md#versions). |
 | Attention | Drafts needing help | Live only. Drafts can expire, be discarded or return to the inbox. |
 | Cleanup: Files and Questions | Unsorted files by post, builds whose post and facts disagree, what the description cleanup asked, and doors without the sizes they support | Recent actions shows recorded catalogue issue edits and revision numbers. Ordinary edits can clear an issue too. Answers to the description cleanup are under Reports. |
 | Cleanup: One-off tags | Unmatched tag names that only one build uses and nobody proposed | With the Tags history: each saved row is a tag decision. |

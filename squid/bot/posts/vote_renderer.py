@@ -153,6 +153,11 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             else None
         )
         impact = await self._impact(snapshot, build)
+        timeline = (
+            await application.conversations.voter_timeline(target.submission_id)
+            if target.submission_id is not None and snapshot.is_open
+            else None
+        )
         nominations = await self._nominations(target) if isinstance(target, BuildEditVoteTarget) else ()
         posts: list[DesiredPost] = []
         for channel_id, (guild_id, locale) in destinations.items():
@@ -196,6 +201,7 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                         submission_url,
                         partial(emoji_is_usable, self.bot),
                         impact,
+                        timeline.versions if timeline else (),
                     )
             posts.append(
                 DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="build_review", payload=payloads[key])

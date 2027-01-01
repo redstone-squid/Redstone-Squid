@@ -1472,6 +1472,8 @@ build-edit-field-files = Files
 
 build-edit-field-links = Links
 
+build-edit-field-media = Images and videos
+
 build-edit-field-opening = Opening time
 
 build-edit-field-reported-volume = Volume
@@ -6862,6 +6864,8 @@ vote-card-review-votes = { $upvotes } accept · { $downvotes } deny
 vote-card-staff-result = ### { $result_label } by staff · score { $final_score }
 
 vote-card-submission-link = [View submission]({ $submission_url })
+
+vote-card-version = **Changed in version { $number }:** { $fields }
 
 vote-card-yes = Yes
 

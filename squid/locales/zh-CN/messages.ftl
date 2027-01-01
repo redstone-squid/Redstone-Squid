@@ -925,6 +925,7 @@ build-edit-field-description = 说明
 build-edit-field-dimensions = 作品尺寸
 build-edit-field-display-name = 名称
 build-edit-field-door-dimensions = 门的尺寸
+build-edit-field-media = 图片和视频
 build-edit-field-files = 文件
 build-edit-field-links = 链接
 build-edit-field-opening = 开门时间
@@ -2731,6 +2732,7 @@ vote-card-staff-result = ### 工作人员裁定：{ $result_label } · 分数 { 
 vote-card-result = ### { $result_label } · 最终分数 { $final_score }
 vote-card-review-heading = ### 审核投票
     { $progress }
+vote-card-version = **第 { $number } 版修改了：** { $fields }
 vote-card-submission-link = [查看投稿]({ $submission_url })
 vote-card-yes = 是
 vote-card-no = 否
