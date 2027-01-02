@@ -14,7 +14,7 @@ from squid.api.security import ANONYMOUS
 from squid.api.v1.accounts import PublicAccountDTO, get_public_account
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import (
-    CreditedAlias,
+    CreditedNameCount,
     IdentityDetails,
     IdentityProvider,
     ProfileLink,
@@ -45,7 +45,7 @@ async def test_public_account_dto_preserves_public_json_and_excludes_unpublished
         public_id=CREATOR_ID,
         canonical_public_id=CANONICAL_ID,
         hidden=hidden,
-        aliases=(CreditedAlias("Notch", build_count=3),),
+        aliases=(CreditedNameCount("Notch", build_count=3),),
         name=None if hidden else "Notch",
         display_name=None if hidden else "Notch",
         bio=None if hidden else "I build things",
@@ -92,6 +92,6 @@ async def test_public_account_dto_preserves_public_json_and_excludes_unpublished
     assert set(schema["properties"]) == set(response.json())
     assert {"type": "string", "format": "date-time"} in schema["properties"]["joined_at"]["oneOf"]
 
-    assert set(schemas["CreditedAlias"]["properties"]) == {"name", "build_count"}
+    assert set(schemas["CreditedNameCount"]["properties"]) == {"name", "build_count"}
     assert set(schemas["ProfileLink"]["properties"]) == {"label", "url"}
     assert set(schemas["IdentityDetails"]["properties"]) == {"provider", "subject", "display_name"}

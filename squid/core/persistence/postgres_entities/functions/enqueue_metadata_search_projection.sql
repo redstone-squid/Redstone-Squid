@@ -9,7 +9,7 @@ BEGIN
     target_kind := CASE TG_TABLE_NAME
         WHEN 'tag_definitions' THEN 'tag'
         WHEN 'tag_aliases' THEN 'tag'
-        WHEN 'creator_aliases' THEN 'creator'
+        WHEN 'credited_names' THEN 'creator'
         WHEN 'versions' THEN 'version'
     END;
     IF TG_TABLE_NAME = 'tag_aliases' THEN
@@ -32,10 +32,10 @@ BEGIN
             public.upsert_discord_sync_request('build', assignment.build_id::text, 'refresh')
         FROM public.build_tag_assignments assignment
         WHERE assignment.tag_id = target_id;
-    ELSIF TG_TABLE_NAME = 'creator_aliases' THEN
+    ELSIF TG_TABLE_NAME = 'credited_names' THEN
         PERFORM public.upsert_search_projection_request('build', bc.build_id::text, 'upsert')
         FROM public.build_credits bc
-        WHERE bc.alias_id = target_id;
+        WHERE bc.name_id = target_id;
     ELSIF TG_TABLE_NAME = 'versions' THEN
         PERFORM public.upsert_search_projection_request('build', bv.build_id::text, 'upsert')
         FROM public.build_versions bv

@@ -88,11 +88,11 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
             f"creator:{public_id}",
         )
 
-    @router.route("/credits/{alias_id}")
+    @router.route("/credits/{name_id}")
     @classmethod
-    async def credited(cls, request: AppRequest, alias_id: int) -> Self:
+    async def credited(cls, request: AppRequest, name_id: int) -> Self:
         app = request.client.current_application()
-        alias = await app.accounts.get_credited_name(alias_id)
+        alias = await app.accounts.get_credited_name(name_id)
         if alias is None:
             raise ScreenUnavailable(
                 tr(t"bot-verify-that-creator-page-could-not-be-found = That creator page could not be found.")
@@ -106,7 +106,7 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
     async def open_name(cls, request: AppRequest, name: str) -> None:
         """Open a credited name's portfolio, or search the catalogue when no stored credit has that name."""
         if alias := await request.client.current_application().accounts.get_credited_name(name):
-            await cls.credited(request, alias_id=alias.id)
+            await cls.credited(request, name_id=alias.id)
             return
         query = f"creator:{render_value(name, quoted=True)}"
         await request.respond(await BuildBrowseScreen.create_search(request, query=query, typed=False))

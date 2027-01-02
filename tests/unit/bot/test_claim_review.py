@@ -40,7 +40,7 @@ def make_claim(claim_id: int, *, name: str = "Notch", discord_id: int = 555) -> 
     claimant = Account(identities=(AccountIdentity.discord(discord_id),), consent=None, id=42, created_at=NOW)
     return AliasClaim(
         id=claim_id,
-        alias_id=9,
+        name_id=9,
         alias_name=name,
         account_id=42,
         status=ClaimStatus.PENDING,

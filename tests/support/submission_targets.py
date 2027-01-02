@@ -84,7 +84,7 @@ def normalized_submission(account_id: int, draft_id: UUID, source_version: str) 
         spec=BuildSpec(
             category=BuildKind.OTHER,
             display_name="Version integrity test",
-            credits=tuple(name_credits(["Builder"], legacy=True)),
+            credits=tuple(name_credits(["Builder"])),
             dimensions=(3, 4, 5),
             version_spec=VersionSpec.from_json(
                 {release.edition.lower(): {"include": [{"from": release.number, "to": release.number}]}}

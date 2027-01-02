@@ -18,7 +18,7 @@ from squid.core.accounts.domain import (
     PublicCreatorProfile,
 )
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
-from squid.core.accounts.models import CreatorAlias
+from squid.core.accounts.models import CreditedNameEntry
 from squid.core.builds import models as _build_models  # noqa: F401 — registers `builds` in metadata
 from squid.core.builds.infrastructure import tags as _tags  # noqa: F401 — and its relationship targets
 from squid.core.persistence.base import Base
@@ -49,7 +49,7 @@ async def _credit_builds(
 ) -> int:
     """Create *count* builds crediting a fresh alias, returning the alias id."""
     async with build_edit_session(session_factory) as session:
-        alias = CreatorAlias(name=alias_name)
+        alias = CreditedNameEntry(name=alias_name)
         session.add(alias)
         await session.flush()
         build_ids = (
@@ -67,12 +67,12 @@ async def _credit_builds(
             [
                 {
                     "build_id": build_id,
-                    "alias_id": alias.id,
+                    "name_id": alias.id,
                     "position": 0,
                     "name": alias_name,
                     "kind": "name",
                     "role": "creator",
-                    "attribution": "legacy",
+                    "attribution": "explicit",
                 }
                 for build_id in build_ids
             ],

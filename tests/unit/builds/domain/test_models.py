@@ -22,7 +22,7 @@ def sample_build() -> Door:
         door_height=3,
         door_depth=1,
         orientation="Door",
-        credits=name_credits(["testuser"], legacy=True),
+        credits=name_credits(["testuser"]),
         unresolved_versions="1.19+",
         versions=["Java 1.19.0", "Java 1.19.1", "Java 1.19.2", "Java 1.20.0"],
         ai_generated=False,
@@ -60,7 +60,7 @@ class TestBuildFromSpec:
         ],
     )
     def test_produces_the_category_subclass(self, category: BuildKind, expected_type: type[Build]) -> None:
-        spec = BuildSpec(dimensions=(3, None, None), credits=tuple(name_credits(["Alice"], legacy=True)))
+        spec = BuildSpec(dimensions=(3, None, None), credits=tuple(name_credits(["Alice"])))
         build = Build.from_spec(spec.with_category(category))
         assert type(build) is expected_type
         assert build.width == 3

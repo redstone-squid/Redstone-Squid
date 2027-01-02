@@ -116,7 +116,7 @@ class CreatorPage(Screen[None, Any, RedstoneSquid]):
 class CreditedNamePage(Screen[None, Any, RedstoneSquid]):
     """A shareable credit card. The same spelling can belong to several people."""
 
-    alias_id: int
+    name_id: int
     name: str
     owners: tuple[CreditedNameOwner, ...]
 
@@ -143,7 +143,7 @@ class CreditedNamePage(Screen[None, Any, RedstoneSquid]):
             ui.action_row(
                 ui.action(
                     tr(t"creator-portfolio = Portfolio"),
-                    PortfolioScreen.credited.bind(alias_id=self.alias_id),
+                    PortfolioScreen.credited.bind(name_id=self.name_id),
                     emphasis=ui.semantic.Emphasis.STRONG,
                 ),
                 ui.action(tr(t"creator-page-builds = Builds"), self._builds),

@@ -11,7 +11,6 @@ from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import (
     Credit,
-    CreditAttribution,
     CreditedName,
     CreditKind,
     CreditRole,
@@ -23,8 +22,6 @@ from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.creator_credits import creator_of
 from tests.support.database import TEST_WORKER
-
-LEGACY = CreditAttribution.LEGACY
 
 
 async def test_creators_count_each_person_on_approved_builds_once(
@@ -47,8 +44,8 @@ async def test_creators_count_each_person_on_approved_builds_once(
             ],
             [
                 Credit(who=CreditedName("alice")),
-                Credit(who=CreditedName("Eve"), attribution=LEGACY),
-                Credit(who=CreditedName("Eve Alt"), attribution=LEGACY),
+                Credit(who=CreditedName("Eve")),
+                Credit(who=CreditedName("Eve Alt")),
                 Credit(who=ProviderIdentity(kind=CreditKind.DISCORD, name="eve#0", subject="42")),
                 Credit(who=ProviderIdentity(kind=CreditKind.DISCORD, name="Sam", subject="7")),
                 Credit(who=ProviderIdentity(kind=CreditKind.DISCORD, name="Sam", subject="8")),

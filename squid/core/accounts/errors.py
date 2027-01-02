@@ -272,7 +272,7 @@ class CreditedNameNotFoundError(NotFoundError):
     )
 
     def __init__(self, alias: int | str) -> None:
-        context: dict[str, JSONValue] = {"alias_id": alias} if isinstance(alias, int) else {"name": alias}
+        context: dict[str, JSONValue] = {"name_id": alias} if isinstance(alias, int) else {"name": alias}
         super().__init__(context=context, public_context=context)
         self.alias = alias
 

@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from squid.core.accounts.domain import fold_creator_name
 from squid.core.accounts.infrastructure.attribution import attributed_credits, credit_creators
 from squid.core.accounts.infrastructure.names import account_names
-from squid.core.accounts.models import Account, AccountIdentity, Creator, CreatorAlias
+from squid.core.accounts.models import Account, AccountIdentity, Creator, CreditedNameEntry
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.catalogue.domain.titles import FormattedTitle
@@ -54,9 +54,9 @@ def _account_names(*, private: bool) -> Subquery:
     """
     owners = credit_creators() if private else attributed_credits()
     credits = (
-        select(owners.c.account_id, owners.c.name, CreatorAlias.normalized_name.label("folded"))
+        select(owners.c.account_id, owners.c.name, CreditedNameEntry.normalized_name.label("folded"))
         .join(BuildCredit, (BuildCredit.build_id == owners.c.build_id) & (BuildCredit.position == owners.c.position))
-        .join(CreatorAlias, CreatorAlias.id == BuildCredit.alias_id)
+        .join(CreditedNameEntry, CreditedNameEntry.id == BuildCredit.name_id)
         .join(Build, Build.id == BuildCredit.build_id)
         .where(Build.submission_status == BuildStatus.APPROVED)
     )
@@ -400,10 +400,10 @@ class PostgresSuggestionRepository:
 
     async def creators(self, query: str, *, limit: int) -> Sequence[str]:
         """Return names used on approved builds."""
-        statement = select(CreatorAlias.name).where(
+        statement = select(CreditedNameEntry.name).where(
             select(BuildCredit.id)
             .join(Build, Build.id == BuildCredit.build_id)
-            .where(BuildCredit.alias_id == CreatorAlias.id, Build.submission_status == BuildStatus.APPROVED)
+            .where(BuildCredit.name_id == CreditedNameEntry.id, Build.submission_status == BuildStatus.APPROVED)
             .exists()
         )
         # Folded the same way the stored column is, so a prefix typed in any case or
@@ -411,7 +411,7 @@ class PostgresSuggestionRepository:
         # and the `text_pattern_ops` prefix index are both built on.
         terms = fold_creator_name(query)
         if terms:
-            statement = statement.where(CreatorAlias.normalized_name.startswith(terms, autoescape=True))
-        statement = statement.order_by(CreatorAlias.normalized_name).limit(limit)
+            statement = statement.where(CreditedNameEntry.normalized_name.startswith(terms, autoescape=True))
+        statement = statement.order_by(CreditedNameEntry.normalized_name).limit(limit)
         session = self._active_session()
         return (await session.scalars(statement)).all()

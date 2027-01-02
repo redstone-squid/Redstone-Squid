@@ -121,10 +121,10 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/conversations_id_seq.sql
 \ir public/TABLES/creator_alias_claims.sql
 \ir public/SEQUENCES/creator_alias_claims_id_seq.sql
-\ir public/TABLES/creator_aliases.sql
-\ir public/SEQUENCES/creator_aliases_id_seq.sql
 \ir public/TABLES/creators.sql
 \ir public/SEQUENCES/creators_id_seq.sql
+\ir public/TABLES/credited_names.sql
+\ir public/SEQUENCES/credited_names_id_seq.sql
 \ir public/TABLES/discord_locale_preferences.sql
 \ir public/TABLES/discord_post_sends.sql
 \ir public/SEQUENCES/discord_post_sends_id_seq.sql

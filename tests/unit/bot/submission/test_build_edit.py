@@ -14,7 +14,7 @@ from tests.support.build_editor import BuildEditor
 
 def _door(**values: Any) -> Door:
     if "creators_ign" in values:
-        values["credits"] = name_credits(values.pop("creators_ign"), legacy=True)
+        values["credits"] = name_credits(values.pop("creators_ign"))
     return Door(id=1, submission_status=BuildStatus.APPROVED, submitter_account_id=1, **values)
 
 

@@ -5,7 +5,7 @@ from uuid import UUID
 
 from squid.bot.accounts.profile_render import own_profile_avatar, own_profile_fields, public_profile_fields
 from squid.core.accounts.domain import (
-    CreditedAlias,
+    CreditedNameCount,
     IdentityDetails,
     IdentityProvider,
     ProfileLink,
@@ -54,7 +54,7 @@ class TestPublicProfile:
         profile = PublicCreatorProfile(
             public_id=UUID(int=1),
             hidden=False,
-            aliases=(CreditedAlias("Notch", build_count=3),),
+            aliases=(CreditedNameCount("Notch", build_count=3),),
         )
 
         credit = _fields_named(public_profile_fields(profile), "Creator credit")
@@ -66,7 +66,7 @@ class TestPublicProfile:
         profile = PublicCreatorProfile(
             public_id=UUID(int=1),
             hidden=True,
-            aliases=(CreditedAlias("Notch", build_count=1),),
+            aliases=(CreditedNameCount("Notch", build_count=1),),
         )
 
         fields = public_profile_fields(profile)

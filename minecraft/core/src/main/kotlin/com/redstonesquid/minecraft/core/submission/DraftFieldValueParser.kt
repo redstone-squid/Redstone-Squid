@@ -37,15 +37,10 @@ public object DraftFieldValueParser {
                 val parts = entry.split(" | ", limit = 2)
                 val reference = parts[0]
                 val prefix = reference.substringBefore(':', "")
-                val kind = when (prefix) {
-                    "discord" -> "discord"
-                    "java" -> "minecraft_java"
-                    "bedrock" -> "minecraft_bedrock"
-                    else -> "name"
-                }
+                val kind = if (prefix in setOf("discord", "java", "bedrock")) prefix else "name"
                 val name = if (kind == "name") reference else reference.substringAfter(':').removePrefix("@")
                 val subject = when {
-                    kind == "minecraft_java" -> runCatching { UUID.fromString(name).toString() }.getOrNull()
+                    kind == "java" -> runCatching { UUID.fromString(name).toString() }.getOrNull()
                     kind != "name" && !reference.substringAfter(':').startsWith("@") && name.all(Char::isDigit) -> name
                     else -> null
                 }

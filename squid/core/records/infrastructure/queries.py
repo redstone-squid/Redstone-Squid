@@ -35,7 +35,7 @@ from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlalchemy.sql.selectable import LateralFromClause, ScalarSelect
 from whenever import Instant
 
-from squid.core.accounts.models import CreatorAlias
+from squid.core.accounts.models import CreditedNameEntry
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
     DOOR_ORIENTATIONS,
@@ -712,14 +712,14 @@ class PostgresRecordQueries:
         """The creator names credited on the current holders matching `filters`."""
         outcomes = selection.current(filters).with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
         creators = (
-            select(CreatorAlias.id, CreatorAlias.name)
+            select(CreditedNameEntry.id, CreditedNameEntry.name)
             .select_from(outcomes)
             .join(TimelineOutcomeBuild, TimelineOutcomeBuild.outcome_id == outcomes.c.outcome_id)
             .join(BuildCredit, BuildCredit.build_id == TimelineOutcomeBuild.build_id)
-            .join(CreatorAlias, CreatorAlias.id == BuildCredit.alias_id)
+            .join(CreditedNameEntry, CreditedNameEntry.id == BuildCredit.name_id)
             .where(~TimelineOutcomeBuild.tied)
             .distinct()
-            .order_by(CreatorAlias.name, CreatorAlias.id)
+            .order_by(CreditedNameEntry.name, CreditedNameEntry.id)
         )
         return tuple(RecordFilterOption(str(id_), name) for id_, name in await self._active_session().execute(creators))
 
@@ -1139,12 +1139,12 @@ def _holder_has_creators(names: Sequence[int], mode: SetMatchMode) -> ColumnElem
         .correlate(TimelineOutcomeBuild)
     )
     if mode is SetMatchMode.ANY:
-        holder = holder.where(credit.where(BuildCredit.alias_id.in_(names)).exists())
+        holder = holder.where(credit.where(BuildCredit.name_id.in_(names)).exists())
     else:
         for name in names:
-            holder = holder.where(credit.where(BuildCredit.alias_id == name).exists())
+            holder = holder.where(credit.where(BuildCredit.name_id == name).exists())
         if mode is SetMatchMode.EXACT:
-            extra = or_(BuildCredit.alias_id.is_(None), BuildCredit.alias_id.not_in(names))
+            extra = or_(BuildCredit.name_id.is_(None), BuildCredit.name_id.not_in(names))
             holder = holder.where(~credit.where(extra).exists())
     return holder.exists()
 

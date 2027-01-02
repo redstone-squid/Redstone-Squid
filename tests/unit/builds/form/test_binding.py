@@ -16,7 +16,7 @@ def _door() -> BuildSpec:
         timing_convention=TimingConvention.MID,
         dimensions=(9, 8, None),
         version_spec=VersionSpec.from_json({"java": {"include": [{"from": "1.20.4", "to": "1.20.4"}]}}),
-        credits=tuple(name_credits(["Alice"], legacy=True)),
+        credits=tuple(name_credits(["Alice"])),
         links=(MediaLink("https://example.com/a.png", "image"),),
         server_address="play.example.com",
         details=DoorSpec(

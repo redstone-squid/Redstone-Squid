@@ -182,7 +182,7 @@ def _make_build(category: BuildKind, account_id: int) -> Build:
         "animated_restrictions": [KNOWN_RESTRICTIONS["animated"]],
         "component_restrictions": [KNOWN_RESTRICTIONS["component"]],
         "miscellaneous_restrictions": [KNOWN_RESTRICTIONS["miscellaneous"]],
-        "credits": name_credits(["Alice", "Bob"], legacy=True),
+        "credits": name_credits(["Alice", "Bob"]),
         "links": [
             BuildLink(url="https://example.com/a.png", media_type="image"),
             BuildLink(url="https://example.com/a.mp4", media_type="video"),
@@ -542,9 +542,7 @@ def _build_values(draw: st.DrawFn) -> tuple[BuildKind, dict[str, object]]:
         "height": draw(st.none() | st.integers(min_value=1, max_value=100)),
         "depth": draw(st.none() | st.integers(min_value=1, max_value=100)),
         "description": draw(st.none() | st.text(st.characters(codec="utf-8", exclude_categories=("C",)), max_size=80)),
-        "credits": name_credits(
-            draw(st.lists(st.sampled_from(["Alice", "Bob", "Charlie"]), max_size=3, unique=True)), legacy=True
-        ),
+        "credits": name_credits(draw(st.lists(st.sampled_from(["Alice", "Bob", "Charlie"]), max_size=3, unique=True))),
         "links": [
             *(BuildLink(url=url, media_type="image") for url in draw(_IMAGE_URLS)),
             *(BuildLink(url=url, media_type="video") for url in draw(_VIDEO_URLS)),

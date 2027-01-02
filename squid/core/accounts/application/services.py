@@ -17,7 +17,7 @@ from squid.core.accounts.domain import (
     PRIVACY_NOTICE_VERSION,
     AccountMerge,
     ClaimStatus,
-    CreditedAlias,
+    CreditedNameCount,
     CreditedNameOwnership,
     CreditRetention,
     IdentityProvider,
@@ -49,7 +49,7 @@ from squid.core.accounts.models import (
     AliasClaim,
     CataloguePreference,
     Creator,
-    CreatorAlias,
+    CreditedNameEntry,
     MergeTicket,
 )
 from squid.core.actors import Actor
@@ -394,17 +394,17 @@ class AccountService:
             surviving_account_id=surviving_account_id, absorbed_account_id=ticket.account_id
         )
 
-    async def get_credited_name(self, alias: int | str) -> CreatorAlias | None:
+    async def get_credited_name(self, alias: int | str) -> CreditedNameEntry | None:
         """Return a creator credit by ID or by name without loading its linked account."""
         async with self._uow_factory() as uow:
             if isinstance(alias, int):
                 return await uow.accounts.get_alias(alias)
             return await uow.accounts.get_alias_by_name(alias)
 
-    async def credit_ownership(self, alias_id: int) -> CreditedNameOwnership:
+    async def credit_ownership(self, name_id: int) -> CreditedNameOwnership:
         """Report who owns a name's published credits, including the caller's pending claims."""
         async with self._uow_factory() as uow:
-            return await uow.accounts.credit_ownership(alias_id, viewer_account_id=self._actor.linked_account_id)
+            return await uow.accounts.credit_ownership(name_id, viewer_account_id=self._actor.linked_account_id)
 
     async def resolve_public_id(self, public_id: UUID) -> int:
         """Return the account a public ID names, following merge redirects.
@@ -689,7 +689,7 @@ class AccountService:
             await uow.commit()
             return result
 
-    async def credited_names(self) -> tuple[CreditedAlias, ...]:
+    async def credited_names(self) -> tuple[CreditedNameCount, ...]:
         """Return the names published builds credit the caller under, even when their profile is hidden."""
         async with self._uow_factory() as uow:
             await self._permissions.require(self._actor, ACCOUNT_SELF_READ, uow=uow)

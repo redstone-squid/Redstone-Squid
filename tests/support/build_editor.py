@@ -44,7 +44,7 @@ def example_door() -> Build:
         door_height=2,
         door_depth=1,
         orientation="Door",
-        credits=name_credits(["Builder"], legacy=True),
+        credits=name_credits(["Builder"]),
         unresolved_versions="1.20+",
         versions=["Java 1.20"],
         links=[BuildLink(url="https://example.com/build.png", media_type="image")],

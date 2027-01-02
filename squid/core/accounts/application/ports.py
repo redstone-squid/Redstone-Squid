@@ -11,7 +11,7 @@ from squid.core.accounts.domain import (
     AccountMerge,
     ClaimStatus,
     CreatorProfileRecord,
-    CreditedAlias,
+    CreditedNameCount,
     CreditedNameOwnership,
     CreditRetention,
     IdentityProvider,
@@ -26,7 +26,7 @@ from squid.core.accounts.models import (
     AliasClaim,
     CataloguePreference,
     Creator,
-    CreatorAlias,
+    CreditedNameEntry,
     MergeTicket,
 )
 from squid.core.builds.application.ports import BuildEditingUnitOfWork
@@ -170,11 +170,11 @@ class AccountRepository(Protocol):
 
     async def delete(self, account_id: int, credits: CreditRetention) -> None: ...
 
-    async def get_alias(self, alias_id: int) -> CreatorAlias | None: ...
+    async def get_alias(self, name_id: int) -> CreditedNameEntry | None: ...
 
-    async def get_alias_by_name(self, name: str) -> CreatorAlias | None: ...
+    async def get_alias_by_name(self, name: str) -> CreditedNameEntry | None: ...
 
-    async def credit_ownership(self, alias_id: int, *, viewer_account_id: int | None) -> CreditedNameOwnership: ...
+    async def credit_ownership(self, name_id: int, *, viewer_account_id: int | None) -> CreditedNameOwnership: ...
 
     async def account_id_for_public_id(self, public_id: UUID) -> int | None: ...
 
@@ -192,7 +192,7 @@ class AccountRepository(Protocol):
 
     async def get_creator_profile_record(self, public_id: UUID) -> CreatorProfileRecord | None: ...
 
-    async def credited_aliases(self, account_id: int) -> tuple[CreditedAlias, ...]:
+    async def credited_aliases(self, account_id: int) -> tuple[CreditedNameCount, ...]:
         """Name every alias published builds credit to the account, with build counts, by name."""
         ...
 

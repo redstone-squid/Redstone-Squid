@@ -108,7 +108,7 @@ async def test_prepare_embeds_build_facts_without_rendering_unloaded_tag_relatio
         orientation="Door",
         patterns=["Regular"],
         tags=[TagAssignment(definition)],
-        credits=name_credits(["Builder"], legacy=True),
+        credits=name_credits(["Builder"]),
         description="A compact door",
         unresolved_tags=BuildUnresolvedTag.from_names(
             UnresolvedTags(restrictions=(("component_restrictions", "Sandless"),))

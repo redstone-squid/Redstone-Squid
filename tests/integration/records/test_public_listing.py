@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.models import Account, CreatorAlias
+from squid.core.accounts.models import Account, CreditedNameEntry
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import (
     AttachmentKind,
@@ -540,7 +540,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
     sessions = migrated_session_factory
     async with build_edit_session(sessions) as session:
         account = Account()
-        alice, bob = CreatorAlias(name="Alice"), CreatorAlias(name="Bob")
+        alice, bob = CreditedNameEntry(name="Alice"), CreditedNameEntry(name="Bob")
         session.add_all([account, alice, bob])
 
         def tag(name: str, kind: TagSemanticKind) -> TagDefinition:
@@ -560,7 +560,9 @@ async def test_pattern_restriction_showcase_and_creator_filters(
         session.add_all([full, funnel, no_slime, silent, trapdoor])
         await session.flush()
 
-        def door(size: int, orientation: StoredDoorOrientation, creator: CreatorAlias, *tags: TagDefinition) -> Door:
+        def door(
+            size: int, orientation: StoredDoorOrientation, creator: CreditedNameEntry, *tags: TagDefinition
+        ) -> Door:
             build = Door(
                 submitter_account_id=account.id,
                 submission_status=BuildStatus.APPROVED,
@@ -574,7 +576,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
                 opening_reset_time=size * 4,
             )
             build.tags.extend(TagAssignment(definition) for definition in tags)
-            build.build_credits.append(BuildCredit(position=0, name=creator.name, alias_id=creator.id))
+            build.build_credits.append(BuildCredit(position=0, name=creator.name, name_id=creator.id))
             return build
 
         builds = {
@@ -582,7 +584,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
             "funnel": door(3, "Door", bob, funnel, no_slime),
             "trapdoor": door(2, "Skydoor", bob, full, trapdoor),
         }
-        builds["trapdoor"].build_credits.append(BuildCredit(position=1, name=alice.name, alias_id=alice.id))
+        builds["trapdoor"].build_credits.append(BuildCredit(position=1, name=alice.name, name_id=alice.id))
         builds["full"].links.append(BuildLink(url="https://example.com/full.png", media_type="image"))
         builds["full"].links.append(BuildLink(url="https://example.com/render.png", media_type="render"))
         builds["trapdoor"].links.append(BuildLink(url="https://example.com/trapdoor.png", media_type="image"))

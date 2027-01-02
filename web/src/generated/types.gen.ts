@@ -1372,7 +1372,7 @@ export type CreatorYear = {
  *
  * How the attribution was obtained.
  */
-export type CreditAttribution = 'explicit' | 'assumed_sender' | 'confirmed' | 'legacy';
+export type CreditAttribution = 'explicit' | 'assumed_sender';
 
 /**
  * CreditClaimApproval
@@ -1427,9 +1427,9 @@ export type CreditFields = {
 /**
  * CreditKind
  *
- * The namespace of an observed creator reference.
+ * What a credit names. A platform has the same value here as in `IdentityProvider`.
  */
-export type CreditKind = 'name' | 'discord' | 'minecraft_java' | 'minecraft_bedrock' | 'unknown' | 'common';
+export type CreditKind = 'name' | 'discord' | 'java' | 'bedrock' | 'unknown' | 'common';
 
 /**
  * CreditRetention
@@ -1446,19 +1446,19 @@ export type CreditRetention = 'keep_name' | 'remove';
 export type CreditRole = 'creator' | 'designer' | 'layout' | 'contributor';
 
 /**
- * CreditedAlias
- */
-export type CreditedAlias = {
-    name: string;
-    build_count?: number;
-};
-
-/**
  * CreditedBuild
  */
 export type CreditedBuild = {
     id: number;
     catalogue_name: CatalogueName;
+};
+
+/**
+ * CreditedNameCount
+ */
+export type CreditedNameCount = {
+    name: string;
+    build_count?: number;
 };
 
 /**
@@ -4440,7 +4440,7 @@ export type ProtocolInterval = {
 export type PublicAccountDetail = {
     id: string;
     hidden: boolean;
-    aliases?: Array<CreditedAlias>;
+    aliases?: Array<CreditedNameCount>;
     canonical_id?: string | null;
     name?: string | null;
     display_name?: string | null;
@@ -8450,7 +8450,7 @@ export type AccountCreditedNamesResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: Array<CreditedAlias>;
+    200: Array<CreditedNameCount>;
 };
 
 export type AccountCreditedNamesResponse = AccountCreditedNamesResponses[keyof AccountCreditedNamesResponses];

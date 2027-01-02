@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from squid.core.builds.domain.credits import Credit, CreditedName, CreditKind, CreditRole, NoOne, ProviderIdentity
 from squid.core.errors import ValidationError
 
-_PREFIXES = {"discord": CreditKind.DISCORD, "java": CreditKind.MINECRAFT_JAVA, "bedrock": CreditKind.MINECRAFT_BEDROCK}
+_PLATFORMS = (CreditKind.DISCORD, CreditKind.JAVA, CreditKind.BEDROCK)
 # The colon keeps a plain name such as "Unknown" a name.
 _NO_ONE = {"unknown:": CreditKind.UNKNOWN, "common:": CreditKind.COMMON}
 
@@ -15,9 +15,8 @@ def format_credit(credit: Credit) -> str:
     if isinstance(credit.who, NoOne):
         reference = next(token for token, kind in _NO_ONE.items() if kind is credit.kind)
     elif isinstance(who := credit.who, ProviderIdentity):
-        prefix = next(key for key, kind in _PREFIXES.items() if kind is who.kind)
         identifier = who.subject or who.username or who.name
-        reference = f"{prefix}:{identifier}"
+        reference = f"{who.kind}:{identifier}"
         if identifier != who.name:
             reference += f" ({who.name})"
     if credit.display_role is not None:
@@ -47,16 +46,14 @@ def parse_credit_lines(text: str, previous: Sequence[Credit] = ()) -> list[Credi
             credits.append(Credit(who=NoOne(no_one), role=role, display_role=display_role or None))
             continue
         prefix, colon, identifier = reference.partition(":")
-        kind = _PREFIXES.get(prefix) if colon else None
-        if kind is None:
+        if not colon or prefix not in _PLATFORMS:
             credits.append(Credit(who=CreditedName(reference), role=role, display_role=display_role or None))
             continue
+        kind = CreditKind(prefix)
         identifier, label_separator, label = identifier.partition(" (")
         name = label.removesuffix(")") if label_separator else identifier
         is_subject = (
-            identifier.isascii() and identifier.isdecimal()
-            if kind is not CreditKind.MINECRAFT_JAVA
-            else "-" in identifier
+            identifier.isascii() and identifier.isdecimal() if kind is not CreditKind.JAVA else "-" in identifier
         )
         credits.append(
             Credit(

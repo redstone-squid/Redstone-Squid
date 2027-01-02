@@ -35,8 +35,8 @@ if TYPE_CHECKING:
 _KINDS = {
     CreditKind.NAME: tr(t"credits-kind-name = Name"),
     CreditKind.DISCORD: tr(t"credits-kind-discord = Discord"),
-    CreditKind.MINECRAFT_JAVA: tr(t"credits-kind-java = Minecraft Java"),
-    CreditKind.MINECRAFT_BEDROCK: tr(t"credits-kind-bedrock = Minecraft Bedrock"),
+    CreditKind.JAVA: tr(t"credits-kind-java = Minecraft Java"),
+    CreditKind.BEDROCK: tr(t"credits-kind-bedrock = Minecraft Bedrock"),
     CreditKind.UNKNOWN: tr(t"credits-kind-unknown = Unknown creator"),
     CreditKind.COMMON: tr(t"credits-kind-common = Common design"),
 }
@@ -88,8 +88,8 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                                     ui.forms.ChoiceOption(kind.value, _KINDS[kind], kind)
                                     for kind in (
                                         CreditKind.NAME,
-                                        CreditKind.MINECRAFT_JAVA,
-                                        CreditKind.MINECRAFT_BEDROCK,
+                                        CreditKind.JAVA,
+                                        CreditKind.BEDROCK,
                                     )
                                 ),
                             ),
@@ -310,12 +310,8 @@ class _IdentityReferenceForm(ui.forms.Form[Request[Any, Any]]):
             ui.forms.ChoiceOption(
                 "discord_username", tr(t"credits-reference-discord-name = Discord username"), "discord_username"
             ),
-            ui.forms.ChoiceOption(
-                "minecraft_java", tr(t"credits-reference-java = Minecraft Java UUID"), "minecraft_java"
-            ),
-            ui.forms.ChoiceOption(
-                "minecraft_bedrock", tr(t"credits-reference-bedrock = Minecraft Bedrock XUID"), "minecraft_bedrock"
-            ),
+            ui.forms.ChoiceOption("java", tr(t"credits-reference-java = Minecraft Java UUID"), "java"),
+            ui.forms.ChoiceOption("bedrock", tr(t"credits-reference-bedrock = Minecraft Bedrock XUID"), "bedrock"),
         ),
     )
     reference = ui.forms.TextField(

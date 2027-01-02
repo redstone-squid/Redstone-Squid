@@ -1,6 +1,6 @@
 CREATE TABLE public.creator_alias_claims (
     id integer NOT NULL,
-    alias_id integer NOT NULL,
+    name_id integer NOT NULL,
     account_id integer NOT NULL,
     status text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -29,7 +29,7 @@ ALTER TABLE ONLY public.creator_alias_claims
     ADD CONSTRAINT creator_alias_claims_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY public.creator_alias_claims
-    ADD CONSTRAINT creator_alias_claims_alias_id_fkey FOREIGN KEY (alias_id) REFERENCES public.creator_aliases(id) ON DELETE CASCADE;
+    ADD CONSTRAINT creator_alias_claims_name_id_fkey FOREIGN KEY (name_id) REFERENCES public.credited_names(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY public.creator_alias_claims
     ADD CONSTRAINT creator_alias_claims_resolved_by_account_id_fkey FOREIGN KEY (resolved_by_account_id) REFERENCES public.accounts(id) ON DELETE SET NULL;

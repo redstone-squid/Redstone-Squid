@@ -76,7 +76,7 @@ from squid.core.accounts.application.edits import (
 )
 from squid.core.accounts.domain import (
     AccountMerge,
-    CreditedAlias,
+    CreditedNameCount,
     CreditRetention,
     MergePreview,
     PrivacyNoticeReceipt,
@@ -806,7 +806,7 @@ async def account_creator_stats(
     guards=[requires(ACCOUNT_SELF_READ)],
     opt=contract(cli=transport_only()),
 )
-async def credited_names(accounts: Accounts, caller: CurrentCaller) -> list[CreditedAlias]:
+async def credited_names(accounts: Accounts, caller: CurrentCaller) -> list[CreditedNameCount]:
     """Return names currently credited to this account on published builds."""
     return list(await accounts.credited_names())
 

@@ -7,11 +7,7 @@ OR EXISTS (
     SELECT 1 FROM public.account_identities AS identity
     WHERE identity.account_id = target_account
       AND identity.subject = credit->>'subject'
-      AND identity.provider = CASE credit->>'kind'
-          WHEN 'discord' THEN 'discord'
-          WHEN 'minecraft_java' THEN 'java'
-          WHEN 'minecraft_bedrock' THEN 'bedrock'
-      END
+      AND identity.provider = replace(credit->>'kind', 'minecraft_', '')
 );
 $$;
 

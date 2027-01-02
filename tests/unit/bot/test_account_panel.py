@@ -17,7 +17,7 @@ from squid.bot.accounts.workspace import AccountWorkspace
 from squid.bot.utils.permissions import Grants
 from squid.core.accounts.domain import (
     AccountMerge,
-    CreditedAlias,
+    CreditedNameCount,
     IdentityProvider,
     IdentityRefresh,
     LinkPreview,
@@ -240,7 +240,7 @@ class MergeAccountService(InMemoryAccountService):
 
 
 def test_a_hidden_creator_page_still_opens_their_builds_but_cannot_be_followed() -> None:
-    profile = PublicCreatorProfile(public_id=UUID(int=7), hidden=True, aliases=(CreditedAlias("Notch", 3),))
+    profile = PublicCreatorProfile(public_id=UUID(int=7), hidden=True, aliases=(CreditedNameCount("Notch", 3),))
 
     shown = labels(CreatorPage(profile, "Someone").render())
 

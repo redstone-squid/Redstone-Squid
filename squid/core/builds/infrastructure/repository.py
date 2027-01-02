@@ -24,7 +24,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from whenever import Instant
 
 from squid.core.accounts.domain import fold_creator_name
-from squid.core.accounts.models import Account, Creator, CreatorAlias
+from squid.core.accounts.models import Account, Creator, CreditedNameEntry
 from squid.core.builds.application.queries import (
     BuildAccess,
 )
@@ -448,7 +448,7 @@ class PostgresBuildRepository:
             row.display_role = credit.display_role
             row.attribution = credit.attribution
             row.source_message_id = credit.source_message_id
-            row.alias_id = None if isinstance(credit.who, NoOne) else aliases[fold_creator_name(credit.name)]
+            row.name_id = None if isinstance(credit.who, NoOne) else aliases[fold_creator_name(credit.name)]
             row.proposed_creator_id = creators[credit.proposed_creator_id] if credit.proposed_creator_id else None
             if build.submission_status is BuildStatus.APPROVED and row.proposed_creator_id is not None:
                 # Only staff or an approved proposal can change a published build's credits.
@@ -578,20 +578,22 @@ class PostgresBuildRepository:
         names = {fold_creator_name(credit.name): credit.name for credit in credits if not isinstance(credit.who, NoOne)}
         if not names:
             return {}
-        lookup = select(CreatorAlias.normalized_name, CreatorAlias.id)
-        aliases = dict((await session.execute(lookup.where(CreatorAlias.normalized_name.in_(names.keys())))).all())
+        lookup = select(CreditedNameEntry.normalized_name, CreditedNameEntry.id)
+        aliases = dict((await session.execute(lookup.where(CreditedNameEntry.normalized_name.in_(names.keys())))).all())
         missing = names.keys() - aliases.keys()
         if missing:
             inserted = await session.execute(
-                pg_insert(CreatorAlias)
+                pg_insert(CreditedNameEntry)
                 .values([{"name": names[key], "normalized_name": key} for key in sorted(missing)])
-                .on_conflict_do_nothing(index_elements=[CreatorAlias.normalized_name])
-                .returning(CreatorAlias.normalized_name, CreatorAlias.id)
+                .on_conflict_do_nothing(index_elements=[CreditedNameEntry.normalized_name])
+                .returning(CreditedNameEntry.normalized_name, CreditedNameEntry.id)
             )
             aliases.update(inserted.all())
             # Concurrent inserts skipped by ON CONFLICT become visible on the next statement.
             if raced := missing - aliases.keys():
-                aliases.update((await session.execute(lookup.where(CreatorAlias.normalized_name.in_(raced)))).all())
+                aliases.update(
+                    (await session.execute(lookup.where(CreditedNameEntry.normalized_name.in_(raced)))).all()
+                )
         return aliases
 
     @staticmethod

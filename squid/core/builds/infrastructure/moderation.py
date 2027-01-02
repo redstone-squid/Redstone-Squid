@@ -278,7 +278,7 @@ class PostgresModeration:
                     display_role=row.display_role,
                     attribution=row.attribution,
                     source_message_id=row.source_message_id,
-                    alias_id=row.alias_id,
+                    name_id=row.name_id,
                     creator_id=row.creator_id,
                     creator_source=row.creator_source,
                 )

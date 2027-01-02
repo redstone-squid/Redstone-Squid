@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.infrastructure.attribution import attributed_credits, credit_creators
 from squid.core.accounts.infrastructure.names import account_names
-from squid.core.accounts.models import Account, AccountIdentity, AliasClaim, CreatorAlias
+from squid.core.accounts.models import Account, AccountIdentity, AliasClaim, CreditedNameEntry
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build
@@ -543,8 +543,8 @@ class PostgresNotificationRepository:
         elif event.event_type == "credit_claim.resolved":
             row = (
                 await session.execute(
-                    select(AliasClaim, CreatorAlias.name)
-                    .join(CreatorAlias, CreatorAlias.id == AliasClaim.alias_id)
+                    select(AliasClaim, CreditedNameEntry.name)
+                    .join(CreditedNameEntry, CreditedNameEntry.id == AliasClaim.name_id)
                     .where(AliasClaim.id == event.aggregate_id, AliasClaim.resolved_at.is_not(None))
                 )
             ).one_or_none()

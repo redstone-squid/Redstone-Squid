@@ -306,8 +306,8 @@ async def test_expandable_source_facts_survive_inference_without_sample_dimensio
     ("kind", "subject", "username"),
     [
         ("name", "20", "builder"),
-        ("minecraft_java", "not-a-uuid", "builder"),
-        ("minecraft_bedrock", "not-an-xuid", "builder"),
+        ("java", "not-a-uuid", "builder"),
+        ("bedrock", "not-an-xuid", "builder"),
     ],
 )
 async def test_malformed_provider_fields_do_not_discard_a_build_or_its_other_credits(

@@ -137,9 +137,7 @@ class FmdbDesigner(FmdbRecord):
         )
         who: Creditee = CreditedName(name)
         if self.mc_uuid:
-            who = ProviderIdentity(
-                kind=CreditKind.MINECRAFT_JAVA, name=name, username=self.mc_name, subject=self.mc_uuid
-            )
+            who = ProviderIdentity(kind=CreditKind.JAVA, name=name, username=self.mc_name, subject=self.mc_uuid)
         elif self.dc_username:
             who = ProviderIdentity(kind=CreditKind.DISCORD, name=name, username=self.dc_username)
         return Credit(who=who)

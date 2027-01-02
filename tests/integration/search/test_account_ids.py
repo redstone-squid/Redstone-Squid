@@ -10,7 +10,7 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, ClaimStatus, PrivacyNoticeReceipt
-from squid.core.accounts.models import AccountIdentity, CreatorAlias
+from squid.core.accounts.models import AccountIdentity, CreditedNameEntry
 from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.persistence.base import Base
 from squid.core.search.application import SearchService
@@ -82,13 +82,13 @@ async def test_account_ids_follow_claims_and_identity_visibility(
     public_id = str(account.public_account_id)
 
     async with build_edit_session(migrated_session_factory) as session:
-        alias = CreatorAlias(name="Old Name")
+        alias = CreditedNameEntry(name="Old Name")
         session.add(alias)
         await session.flush()
-        alias_id = alias.id
-    by_alias = await _credited_build(migrated_session_factory, account.id, name="Old Name", alias_id=alias_id)
+        name_id = alias.id
+    by_alias = await _credited_build(migrated_session_factory, account.id, name="Old Name", name_id=name_id)
     by_java = await _credited_build(
-        migrated_session_factory, account.id, name="Notch", kind="minecraft_java", subject=str(JAVA_UUID)
+        migrated_session_factory, account.id, name="Notch", kind="java", subject=str(JAVA_UUID)
     )
     by_private_discord = await _credited_build(
         migrated_session_factory, account.id, name="notch_dc", kind="discord", subject="7"

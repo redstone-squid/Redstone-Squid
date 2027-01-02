@@ -3199,7 +3199,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/CreditedAlias"
+                    "$ref": "#/components/schemas/CreditedNameCount"
                   },
                   "type": "array"
                 }
@@ -77213,9 +77213,7 @@
         "type": "string",
         "enum": [
           "explicit",
-          "assumed_sender",
-          "confirmed",
-          "legacy"
+          "assumed_sender"
         ],
         "title": "CreditAttribution",
         "description": "How the attribution was obtained."
@@ -77411,13 +77409,13 @@
         "enum": [
           "name",
           "discord",
-          "minecraft_java",
-          "minecraft_bedrock",
+          "java",
+          "bedrock",
           "unknown",
           "common"
         ],
         "title": "CreditKind",
-        "description": "The namespace of an observed creator reference."
+        "description": "What a credit names. A platform has the same value here as in `IdentityProvider`."
       },
       "CreditRetention": {
         "type": "string",
@@ -77439,22 +77437,6 @@
         "title": "CreditRole",
         "description": "How the credited party contributed to the build."
       },
-      "CreditedAlias": {
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "build_count": {
-            "type": "integer",
-            "default": 0
-          }
-        },
-        "type": "object",
-        "required": [
-          "name"
-        ],
-        "title": "CreditedAlias"
-      },
       "CreditedBuild": {
         "properties": {
           "id": {
@@ -77470,6 +77452,22 @@
           "id"
         ],
         "title": "CreditedBuild"
+      },
+      "CreditedNameCount": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "build_count": {
+            "type": "integer",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "CreditedNameCount"
       },
       "CreditedNameDetail": {
         "properties": {
@@ -88395,7 +88393,7 @@
           },
           "aliases": {
             "items": {
-              "$ref": "#/components/schemas/CreditedAlias"
+              "$ref": "#/components/schemas/CreditedNameCount"
             },
             "type": "array",
             "default": []

@@ -51,8 +51,8 @@ def repository(
 
 async def _add_alias(session_factory: async_sessionmaker[AsyncSession], name: str) -> int:
     (credit,) = await publish_credits(session_factory, [name])
-    assert credit.alias_id is not None
-    return credit.alias_id
+    assert credit.name_id is not None
+    return credit.name_id
 
 
 async def _create_discord_account(repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork], discord_id: int):
@@ -143,7 +143,7 @@ async def test_claim_request_and_approval_credits_the_claimant(
 ) -> None:
     account = await _create_discord_account(repository, 1)
     staff = await _create_discord_account(repository, 7)
-    alias_id = await _add_alias(async_session_factory, "OldName")
+    name_id = await _add_alias(async_session_factory, "OldName")
     assert account.id is not None
     assert staff.id is not None
 
@@ -167,7 +167,7 @@ async def test_claim_request_and_approval_credits_the_claimant(
     assert resolved.resolved_by_account_id == staff.id
     assert await transact(repository, lambda uow: uow.accounts.pending_claims()) == ()
     async with async_session_factory() as session:
-        credit = await session.scalar(select(BuildCredit).where(BuildCredit.alias_id == alias_id))
+        credit = await session.scalar(select(BuildCredit).where(BuildCredit.name_id == name_id))
         assert credit is not None
         assert credit.creator_id == (await creator_of(session, account.id)).id
         assert credit.creator_source == "reviewed"

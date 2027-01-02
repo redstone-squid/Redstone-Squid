@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.accounts.models import Account, AccountIdentity, CreatorAlias
+from squid.core.accounts.models import Account, AccountIdentity, CreditedNameEntry
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit, CreditKind, ProviderIdentity, name_credits
 from squid.core.builds.models import OtherBuild
@@ -42,7 +42,7 @@ async def _seed(session_factory: async_sessionmaker[AsyncSession], count: int) -
             )
         )
         session.add(Version(edition="Java", label="1.21.0", sort_order=102100, data_version=3953))
-        session.add_all(CreatorAlias(name=f"Builder {index}") for index in range(count))
+        session.add_all(CreditedNameEntry(name=f"Builder {index}") for index in range(count))
         account_id = account.id
 
     repository = partial(SqlAlchemyUnitOfWork, session_factory, TEST_WORKER)
@@ -52,7 +52,7 @@ async def _seed(session_factory: async_sessionmaker[AsyncSession], count: int) -
             submission_status=BuildStatus.PENDING,
             submitter_account_id=account_id,
             version_spec_json=declared("Java 1.21.0"),
-            credits=name_credits([f"Builder {index}"], legacy=True),
+            credits=name_credits([f"Builder {index}"]),
             ai_generated=False,
         )
         await transact(

@@ -17,7 +17,7 @@ from squid.core.accounts.domain import (
     AccountMerge,
     ClaimStatus,
     CreatorProfileRecord,
-    CreditedAlias,
+    CreditedNameCount,
     CreditedNameOwner,
     CreditedNameOwnership,
     CreditRetention,
@@ -51,7 +51,7 @@ from squid.core.accounts.models import (
     CataloguePreference,
     ClaimedCredit,
     Creator,
-    CreatorAlias,
+    CreditedNameEntry,
     MergeTicket,
     ProfileClearAudit,
 )
@@ -579,26 +579,26 @@ class PostgresAccountRepository:
 
     # Creator credit and staff review of alias claims.
 
-    async def get_alias(self, alias_id: int) -> CreatorAlias | None:
+    async def get_alias(self, name_id: int) -> CreditedNameEntry | None:
         """Find an alias by its ID, with the public ID of the account holding it."""
-        return await self._hydrated_alias(CreatorAlias.id == alias_id)
+        return await self._hydrated_alias(CreditedNameEntry.id == name_id)
 
-    async def get_alias_by_name(self, name: str) -> CreatorAlias | None:
+    async def get_alias_by_name(self, name: str) -> CreditedNameEntry | None:
         """Find an alias using the same Unicode normalization and casefold as stored names."""
-        return await self._hydrated_alias(CreatorAlias.normalized_name == fold_creator_name(name))
+        return await self._hydrated_alias(CreditedNameEntry.normalized_name == fold_creator_name(name))
 
-    async def _hydrated_alias(self, condition: ColumnElement[bool]) -> CreatorAlias | None:
+    async def _hydrated_alias(self, condition: ColumnElement[bool]) -> CreditedNameEntry | None:
         return await self._active_session().scalar(
-            select(CreatorAlias).where(
+            select(CreditedNameEntry).where(
                 condition,
                 select(BuildCredit.id)
                 .join(Build, Build.id == BuildCredit.build_id)
-                .where(BuildCredit.alias_id == CreatorAlias.id, Build.submission_status == BuildStatus.APPROVED)
+                .where(BuildCredit.name_id == CreditedNameEntry.id, Build.submission_status == BuildStatus.APPROVED)
                 .exists(),
             )
         )
 
-    async def credit_ownership(self, alias_id: int, *, viewer_account_id: int | None) -> CreditedNameOwnership:
+    async def credit_ownership(self, name_id: int, *, viewer_account_id: int | None) -> CreditedNameOwnership:
         """Report who owns the approved credits under an alias, and what the viewer has claimed."""
         session = self._active_session()
         owners = credit_creators()
@@ -614,7 +614,7 @@ class PostgresAccountRepository:
             .outerjoin(
                 owners, (owners.c.build_id == BuildCredit.build_id) & (owners.c.position == BuildCredit.position)
             )
-            .where(BuildCredit.alias_id == alias_id, Build.submission_status == BuildStatus.APPROVED)
+            .where(BuildCredit.name_id == name_id, Build.submission_status == BuildStatus.APPROVED)
             .order_by(BuildCredit.build_id.desc(), BuildCredit.position)
         )
         builds_by_owner: dict[uuid.UUID, set[int]] = {}
@@ -632,7 +632,7 @@ class PostgresAccountRepository:
         if viewer_account_id is not None:
             claims = await session.scalars(
                 select(AliasClaim.selected_credits).where(
-                    AliasClaim.alias_id == alias_id,
+                    AliasClaim.name_id == name_id,
                     AliasClaim.account_id == viewer_account_id,
                     AliasClaim.status == ClaimStatus.PENDING,
                 )
@@ -729,7 +729,7 @@ class PostgresAccountRepository:
             canonical_public_id=creator.public_id,
         )
 
-    async def credited_aliases(self, account_id: int) -> tuple[CreditedAlias, ...]:
+    async def credited_aliases(self, account_id: int) -> tuple[CreditedNameCount, ...]:
         attributed = attributed_credits()
         rows = await self._active_session().execute(
             select(attributed.c.name, func.count(func.distinct(attributed.c.build_id)))
@@ -738,7 +738,7 @@ class PostgresAccountRepository:
             .group_by(attributed.c.name)
             .order_by(attributed.c.name)
         )
-        return tuple(CreditedAlias(name=name, build_count=count) for name, count in rows)
+        return tuple(CreditedNameCount(name=name, build_count=count) for name, count in rows)
 
     async def credit_owners(self, build_id: int) -> dict[int, uuid.UUID]:
         """Map credit positions to public creator IDs, using the shared attribution rule."""
@@ -756,7 +756,9 @@ class PostgresAccountRepository:
         """
         session = self._active_session()
         alias = await session.scalar(
-            select(CreatorAlias).where(CreatorAlias.normalized_name == fold_creator_name(name)).with_for_update()
+            select(CreditedNameEntry)
+            .where(CreditedNameEntry.normalized_name == fold_creator_name(name))
+            .with_for_update()
         )
         if alias is None:
             raise CreditedNameNotFoundError(name)
@@ -768,7 +770,7 @@ class PostgresAccountRepository:
                 owners, (owners.c.build_id == BuildCredit.build_id) & (owners.c.position == BuildCredit.position)
             )
             .where(
-                BuildCredit.alias_id == alias.id,
+                BuildCredit.name_id == alias.id,
                 Build.submission_status == BuildStatus.APPROVED,
                 owners.c.account_id.is_distinct_from(account_id),
             )
@@ -782,7 +784,7 @@ class PostgresAccountRepository:
             raise ValidationError(msg)
         existing = await session.scalar(
             select(AliasClaim).where(
-                AliasClaim.alias_id == alias.id,
+                AliasClaim.name_id == alias.id,
                 AliasClaim.account_id == account_id,
                 AliasClaim.status == ClaimStatus.PENDING,
                 AliasClaim.selected_credits == selected,
@@ -790,7 +792,7 @@ class PostgresAccountRepository:
         )
         if existing is not None:
             return _hydrate_claim(existing, alias.name)
-        claim = AliasClaim(alias_id=alias.id, account_id=account_id, selected_credits=selected)
+        claim = AliasClaim(name_id=alias.id, account_id=account_id, selected_credits=selected)
         session.add(claim)
         await session.flush()
         return _hydrate_claim(claim, alias.name)
@@ -812,8 +814,8 @@ class PostgresAccountRepository:
         if claim_id is not None:
             condition &= AliasClaim.id == claim_id
         statement = (
-            select(AliasClaim, CreatorAlias.name)
-            .join(CreatorAlias, CreatorAlias.id == AliasClaim.alias_id)
+            select(AliasClaim, CreditedNameEntry.name)
+            .join(CreditedNameEntry, CreditedNameEntry.id == AliasClaim.name_id)
             .where(condition)
         )
         order = KeysetOrder(
@@ -878,8 +880,8 @@ class PostgresAccountRepository:
         session = self._active_session()
         rows = (
             await session.execute(
-                select(AliasClaim, CreatorAlias.name)
-                .join(CreatorAlias, CreatorAlias.id == AliasClaim.alias_id)
+                select(AliasClaim, CreditedNameEntry.name)
+                .join(CreditedNameEntry, CreditedNameEntry.id == AliasClaim.name_id)
                 .where(AliasClaim.status == ClaimStatus.PENDING)
                 .order_by(AliasClaim.created_at, AliasClaim.id)
             )
@@ -921,7 +923,7 @@ class PostgresAccountRepository:
         claim = await session.get(AliasClaim, claim_id, with_for_update=True)
         if claim is None or claim.status != ClaimStatus.PENDING:
             raise ClaimNotFoundError(claim_id)
-        alias = await session.get(CreatorAlias, claim.alias_id, with_for_update=True)
+        alias = await session.get(CreditedNameEntry, claim.name_id, with_for_update=True)
         if alias is None:
             raise ClaimNotFoundError(claim_id)
         if status is ClaimStatus.APPROVED:
@@ -935,7 +937,7 @@ class PostgresAccountRepository:
                     .join(Build, Build.id == BuildCredit.build_id)
                     .where(
                         BuildCredit.id.in_(ids),
-                        BuildCredit.alias_id == claim.alias_id,
+                        BuildCredit.name_id == claim.name_id,
                         Build.submission_status == BuildStatus.APPROVED,
                     )
                     .order_by(BuildCredit.build_id, BuildCredit.id)
@@ -1039,7 +1041,7 @@ class PostgresAccountRepository:
             select(func.count(func.distinct(BuildCredit.build_id)))
             .join(Build, Build.id == BuildCredit.build_id)
             .where(
-                BuildCredit.kind == CreditKind.MINECRAFT_JAVA,
+                BuildCredit.kind == CreditKind.JAVA,
                 BuildCredit.subject == java_subject,
                 BuildCredit.creator_id.is_(None),
                 BuildCredit.creator_source == "automatic",

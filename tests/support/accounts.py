@@ -18,7 +18,7 @@ from squid.core.accounts.domain import (
     AccountMerge,
     ClaimStatus,
     CreatorProfileRecord,
-    CreditedAlias,
+    CreditedNameCount,
     CreditedNameOwnership,
     CreditRetention,
     IdentityProvider,
@@ -36,7 +36,7 @@ from squid.core.accounts.models import (
     AliasClaim,
     CataloguePreference,
     Creator,
-    CreatorAlias,
+    CreditedNameEntry,
     MergeTicket,
 )
 from squid.core.actors import Actor
@@ -53,7 +53,7 @@ class FakeAccountRepository:
 
     def __init__(self, *, next_id: int = 1) -> None:
         self.accounts: dict[int, Account] = {}
-        self.aliases: dict[int, CreatorAlias] = {}
+        self.aliases: dict[int, CreditedNameEntry] = {}
         self.alias_owners: dict[int, int] = {}
         """The account owning the credits under each seeded name, by alias ID."""
         self.claims: dict[int, AliasClaim] = {}
@@ -93,9 +93,9 @@ class FakeAccountRepository:
             identities.append(replace(AccountIdentity.java(java_uuid, username="Player", verified_at=NOW), id=2))
         return self._store(identities, consent, account_id)
 
-    def seed_alias(self, name: str, *, account: Account | None = None) -> CreatorAlias:
+    def seed_alias(self, name: str, *, account: Account | None = None) -> CreditedNameEntry:
         """Store a credited name, with `account` owning its credits when one is given."""
-        alias = CreatorAlias(id=len(self.aliases) + 1, name=name)
+        alias = CreditedNameEntry(id=len(self.aliases) + 1, name=name)
         self.aliases[alias.id] = alias
         if account is not None:
             assert account.id is not None
@@ -366,33 +366,33 @@ class FakeAccountRepository:
     async def delete(self, account_id: int, credits: CreditRetention) -> None:
         self.deletions.append((account_id, credits))
 
-    async def get_alias(self, alias_id: int) -> CreatorAlias | None:
-        alias = next((alias for alias in self.aliases.values() if alias.id == alias_id), None)
+    async def get_alias(self, name_id: int) -> CreditedNameEntry | None:
+        alias = next((alias for alias in self.aliases.values() if alias.id == name_id), None)
         return None if alias is None else await self.get_alias_by_name(alias.name)
 
-    async def credit_ownership(self, alias_id: int, *, viewer_account_id: int | None) -> CreditedNameOwnership:
+    async def credit_ownership(self, name_id: int, *, viewer_account_id: int | None) -> CreditedNameOwnership:
         """Report pending claims only: the fake stores no build credits to own or leave unlinked."""
         pending = frozenset(
             UUID(key)
             for claim in self.claims.values()
-            if claim.alias_id == alias_id
+            if claim.name_id == name_id
             and claim.account_id == viewer_account_id
             and claim.status is ClaimStatus.PENDING
             for key in claim.selected_credits
         )
         return CreditedNameOwnership((), (), 0, pending)
 
-    async def get_alias_by_name(self, name: str) -> CreatorAlias | None:
+    async def get_alias_by_name(self, name: str) -> CreditedNameEntry | None:
         return next(
             (alias for alias in self.aliases.values() if fold_creator_name(alias.name) == fold_creator_name(name)),
             None,
         )
 
-    async def credited_aliases(self, account_id: int) -> tuple[CreditedAlias, ...]:
-        return tuple(CreditedAlias(name) for name in self._alias_names(account_id))
+    async def credited_aliases(self, account_id: int) -> tuple[CreditedNameCount, ...]:
+        return tuple(CreditedNameCount(name) for name in self._alias_names(account_id))
 
     def _alias_names(self, account_id: int) -> tuple[str, ...]:
-        held = (self.aliases[alias_id].name for alias_id, owner in self.alias_owners.items() if owner == account_id)
+        held = (self.aliases[name_id].name for name_id, owner in self.alias_owners.items() if owner == account_id)
         return tuple(sorted(held, key=fold_creator_name))
 
     async def request_claim(self, *, name: str, account_id: int) -> AliasClaim:
@@ -400,7 +400,7 @@ class FakeAccountRepository:
         assert alias is not None
         claim = AliasClaim(
             id=len(self.claims) + 1,
-            alias_id=alias.id,
+            name_id=alias.id,
             alias_name=alias.name,
             account_id=account_id,
             status=ClaimStatus.PENDING,
@@ -460,7 +460,7 @@ class FakeAccountRepository:
         claim = self.claims[claim_id]
         resolved = AliasClaim(
             id=claim.id,
-            alias_id=claim.alias_id,
+            name_id=claim.name_id,
             alias_name=claim.alias_name,
             account_id=claim.account_id,
             status=status,

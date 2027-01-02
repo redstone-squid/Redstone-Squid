@@ -7,7 +7,7 @@ from whenever import Instant
 
 from squid.core.accounts.domain import (
     CreatorProfileRecord,
-    CreditedAlias,
+    CreditedNameCount,
     IdentityProvider,
     ProfileLink,
     PublicCreatorProfile,
@@ -34,7 +34,7 @@ def record(profile: Creator, *identities: AccountIdentity) -> CreatorProfileReco
         account_id=7,
         profile=profile,
         identities=identities or (DISCORD, JAVA),
-        aliases=(CreditedAlias("Notch", build_count=3),),
+        aliases=(CreditedNameCount("Notch", build_count=3),),
         joined_at=JOINED,
     )
 
@@ -81,7 +81,7 @@ class TestRedirects:
 def test_name_prefers_display_name_then_most_credited_name_then_minecraft_identity() -> None:
     named = Creator(account_id=7, display_name="Space Builder")
     unnamed = Creator(account_id=7)
-    aliases = (CreditedAlias("Zed", build_count=5), CreditedAlias("Ant", build_count=2))
+    aliases = (CreditedNameCount("Zed", build_count=5), CreditedNameCount("Ant", build_count=2))
 
     assert PublicCreatorProfile.from_record(record(named)).name == "Space Builder"
     assert PublicCreatorProfile.from_record(replace(record(unnamed), aliases=aliases)).name == "Zed"

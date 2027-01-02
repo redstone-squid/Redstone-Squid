@@ -371,7 +371,7 @@ class Build(Base, kw_only=True):
     @creators_ign.setter
     def creators_ign(self, names: Iterable[str]) -> None:  # pyright: ignore[reportPropertyTypeMismatch]
         # Assignment accepts any iterable; reads return a newly materialized list.
-        self.credits = name_credits(names, legacy=True)
+        self.credits = name_credits(names)
 
     @property
     def unresolved(self) -> UnresolvedTags:
@@ -1265,23 +1265,21 @@ class BuildCredit(Base):
             "build_id", "position", name="build_credits_position_key", deferrable=True, initially="DEFERRED"
         ),
         CheckConstraint("creator_source IN ('automatic', 'reviewed')", name="build_credits_creator_source_check"),
-        Index("build_credits_alias_idx", "alias_id"),
+        Index("build_credits_name_idx", "name_id"),
         Index("build_credits_subject_idx", "kind", "subject"),
         CheckConstraint("position >= 0", name="build_credits_position_nonnegative"),
         CheckConstraint("name = btrim(name) AND char_length(name) BETWEEN 1 AND 255", name="build_credits_name_valid"),
         CheckConstraint(
-            "kind IN ('name','discord','minecraft_java','minecraft_bedrock','unknown','common')",
+            "kind IN ('name','discord','java','bedrock','unknown','common')",
             name="build_credits_kind_valid",
         ),
         CheckConstraint("role IN ('creator','designer','layout','contributor')", name="build_credits_role_valid"),
-        CheckConstraint(
-            "attribution IN ('explicit','assumed_sender','confirmed','legacy')", name="build_credits_attribution_valid"
-        ),
+        CheckConstraint("attribution IN ('explicit','assumed_sender')", name="build_credits_attribution_valid"),
         CheckConstraint(
             "kind <> 'name' OR (subject IS NULL AND username IS NULL)", name="build_credits_generic_reference"
         ),
         CheckConstraint(
-            "kind NOT IN ('unknown','common') OR (subject IS NULL AND username IS NULL AND alias_id IS NULL"
+            "kind NOT IN ('unknown','common') OR (subject IS NULL AND username IS NULL AND name_id IS NULL"
             " AND creator_id IS NULL AND proposed_creator_id IS NULL)",
             name="build_credits_no_one_reference",
         ),
@@ -1306,9 +1304,9 @@ class BuildCredit(Base):
     source_message_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("messages.id", ondelete="RESTRICT"), default=None
     )
-    alias_id: Mapped[int | None] = mapped_column(
+    name_id: Mapped[int | None] = mapped_column(
         Integer,
-        ForeignKey("creator_aliases.id", name="build_credits_alias_id_fkey", ondelete="RESTRICT"),
+        ForeignKey("credited_names.id", name="build_credits_name_id_fkey", ondelete="RESTRICT"),
         default=None,
     )
 
@@ -1326,7 +1324,7 @@ class BuildCredit(Base):
     def to_credit(self) -> Credit:
         return Credit(
             credit_id=self.id,
-            name_id=self.alias_id,
+            name_id=self.name_id,
             who=read_creditee(self.kind, self.name, username=self.username, subject=self.subject),
             role=self.role,
             display_role=self.display_role,

@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.domain.models import IdentityDetails
-from squid.core.accounts.domain.profiles import CreditedAlias, account_name
+from squid.core.accounts.domain.profiles import CreditedNameCount, account_name
 from squid.core.accounts.infrastructure.attribution import attributed_credits, credit_creators
 from squid.core.accounts.models import Account, AccountIdentity, Creator
 from squid.core.builds.domain import BuildStatus
@@ -35,7 +35,7 @@ async def account_names(
         accounts = accounts.where(~Creator.hidden)
     display_names: dict[int, str | None] = {account_id: name for account_id, name in await session.execute(accounts)}
     unnamed = [account_id for account_id, name in display_names.items() if not name]
-    aliases: defaultdict[int, list[CreditedAlias]] = defaultdict(list)
+    aliases: defaultdict[int, list[CreditedNameCount]] = defaultdict(list)
     identities: defaultdict[int, list[IdentityDetails]] = defaultdict(list)
     if unnamed:
         credits = credit_creators() if private else attributed_credits()
@@ -46,7 +46,7 @@ async def account_names(
             .group_by(credits.c.account_id, credits.c.name)
         )
         for account_id, name, count in rows:
-            aliases[account_id].append(CreditedAlias(name, count))
+            aliases[account_id].append(CreditedNameCount(name, count))
         named = select(AccountIdentity).where(
             AccountIdentity.account_id.in_(unnamed),
             func.coalesce(AccountIdentity.display_name, AccountIdentity.username).is_not(None)

@@ -8,11 +8,7 @@ BEGIN
         FROM public.build_credits bc
         JOIN (VALUES (OLD.provider, OLD.subject), (NEW.provider, NEW.subject)) AS changed(provider, subject)
             ON bc.subject = changed.subject
-            AND bc.kind = CASE changed.provider
-                WHEN 'discord' THEN 'discord'
-                WHEN 'java' THEN 'minecraft_java'
-                WHEN 'bedrock' THEN 'minecraft_bedrock'
-            END
+            AND bc.kind = changed.provider
         ORDER BY bc.build_id
     ) AS credited;
     RETURN NULL;

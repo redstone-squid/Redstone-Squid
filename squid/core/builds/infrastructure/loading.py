@@ -109,7 +109,7 @@ class BuildLoader:
         statement = select(
             BuildCredit.build_id,
             BuildCredit.id,
-            BuildCredit.alias_id,
+            BuildCredit.name_id,
             BuildCredit.name,
             BuildCredit.kind,
             BuildCredit.username,
@@ -136,7 +136,7 @@ class BuildLoader:
             credits[row.build_id].append(
                 Credit(
                     credit_id=row.id,
-                    name_id=row.alias_id,
+                    name_id=row.name_id,
                     account_id=row.public_id,
                     proposed_creator_id=row.proposal_id,
                     who=read_creditee(row.kind, row.name, username=row.username, subject=row.subject),

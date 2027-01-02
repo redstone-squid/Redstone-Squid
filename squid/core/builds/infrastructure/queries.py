@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager, joinedload, load_only
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, creator_public_ids
-from squid.core.accounts.models import Creator, CreatorAlias
+from squid.core.accounts.models import Creator, CreditedNameEntry
 from squid.core.builds.application.durations import TICKS_PER_SECOND
 from squid.core.builds.application.queries import (
     COLLABORATORS_SHOWN,
@@ -796,8 +796,8 @@ class PostgresBuildQueries:
                 )
             )
         creator_builds = candidates(replace(filters, creator_name_ids=(), unattributed=False))
-        credited = select(BuildCredit.alias_id).where(BuildCredit.build_id.in_(creator_builds))
-        creators = await self._creator_choices(CreatorAlias.id.in_(filters.creator_name_ids))
+        credited = select(BuildCredit.name_id).where(BuildCredit.build_id.in_(creator_builds))
+        creators = await self._creator_choices(CreditedNameEntry.id.in_(filters.creator_name_ids))
         door_types: set[str] = set()
         for orientation, trapdoor in await session.execute(
             select(NotNullable(Door.orientation), is_trapdoor())
@@ -905,14 +905,14 @@ class PostgresBuildQueries:
             filters=filters,
         )
         return await self._creator_choices(
-            CreatorAlias.id.in_(select(BuildCredit.alias_id).where(BuildCredit.build_id.in_(builds)))
+            CreditedNameEntry.id.in_(select(BuildCredit.name_id).where(BuildCredit.build_id.in_(builds)))
         )
 
     async def _creator_choices(self, matching: ColumnElement[bool]) -> tuple[CreatorChoice, ...]:
         rows = await self._active_session().execute(
-            select(CreatorAlias.id, CreatorAlias.name)
+            select(CreditedNameEntry.id, CreditedNameEntry.name)
             .where(matching)
-            .order_by(CreatorAlias.normalized_name, CreatorAlias.id)
+            .order_by(CreditedNameEntry.normalized_name, CreditedNameEntry.id)
         )
         return tuple(CreatorChoice(str(id), name) for id, name in rows)
 
@@ -969,9 +969,9 @@ class PostgresBuildQueries:
         )
         for credit in rows:
             public_id = credit.public_id
-            if public_id in subjects or credit.alias_id in filters.creator_name_ids or credit.kind in NO_ONE_KINDS:
+            if public_id in subjects or credit.name_id in filters.creator_name_ids or credit.kind in NO_ONE_KINDS:
                 continue
-            person = public_id or ((credit.kind, credit.subject) if credit.subject else credit.alias_id)
+            person = public_id or ((credit.kind, credit.subject) if credit.subject else credit.name_id)
             shared[person].add(credit.build_id)
             names.setdefault(person, (credit.name, public_id))
         ranked = sorted(shared, key=lambda person: (-len(shared[person]), names[person][0].casefold()))
@@ -991,7 +991,7 @@ class PostgresBuildQueries:
         person = func.coalesce(
             literal("creator:") + public.c.creator_id.cast(String),
             BuildCredit.kind.cast(String) + ":" + BuildCredit.subject,
-            "alias:" + BuildCredit.alias_id.cast(String),
+            "alias:" + BuildCredit.name_id.cast(String),
         )
         statement = (
             select(func.count(func.distinct(person)))

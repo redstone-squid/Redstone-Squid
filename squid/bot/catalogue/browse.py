@@ -1260,8 +1260,8 @@ async def _open_credit(
         # Dispatched by address: the creator page module imports this one.
         await request.client.ui_router.dispatch(request, f"/creators/{public_id}")
         return
-    if (alias_id := credits[position].name_id) is not None:
-        await request.client.ui_router.dispatch(request, f"/credits/{alias_id}")
+    if (name_id := credits[position].name_id) is not None:
+        await request.client.ui_router.dispatch(request, f"/credits/{name_id}")
         return
     query = f"creator:{render_value(credits[position].name, quoted=True)}"
     await request.respond(await BuildBrowseScreen.create_search(request, query=query, typed=False))

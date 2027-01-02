@@ -1,4 +1,5 @@
--- States from before creators were split from accounts hold `account_id` instead of `creator_id`.
+-- States from before creators were split from accounts hold `account_id` instead of `creator_id`,
+-- and older kinds start with `minecraft_`.
 CREATE FUNCTION public.build_history_credit_names_account(credit jsonb, target_account integer) RETURNS boolean
     LANGUAGE sql STABLE
     AS $$
@@ -8,10 +9,6 @@ OR EXISTS (
     SELECT 1 FROM public.account_identities AS identity
     WHERE identity.account_id = target_account
       AND identity.subject = credit->>'subject'
-      AND identity.provider = CASE credit->>'kind'
-          WHEN 'discord' THEN 'discord'
-          WHEN 'minecraft_java' THEN 'java'
-          WHEN 'minecraft_bedrock' THEN 'bedrock'
-      END
+      AND identity.provider = replace(credit->>'kind', 'minecraft_', '')
 );
 $$;

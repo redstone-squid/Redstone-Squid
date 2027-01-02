@@ -102,7 +102,7 @@ def _payload(draft: StoredDraft, *media_upload_ids: UUID) -> NormalizedSubmissio
         spec=BuildSpec(
             category=BuildKind.OTHER,
             display_name="Test build",
-            credits=tuple(name_credits(["Builder"], legacy=True)),
+            credits=tuple(name_credits(["Builder"])),
             dimensions=(3, 4, 5),
         ),
         source_version="26.1.2",

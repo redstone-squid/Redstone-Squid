@@ -17,7 +17,7 @@ from squid.bot.lookup import pick
 from squid.bot.routes import AppRequest
 from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 from squid.bot.ui import tr
-from squid.core.accounts.domain import CreditedAlias
+from squid.core.accounts.domain import CreditedNameCount
 from squid.core.accounts.models import AliasClaim
 from squid.core.actors import Actor
 from squid.core.auth.application.viewer import SessionCounts
@@ -47,7 +47,7 @@ class _Builds:
     counts: SessionCounts
     in_review: Page[SubmissionSummary]
     published: Page[PortfolioBuild]
-    names: tuple[CreditedAlias, ...]
+    names: tuple[CreditedNameCount, ...]
     claims: Page[AliasClaim]
 
 

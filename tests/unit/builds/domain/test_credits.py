@@ -25,18 +25,18 @@ from squid.core.submissions.application.credit_text import format_credit, parse_
 def test_same_name_keeps_distinct_provider_references() -> None:
     generic = Credit(who=CreditedName("Alex"))
     discord = Credit(who=ProviderIdentity(kind=CreditKind.DISCORD, name="Alex", username="alex.chat", subject="123"))
-    minecraft = Credit(who=ProviderIdentity(kind=CreditKind.MINECRAFT_JAVA, name="Alex", username="Alex"))
+    minecraft = Credit(who=ProviderIdentity(kind=CreditKind.JAVA, name="Alex", username="Alex"))
 
     assert len({generic, discord, minecraft}) == 3
     assert all(Credit.from_json(item.to_json()) == item for item in (generic, discord, minecraft))
 
 
 def test_names_remain_untyped_and_preserve_spelling_and_roles() -> None:
-    credits = name_credits(["_Reds_XD", "Tưởng", "_Reds_XD"], legacy=True)
+    credits = name_credits(["_Reds_XD", "Tưởng", "_Reds_XD"])
     credits.append(Credit(who=CreditedName("Alex"), role=CreditRole.LAYOUT))
 
     assert creator_names(credits) == ["_Reds_XD", "Tưởng"]
-    assert credits[0].attribution is CreditAttribution.LEGACY
+    assert credits[0].attribution is CreditAttribution.EXPLICIT
     assert credits[0].kind is CreditKind.NAME
 
 

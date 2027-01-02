@@ -11,7 +11,7 @@ from squid.bot.chrome import CHROME
 from squid.bot.ui import tr
 from squid.core.accounts.application.presentation import claimant_label
 from squid.core.accounts.domain import (
-    CreditedAlias,
+    CreditedNameCount,
     IdentityDetails,
     IdentityProvider,
     ProfileLink,
@@ -112,7 +112,7 @@ def _public_identity_label(identity: IdentityDetails) -> Text:
     return md_tr(t"bot-profile-render-value = {provider} — {name}")
 
 
-def credited_names(names: Sequence[CreditedAlias]) -> tuple[Text, Text]:
+def credited_names(names: Sequence[CreditedNameCount]) -> tuple[Text, Text]:
     """List every name, one per line, and a list of the first ten for when they do not all fit."""
     lines = [alias_credit_label(name.name, name.build_count) for name in names]
     short: list[TextLike] = [*lines[:10]]

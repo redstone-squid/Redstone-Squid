@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from squid.core.accounts.application.ports import ClaimReview, ReviewedCredit
 from squid.core.accounts.domain import ClaimStatus, IdentityProvider
-from squid.core.accounts.models import AccountIdentity, AliasClaim, CreatorAlias
+from squid.core.accounts.models import AccountIdentity, AliasClaim, CreditedNameEntry
 from squid.core.builds.history import HistoryActor
 
 
@@ -20,7 +20,7 @@ class CreditedNameDetail(BaseModel):
     name: str
 
     @classmethod
-    def from_domain(cls, alias: CreatorAlias) -> CreditedNameDetail:
+    def from_domain(cls, alias: CreditedNameEntry) -> CreditedNameDetail:
         assert alias.id is not None
         return cls(id=alias.id, name=alias.name)
 

@@ -9,10 +9,10 @@ from litestar.testing import TestClient
 from squid.api.v1.schemas.votes import VoteSessionDetail
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import (
-    CreditedAlias,
+    CreditedNameCount,
     PublicCreatorProfile,
 )
-from squid.core.accounts.models import CreatorAlias
+from squid.core.accounts.models import CreditedNameEntry
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
     PollScope,
@@ -39,10 +39,10 @@ class AccountFake(AccountService):
         pass
 
     @override
-    async def get_credited_name(self, alias: int | str) -> CreatorAlias | None:
+    async def get_credited_name(self, alias: int | str) -> CreditedNameEntry | None:
         if alias != 7 and (not isinstance(alias, str) or alias.casefold() != "builder"):
             return None
-        return CreatorAlias(id=7, name="Builder")
+        return CreditedNameEntry(id=7, name="Builder")
 
     @override
     async def get_public_profile(self, public_id: UUID) -> PublicCreatorProfile | None:
@@ -51,7 +51,7 @@ class AccountFake(AccountService):
         return PublicCreatorProfile(
             public_id=CREATOR_PUBLIC_ID,
             hidden=False,
-            aliases=(CreditedAlias("Builder", build_count=2), CreditedAlias("OldBuilder")),
+            aliases=(CreditedNameCount("Builder", build_count=2), CreditedNameCount("OldBuilder")),
             display_name="Builder",
         )
 

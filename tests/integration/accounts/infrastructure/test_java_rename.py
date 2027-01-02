@@ -15,7 +15,7 @@ from squid.core.accounts.domain import (
     IdentityProvider,
     PrivacyNoticeReceipt,
 )
-from squid.core.accounts.models import AccountIdentity, CreatorAlias
+from squid.core.accounts.models import AccountIdentity, CreditedNameEntry
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
 from squid.core.persistence.base import Base
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -30,7 +30,7 @@ _TABLES = [
     Base.metadata.tables["account_identities"],
     Base.metadata.tables["discord_title_preferences"],
     Base.metadata.tables["creators"],
-    Base.metadata.tables["creator_aliases"],
+    Base.metadata.tables["credited_names"],
     Base.metadata.tables["creator_alias_claims"],
     Base.metadata.tables["verification_codes"],
 ]
@@ -76,7 +76,7 @@ async def _linked_account_id(
 
 async def _add_alias(session_factory: async_sessionmaker[AsyncSession], name: str) -> int:
     async with session_factory.begin() as session:
-        alias = CreatorAlias(name=name)
+        alias = CreditedNameEntry(name=name)
         session.add(alias)
         await session.flush()
         return alias.id
@@ -98,7 +98,7 @@ async def test_rename_does_not_publish_a_name(
     )
     assert refresh.renamed
     async with async_session_factory() as session:
-        alias = await session.scalar(select(CreatorAlias).where(CreatorAlias.name == "NewName"))
+        alias = await session.scalar(select(CreditedNameEntry).where(CreditedNameEntry.name == "NewName"))
         assert (alias is not None) == already_credited
 
 

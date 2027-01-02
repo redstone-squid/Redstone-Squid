@@ -1,7 +1,7 @@
 """Store Squid accounts, their external identities, and the creators they own.
 
 AccountIdentity links a provider subject to one Account; Creator stores the public
-page. CreatorAlias is a name printed on builds, and AliasClaim asks staff to attribute
+page. CreditedNameEntry is a name printed on builds, and AliasClaim asks staff to attribute
 builds under such a name. Changing a page's text does not move credit.
 
 VerificationCode rows support Java identity linking. MergeTicket rows authorize
@@ -322,7 +322,7 @@ class Creator(AuditTimestampsMixin, Base, kw_only=True):
         CheckConstraint("merged_into_id <> id", name="creators_not_merged_into_itself"),
         CheckConstraint("account_id IS NULL OR merged_into_id IS NULL", name="creators_merged_has_no_account"),
         # Length and shape only. The application owns normalization (NFKC-fold, trim, control
-        # character rejection) for the same reason `creator_aliases.normalized_name` does, so
+        # character rejection) for the same reason `credited_names.normalized_name` does, so
         # these catch a hand-written SQL insert rather than defining the value.
         CheckConstraint(
             "display_name IS NULL OR char_length(display_name) BETWEEN 1 AND 64", name="creators_display_name_length"
@@ -376,16 +376,16 @@ class Creator(AuditTimestampsMixin, Base, kw_only=True):
         return cls(account_id=account.id, public_id=account.public_account_id)
 
 
-class CreatorAlias(CreatedAtMixin, Base, kw_only=True):
+class CreditedNameEntry(CreatedAtMixin, Base, kw_only=True):
     """A searchable spelling shared by build credits. Ownership is recorded on each credit."""
 
-    __tablename__ = "creator_aliases"
+    __tablename__ = "credited_names"
     __table_args__ = (
-        UniqueConstraint("normalized_name", name="creator_aliases_normalized_name_key"),
+        UniqueConstraint("normalized_name", name="credited_names_normalized_name_key"),
         Index(
             # The unique constraint above serves equality only; a creator typeahead needs a prefix
             # scan, which under a non-C collation requires an explicit `text_pattern_ops` index.
-            "creator_aliases_normalized_name_prefix_idx",
+            "credited_names_normalized_name_prefix_idx",
             "normalized_name",
             postgresql_ops={"normalized_name": "text_pattern_ops"},
         ),
@@ -394,7 +394,7 @@ class CreatorAlias(CreatedAtMixin, Base, kw_only=True):
             # reproduce. These checks catch surrounding spaces and ASCII capitals in
             # raw SQL writes, but do not prove that the full Unicode fold was applied.
             "normalized_name = btrim(normalized_name) AND normalized_name !~ '[A-Z]'",
-            name="creator_aliases_normalized_name_folded",
+            name="credited_names_normalized_name_folded",
         ),
     )
     id: Mapped[int] = mapped_column(primary_key=True, default=None)
@@ -407,8 +407,8 @@ class CreatorAlias(CreatedAtMixin, Base, kw_only=True):
     )
 
 
-@event.listens_for(CreatorAlias, "before_update")
-def _refold_on_name_change(_mapper: object, _connection: object, target: CreatorAlias) -> None:
+@event.listens_for(CreditedNameEntry, "before_update")
+def _refold_on_name_change(_mapper: object, _connection: object, target: CreditedNameEntry) -> None:
     """Recompute the normalized alias when its display spelling changes."""
     if get_history(target, "name").has_changes():
         target.normalized_name = fold_creator_name(target.name)
@@ -436,9 +436,9 @@ class AliasClaim(CreatedAtMixin, Base, kw_only=True):
         ),
     )
     id: Mapped[int] = mapped_column(primary_key=True, default=None)
-    alias_id: Mapped[int] = mapped_column(
+    name_id: Mapped[int] = mapped_column(
         Integer,
-        ForeignKey("creator_aliases.id", name="creator_alias_claims_alias_id_fkey", ondelete="CASCADE"),
+        ForeignKey("credited_names.id", name="creator_alias_claims_name_id_fkey", ondelete="CASCADE"),
         nullable=False,
     )
     account_id: Mapped[int] = mapped_column(

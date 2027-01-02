@@ -214,11 +214,7 @@ OR EXISTS (
     SELECT 1 FROM public.account_identities AS identity
     WHERE identity.account_id = target_account
       AND identity.subject = credit->>'subject'
-      AND identity.provider = CASE credit->>'kind'
-          WHEN 'discord' THEN 'discord'
-          WHEN 'minecraft_java' THEN 'java'
-          WHEN 'minecraft_bedrock' THEN 'bedrock'
-      END
+      AND identity.provider = replace(credit->>'kind', 'minecraft_', '')
 );
 $$;
 
@@ -240,8 +236,8 @@ SELECT jsonb_build_object(
     )), 'retained_media_ids', b.retained_media_ids, 'width', COALESCE(b.width, (s.example #>> '{size,dimensions,0}')::integer), 'height', COALESCE(b.height, (s.example #>> '{size,dimensions,1}')::integer), 'depth', COALESCE(b.depth, (s.example #>> '{size,dimensions,2}')::integer), 'reported_volume', COALESCE(b.reported_volume, (s.example #>> '{size,reported_volume}')::bigint), 'reported_volume_approximate', b.reported_volume_approximate OR COALESCE((s.example #>> '{size,reported_volume_approximate}')::boolean, false), 'dimensions_approximate', b.dimensions_approximate OR COALESCE((s.example #>> '{size,dimensions_approximate}')::boolean, false), 'completion_time', b.completion_time, 'submission_time', b.submission_time, 'category', initcap(b.category), 'ai_generated', b.ai_generated, 'record_eligible', b.record_eligible, 'version_spec', b.version_spec, 'unresolved_versions', b.unresolved_versions, 'timing_convention', b.timing_convention, 'completion_at', b.completion_at, 'completion_evidence', b.completion_evidence, 'description', b.description, 'submitter_account_id', b.submitter_account_id, 'display_name', b.display_name, 'server_address', b.server_address, 'server_coordinates', b.server_coordinates, 'server_command', b.server_command, 'source_submission_draft_id', b.source_submission_draft_id, 'sponsor_installation_id', b.sponsor_installation_id, 'sponsor_display_name', b.sponsor_display_name, 'sponsor_address', b.sponsor_address, 'sponsor_description', b.sponsor_description, 'sponsor_website_url', b.sponsor_website_url, 'predecessor_id', b.predecessor_id, 'iteration_note', b.iteration_note),
     'doors', (SELECT jsonb_build_object('orientation', d.orientation, 'door_width', COALESCE(d.door_width, (s.example #>> '{door_dimensions,0}')::integer), 'door_height', COALESCE(d.door_height, (s.example #>> '{door_dimensions,1}')::integer), 'door_depth', COALESCE(d.door_depth, (s.example #>> '{door_dimensions,2}')::integer), 'expansion', d.scaling -> 'formulas', 'normal_opening_time', COALESCE(d.opening_time, (s.example ->> 'normal_opening_time')::bigint), 'normal_closing_time', COALESCE(d.closing_time, (s.example ->> 'normal_closing_time')::bigint), 'visible_opening_time', COALESCE(d.opening_visible_time, (s.example ->> 'visible_opening_time')::bigint), 'visible_closing_time', COALESCE(d.closing_visible_time, (s.example ->> 'visible_closing_time')::bigint), 'opening_reset_time', COALESCE(d.opening_reset_time, (s.example ->> 'opening_reset_time')::bigint), 'closing_reset_time', COALESCE(d.closing_reset_time, (s.example ->> 'closing_reset_time')::bigint), 'normal_opening_time_approximate', d.opening_time_approximate OR COALESCE((s.example ->> 'normal_opening_time_approximate')::boolean, false), 'normal_closing_time_approximate', d.closing_time_approximate OR COALESCE((s.example ->> 'normal_closing_time_approximate')::boolean, false), 'visible_opening_time_approximate', d.opening_visible_time_approximate OR COALESCE((s.example ->> 'visible_opening_time_approximate')::boolean, false), 'visible_closing_time_approximate', d.closing_visible_time_approximate OR COALESCE((s.example ->> 'visible_closing_time_approximate')::boolean, false), 'opening_reset_time_approximate', d.opening_reset_time_approximate OR COALESCE((s.example ->> 'opening_reset_time_approximate')::boolean, false), 'closing_reset_time_approximate', d.closing_reset_time_approximate OR COALESCE((s.example ->> 'closing_reset_time_approximate')::boolean, false)) || jsonb_strip_nulls(jsonb_build_object('tile', d.scaling -> 'tile')) FROM (SELECT e.*, door.orientation, door.scaling FROM public.entrances e JOIN public.doors door USING (build_id)) d WHERE d.build_id = b.id),
     'extenders', (SELECT jsonb_build_object('orientation', d.orientation, 'extension_length', d.extension_length, 'extender_type', d.extender_type, 'extension_time', d.extension_time, 'retraction_time', d.retraction_time, 'extension_reset_time', d.extension_reset_time, 'retraction_reset_time', d.retraction_reset_time, 'extension_time_approximate', d.extension_time_approximate, 'retraction_time_approximate', d.retraction_time_approximate, 'extension_reset_time_approximate', d.extension_reset_time_approximate, 'retraction_reset_time_approximate', d.retraction_reset_time_approximate) FROM public.extenders d WHERE d.build_id = b.id),
-    'creators', COALESCE((SELECT jsonb_agg(jsonb_build_object('alias_id', a.id, 'name', a.name, 'creator_id', c.creator_id) ORDER BY a.id) FROM public.build_credits c JOIN public.creator_aliases a ON a.id = c.alias_id WHERE c.build_id = b.id), '[]'::jsonb),
-    'credits', COALESCE((SELECT jsonb_agg(jsonb_build_object('credit_id', c.id, 'creator_id', c.creator_id, 'creator_source', c.creator_source, 'proposed_creator_id', c.proposed_creator_id, 'kind', c.kind, 'name', c.name, 'username', c.username, 'subject', c.subject, 'role', c.role, 'display_role', c.display_role, 'attribution', c.attribution, 'source_message_id', c.source_message_id, 'alias_id', c.alias_id) ORDER BY c.position) FROM public.build_credits c WHERE c.build_id = b.id), '[]'::jsonb),
+    'creators', COALESCE((SELECT jsonb_agg(jsonb_build_object('alias_id', a.id, 'name', a.name, 'creator_id', c.creator_id) ORDER BY a.id) FROM public.build_credits c JOIN public.credited_names a ON a.id = c.name_id WHERE c.build_id = b.id), '[]'::jsonb),
+    'credits', COALESCE((SELECT jsonb_agg(jsonb_build_object('credit_id', c.id, 'creator_id', c.creator_id, 'creator_source', c.creator_source, 'proposed_creator_id', c.proposed_creator_id, 'kind', c.kind, 'name', c.name, 'username', c.username, 'subject', c.subject, 'role', c.role, 'display_role', c.display_role, 'attribution', c.attribution, 'source_message_id', c.source_message_id, 'alias_id', c.name_id) ORDER BY c.position) FROM public.build_credits c WHERE c.build_id = b.id), '[]'::jsonb),
     'versions', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', v.id, 'edition', v.edition, 'label', v.label, 'data_version', v.data_version) ORDER BY v.id) FROM public.build_versions bv JOIN public.versions v ON v.id = bv.version_id WHERE bv.build_id = b.id), '[]'::jsonb),
     'tags', COALESCE((SELECT jsonb_agg(jsonb_build_object('tag_id', r.tag_id, 'value_type', r.value_type, 'numeric_value', r.numeric_value::text, 'text_value', r.text_value, 'boolean_value', r.boolean_value, 'display_unit_key', r.display_unit_key, 'display_order', r.display_order, 'evidence', r.evidence, 'origin', r.origin, 'definition_revision', r.definition_revision, 'inherited_from', r.inherited_from, 'created_by_account_id', r.created_by_account_id) ORDER BY r.tag_id) FROM public.build_tag_assignments r  WHERE r.build_id = b.id), '[]'::jsonb),
     'links', COALESCE((SELECT jsonb_agg(jsonb_build_object('url', r.url, 'media_type', r.media_type) ORDER BY r.media_type, r.url) FROM public.build_links r  WHERE r.build_id = b.id), '[]'::jsonb),
@@ -373,15 +369,15 @@ BEGIN
         WHERE key = ANY(ARRAY['id','build_id','file_sha256','is_primary','original_filename',
             'uploaded_by_account_id','visibility','license_code','rights_attested_at',
             'rights_attested_by_account_id','published_at','withdrawn_at','launches']);
-    ELSIF TG_TABLE_NAME = 'creator_aliases' THEN
+    ELSIF TG_TABLE_NAME = 'credited_names' THEN
         ignored := ARRAY['normalized_name','created_at'];
     END IF;
     IF (old_value - ignored) IS NOT DISTINCT FROM (new_value - ignored) THEN
         RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
     END IF;
-    IF TG_TABLE_NAME = 'creator_aliases' THEN
+    IF TG_TABLE_NAME = 'credited_names' THEN
         SELECT array_agg(build_id ORDER BY build_id) INTO build_ids FROM public.build_credits
-        WHERE alias_id IN ((old_value->>'id')::bigint, (new_value->>'id')::bigint);
+        WHERE name_id IN ((old_value->>'id')::bigint, (new_value->>'id')::bigint);
     ELSIF TG_TABLE_NAME = 'versions' THEN
         SELECT array_agg(build_id ORDER BY build_id) INTO build_ids FROM public.build_versions
         WHERE version_id IN ((old_value->>'id')::bigint, (new_value->>'id')::bigint);
@@ -467,11 +463,7 @@ CREATE FUNCTION public.credit_creators(target_build_id bigint DEFAULT NULL::bigi
     FROM public.build_credits c
     LEFT JOIN public.creators reviewed ON reviewed.id = c.creator_id
     LEFT JOIN public.account_identities i ON c.creator_id IS NULL AND c.creator_source = 'automatic'
-        AND i.subject = c.subject AND i.provider = CASE c.kind
-            WHEN 'discord' THEN 'discord'
-            WHEN 'minecraft_java' THEN 'java'
-            WHEN 'minecraft_bedrock' THEN 'bedrock'
-        END
+        AND i.subject = c.subject AND i.provider = c.kind
     LEFT JOIN public.creators matched ON matched.account_id = i.account_id
     WHERE (reviewed.id IS NOT NULL OR matched.id IS NOT NULL)
       AND (target_build_id IS NULL OR c.build_id = target_build_id);
@@ -804,16 +796,16 @@ BEGIN
     END IF;
 
     IF TG_TABLE_NAME = 'build_credits' THEN
-        IF TG_OP <> 'DELETE' AND NEW.alias_id IS NOT NULL THEN
-            PERFORM public.upsert_search_projection_request('metadata', 'creator:' || NEW.alias_id::text, 'upsert');
+        IF TG_OP <> 'DELETE' AND NEW.name_id IS NOT NULL THEN
+            PERFORM public.upsert_search_projection_request('metadata', 'creator:' || NEW.name_id::text, 'upsert');
         END IF;
-        IF TG_OP <> 'INSERT' AND OLD.alias_id IS NOT NULL THEN
-            PERFORM public.upsert_search_projection_request('metadata', 'creator:' || OLD.alias_id::text, 'upsert');
+        IF TG_OP <> 'INSERT' AND OLD.name_id IS NOT NULL THEN
+            PERFORM public.upsert_search_projection_request('metadata', 'creator:' || OLD.name_id::text, 'upsert');
         END IF;
     ELSIF TG_TABLE_NAME = 'builds' AND TG_OP = 'UPDATE' THEN
         IF NEW.submission_status IS DISTINCT FROM OLD.submission_status THEN
-            PERFORM public.upsert_search_projection_request('metadata', 'creator:' || c.alias_id::text, 'upsert')
-            FROM (SELECT DISTINCT alias_id FROM public.build_credits WHERE build_id = NEW.id AND alias_id IS NOT NULL ORDER BY alias_id) c;
+            PERFORM public.upsert_search_projection_request('metadata', 'creator:' || c.name_id::text, 'upsert')
+            FROM (SELECT DISTINCT name_id FROM public.build_credits WHERE build_id = NEW.id AND name_id IS NOT NULL ORDER BY name_id) c;
         END IF;
     END IF;
 
@@ -960,11 +952,7 @@ BEGIN
         FROM public.build_credits bc
         JOIN (VALUES (OLD.provider, OLD.subject), (NEW.provider, NEW.subject)) AS changed(provider, subject)
             ON bc.subject = changed.subject
-            AND bc.kind = CASE changed.provider
-                WHEN 'discord' THEN 'discord'
-                WHEN 'java' THEN 'minecraft_java'
-                WHEN 'bedrock' THEN 'minecraft_bedrock'
-            END
+            AND bc.kind = changed.provider
         ORDER BY bc.build_id
     ) AS credited;
     RETURN NULL;
@@ -987,7 +975,7 @@ BEGIN
     target_kind := CASE TG_TABLE_NAME
         WHEN 'tag_definitions' THEN 'tag'
         WHEN 'tag_aliases' THEN 'tag'
-        WHEN 'creator_aliases' THEN 'creator'
+        WHEN 'credited_names' THEN 'creator'
         WHEN 'versions' THEN 'version'
     END;
     IF TG_TABLE_NAME = 'tag_aliases' THEN
@@ -1010,10 +998,10 @@ BEGIN
             public.upsert_discord_sync_request('build', assignment.build_id::text, 'refresh')
         FROM public.build_tag_assignments assignment
         WHERE assignment.tag_id = target_id;
-    ELSIF TG_TABLE_NAME = 'creator_aliases' THEN
+    ELSIF TG_TABLE_NAME = 'credited_names' THEN
         PERFORM public.upsert_search_projection_request('build', bc.build_id::text, 'upsert')
         FROM public.build_credits bc
-        WHERE bc.alias_id = target_id;
+        WHERE bc.name_id = target_id;
     ELSIF TG_TABLE_NAME = 'versions' THEN
         PERFORM public.upsert_search_projection_request('build', bv.build_id::text, 'upsert')
         FROM public.build_versions bv
@@ -2423,18 +2411,18 @@ CREATE TABLE public.build_credits (
     role text NOT NULL,
     attribution text NOT NULL,
     source_message_id bigint,
-    alias_id integer,
+    name_id integer,
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     creator_source text DEFAULT 'automatic'::text NOT NULL,
     display_role text,
     creator_id integer,
     proposed_creator_id integer,
-    CONSTRAINT build_credits_attribution_valid CHECK ((attribution = ANY (ARRAY['explicit'::text, 'assumed_sender'::text, 'confirmed'::text, 'legacy'::text]))),
+    CONSTRAINT build_credits_attribution_valid CHECK ((attribution = ANY (ARRAY['explicit'::text, 'assumed_sender'::text]))),
     CONSTRAINT build_credits_creator_source_check CHECK ((creator_source = ANY (ARRAY['automatic'::text, 'reviewed'::text]))),
     CONSTRAINT build_credits_generic_reference CHECK (((kind <> 'name'::text) OR ((subject IS NULL) AND (username IS NULL)))),
-    CONSTRAINT build_credits_kind_valid CHECK ((kind = ANY (ARRAY['name'::text, 'discord'::text, 'minecraft_java'::text, 'minecraft_bedrock'::text, 'unknown'::text, 'common'::text]))),
+    CONSTRAINT build_credits_kind_valid CHECK ((kind = ANY (ARRAY['name'::text, 'discord'::text, 'java'::text, 'bedrock'::text, 'unknown'::text, 'common'::text]))),
     CONSTRAINT build_credits_name_valid CHECK (((name = btrim(name)) AND ((char_length(name) >= 1) AND (char_length(name) <= 255)))),
-    CONSTRAINT build_credits_no_one_reference CHECK (((kind <> ALL (ARRAY['unknown'::text, 'common'::text])) OR ((subject IS NULL) AND (username IS NULL) AND (alias_id IS NULL) AND (creator_id IS NULL) AND (proposed_creator_id IS NULL)))),
+    CONSTRAINT build_credits_no_one_reference CHECK (((kind <> ALL (ARRAY['unknown'::text, 'common'::text])) OR ((subject IS NULL) AND (username IS NULL) AND (name_id IS NULL) AND (creator_id IS NULL) AND (proposed_creator_id IS NULL)))),
     CONSTRAINT build_credits_position_nonnegative CHECK (("position" >= 0)),
     CONSTRAINT build_credits_role_valid CHECK ((role = ANY (ARRAY['creator'::text, 'designer'::text, 'layout'::text, 'contributor'::text])))
 );
@@ -3920,7 +3908,7 @@ ALTER TABLE public.conversations ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDE
 
 CREATE TABLE public.creator_alias_claims (
     id integer NOT NULL,
-    alias_id integer NOT NULL,
+    name_id integer NOT NULL,
     account_id integer NOT NULL,
     status text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -3965,46 +3953,6 @@ CREATE SEQUENCE public.creator_alias_claims_id_seq
 --
 
 ALTER SEQUENCE public.creator_alias_claims_id_seq OWNED BY public.creator_alias_claims.id;
-
-
---
--- Name: creator_aliases; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.creator_aliases (
-    id integer NOT NULL,
-    name text NOT NULL,
-    normalized_name text NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT creator_aliases_normalized_name_folded CHECK (((normalized_name = btrim(normalized_name)) AND (normalized_name !~ '[A-Z]'::text)))
-);
-
-
---
--- Name: TABLE creator_aliases; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.creator_aliases IS 'A searchable spelling shared by build credits. Ownership is recorded on each credit.';
-
-
---
--- Name: creator_aliases_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.creator_aliases_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: creator_aliases_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.creator_aliases_id_seq OWNED BY public.creator_aliases.id;
 
 
 --
@@ -4091,6 +4039,46 @@ ALTER TABLE public.creators ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY
     NO MAXVALUE
     CACHE 1
 );
+
+
+--
+-- Name: credited_names; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.credited_names (
+    id integer NOT NULL,
+    name text NOT NULL,
+    normalized_name text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT credited_names_normalized_name_folded CHECK (((normalized_name = btrim(normalized_name)) AND (normalized_name !~ '[A-Z]'::text)))
+);
+
+
+--
+-- Name: TABLE credited_names; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.credited_names IS 'A searchable spelling shared by build credits. Ownership is recorded on each credit.';
+
+
+--
+-- Name: credited_names_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.credited_names_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: credited_names_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.credited_names_id_seq OWNED BY public.credited_names.id;
 
 
 --
@@ -8906,10 +8894,10 @@ ALTER TABLE ONLY public.creator_alias_claims ALTER COLUMN id SET DEFAULT nextval
 
 
 --
--- Name: creator_aliases id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: credited_names id; Type: DEFAULT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.creator_aliases ALTER COLUMN id SET DEFAULT nextval('public.creator_aliases_id_seq'::regclass);
+ALTER TABLE ONLY public.credited_names ALTER COLUMN id SET DEFAULT nextval('public.credited_names_id_seq'::regclass);
 
 
 --
@@ -9451,22 +9439,6 @@ ALTER TABLE ONLY public.creator_alias_claims
 
 
 --
--- Name: creator_aliases creator_aliases_normalized_name_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.creator_aliases
-    ADD CONSTRAINT creator_aliases_normalized_name_key UNIQUE (normalized_name);
-
-
---
--- Name: creator_aliases creator_aliases_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.creator_aliases
-    ADD CONSTRAINT creator_aliases_pkey PRIMARY KEY (id);
-
-
---
 -- Name: creators creators_account_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -9488,6 +9460,22 @@ ALTER TABLE ONLY public.creators
 
 ALTER TABLE ONLY public.creators
     ADD CONSTRAINT creators_public_id_key UNIQUE (public_id);
+
+
+--
+-- Name: credited_names credited_names_normalized_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credited_names
+    ADD CONSTRAINT credited_names_normalized_name_key UNIQUE (normalized_name);
+
+
+--
+-- Name: credited_names credited_names_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credited_names
+    ADD CONSTRAINT credited_names_pkey PRIMARY KEY (id);
 
 
 --
@@ -10940,10 +10928,10 @@ CREATE INDEX build_compatible_versions_version_idx ON public.build_compatible_ve
 
 
 --
--- Name: build_credits_alias_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: build_credits_name_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX build_credits_alias_idx ON public.build_credits USING btree (alias_id);
+CREATE INDEX build_credits_name_idx ON public.build_credits USING btree (name_id);
 
 
 --
@@ -11269,13 +11257,6 @@ CREATE INDEX creator_alias_claims_resolved_by_idx ON public.creator_alias_claims
 
 
 --
--- Name: creator_aliases_normalized_name_prefix_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX creator_aliases_normalized_name_prefix_idx ON public.creator_aliases USING btree (normalized_name text_pattern_ops);
-
-
---
 -- Name: creators_avatar_identity_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -11287,6 +11268,13 @@ CREATE INDEX creators_avatar_identity_idx ON public.creators USING btree (avatar
 --
 
 CREATE INDEX creators_merged_into_idx ON public.creators USING btree (merged_into_id);
+
+
+--
+-- Name: credited_names_normalized_name_prefix_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX credited_names_normalized_name_prefix_idx ON public.credited_names USING btree (normalized_name text_pattern_ops);
 
 
 --
@@ -12823,24 +12811,24 @@ CREATE TRIGGER collection_entry_retargeted AFTER UPDATE OF build_id, record_id, 
 
 
 --
--- Name: creator_aliases creator_aliases_capture_edit; Type: TRIGGER; Schema: public; Owner: -
+-- Name: credited_names credited_names_capture_edit; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER creator_aliases_capture_edit BEFORE INSERT OR DELETE OR UPDATE ON public.creator_aliases FOR EACH ROW EXECUTE FUNCTION public.capture_build_edit_trigger();
-
-
---
--- Name: creator_aliases creator_aliases_enqueue_search; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER creator_aliases_enqueue_search AFTER INSERT OR DELETE OR UPDATE ON public.creator_aliases FOR EACH ROW EXECUTE FUNCTION public.enqueue_metadata_search_projection();
+CREATE TRIGGER credited_names_capture_edit BEFORE INSERT OR DELETE OR UPDATE ON public.credited_names FOR EACH ROW EXECUTE FUNCTION public.capture_build_edit_trigger();
 
 
 --
--- Name: creator_aliases creator_aliases_reject_truncate; Type: TRIGGER; Schema: public; Owner: -
+-- Name: credited_names credited_names_enqueue_search; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER creator_aliases_reject_truncate BEFORE TRUNCATE ON public.creator_aliases FOR EACH STATEMENT EXECUTE FUNCTION public.capture_build_edit_trigger();
+CREATE TRIGGER credited_names_enqueue_search AFTER INSERT OR DELETE OR UPDATE ON public.credited_names FOR EACH ROW EXECUTE FUNCTION public.enqueue_metadata_search_projection();
+
+
+--
+-- Name: credited_names credited_names_reject_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER credited_names_reject_truncate BEFORE TRUNCATE ON public.credited_names FOR EACH STATEMENT EXECUTE FUNCTION public.capture_build_edit_trigger();
 
 
 --
@@ -13547,14 +13535,6 @@ ALTER TABLE ONLY public.build_compatible_versions
 
 
 --
--- Name: build_credits build_credits_alias_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.build_credits
-    ADD CONSTRAINT build_credits_alias_id_fkey FOREIGN KEY (alias_id) REFERENCES public.creator_aliases(id) ON DELETE RESTRICT;
-
-
---
 -- Name: build_credits build_credits_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -13568,6 +13548,14 @@ ALTER TABLE ONLY public.build_credits
 
 ALTER TABLE ONLY public.build_credits
     ADD CONSTRAINT build_credits_creator_id_fkey FOREIGN KEY (creator_id) REFERENCES public.creators(id) ON DELETE SET NULL;
+
+
+--
+-- Name: build_credits build_credits_name_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_credits
+    ADD CONSTRAINT build_credits_name_id_fkey FOREIGN KEY (name_id) REFERENCES public.credited_names(id) ON DELETE RESTRICT;
 
 
 --
@@ -14003,11 +13991,11 @@ ALTER TABLE ONLY public.creator_alias_claims
 
 
 --
--- Name: creator_alias_claims creator_alias_claims_alias_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: creator_alias_claims creator_alias_claims_name_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.creator_alias_claims
-    ADD CONSTRAINT creator_alias_claims_alias_id_fkey FOREIGN KEY (alias_id) REFERENCES public.creator_aliases(id) ON DELETE CASCADE;
+    ADD CONSTRAINT creator_alias_claims_name_id_fkey FOREIGN KEY (name_id) REFERENCES public.credited_names(id) ON DELETE CASCADE;
 
 
 --

@@ -27,15 +27,15 @@ BEGIN
         WHERE key = ANY(ARRAY['id','build_id','file_sha256','is_primary','original_filename',
             'uploaded_by_account_id','visibility','license_code','rights_attested_at',
             'rights_attested_by_account_id','published_at','withdrawn_at','launches']);
-    ELSIF TG_TABLE_NAME = 'creator_aliases' THEN
+    ELSIF TG_TABLE_NAME = 'credited_names' THEN
         ignored := ARRAY['normalized_name','created_at'];
     END IF;
     IF (old_value - ignored) IS NOT DISTINCT FROM (new_value - ignored) THEN
         RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
     END IF;
-    IF TG_TABLE_NAME = 'creator_aliases' THEN
+    IF TG_TABLE_NAME = 'credited_names' THEN
         SELECT array_agg(build_id ORDER BY build_id) INTO build_ids FROM public.build_credits
-        WHERE alias_id IN ((old_value->>'id')::bigint, (new_value->>'id')::bigint);
+        WHERE name_id IN ((old_value->>'id')::bigint, (new_value->>'id')::bigint);
     ELSIF TG_TABLE_NAME = 'versions' THEN
         SELECT array_agg(build_id ORDER BY build_id) INTO build_ids FROM public.build_versions
         WHERE version_id IN ((old_value->>'id')::bigint, (new_value->>'id')::bigint);

@@ -2,7 +2,7 @@
 
 ProfileUpdate distinguishes omitted fields from clearing. CreatorProfileRecord carries
 private storage data; PublicCreatorProfile applies visibility before transport output.
-Profile text is separate from CreatorAlias build credit: editing it never moves credit.
+Profile text is separate from CreditedNameEntry build credit: editing it never moves credit.
 """
 
 import unicodedata
@@ -235,7 +235,7 @@ class ProfileUpdate:
 
 
 @dataclass(frozen=True, slots=True)
-class CreditedAlias:
+class CreditedNameCount:
     """A creator name held by an account, with how many builds carry it."""
 
     name: str
@@ -247,7 +247,7 @@ _NAMING_PROVIDERS: Final = (IdentityProvider.JAVA, IdentityProvider.BEDROCK, Ide
 
 
 def account_name(
-    display_name: str | None, aliases: Iterable[CreditedAlias], identities: Iterable[IdentityDetails]
+    display_name: str | None, aliases: Iterable[CreditedNameCount], identities: Iterable[IdentityDetails]
 ) -> str | None:
     """What to call an account: its display name, else the name most of its builds credit, else an identity's name.
 
@@ -274,7 +274,7 @@ class CreatorProfileRecord:
     account_id: int
     profile: Creator
     identities: tuple[AccountIdentity, ...] = ()
-    aliases: tuple[CreditedAlias, ...] = ()
+    aliases: tuple[CreditedNameCount, ...] = ()
     joined_at: Instant | None = None
     canonical_public_id: UUID | None = None
 
@@ -291,7 +291,7 @@ class PublicCreatorProfile:
 
     public_id: UUID
     hidden: bool
-    aliases: tuple[CreditedAlias, ...] = ()
+    aliases: tuple[CreditedNameCount, ...] = ()
     canonical_public_id: UUID | None = None
     name: str | None = None
     """What to call the creator (`account_name`); null for a hidden profile."""

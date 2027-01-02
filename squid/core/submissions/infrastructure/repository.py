@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
 from squid.core.accounts.domain import IdentityDetails, IdentityProvider
-from squid.core.accounts.domain.profiles import CreditedAlias, account_name
+from squid.core.accounts.domain.profiles import CreditedNameCount, account_name
 from squid.core.accounts.infrastructure.attribution import attributed_credits
 from squid.core.accounts.models import AccountIdentity, Creator
 from squid.core.builds.domain import BuildStatus
@@ -68,11 +68,7 @@ _EDIT_SOURCE = TypeAdapter(DraftEditSource)
 _ACTIVE_STATUSES = (DraftStatus.EDITING, DraftStatus.PROCESSING, DraftStatus.NEEDS_ATTENTION)
 
 
-_CREDIT_KINDS = {
-    IdentityProvider.JAVA: CreditKind.MINECRAFT_JAVA,
-    IdentityProvider.BEDROCK: CreditKind.MINECRAFT_BEDROCK,
-    IdentityProvider.DISCORD: CreditKind.DISCORD,
-}
+_CREDIT_PREFERENCE = (IdentityProvider.JAVA, IdentityProvider.BEDROCK, IdentityProvider.DISCORD)
 """How a credit names each account identity, the preferred one first."""
 
 
@@ -446,7 +442,7 @@ class PostgresDraftRepository(DraftRepository):
                     AccountIdentity.account_id == account_id, AccountIdentity.is_public.is_(True)
                 )
             ),
-            key=lambda identity: (list(_CREDIT_KINDS).index(identity.provider), identity.id),
+            key=lambda identity: (_CREDIT_PREFERENCE.index(identity.provider), identity.id),
         )
         if not identities:
             return None
@@ -458,13 +454,13 @@ class PostgresDraftRepository(DraftRepository):
         )
         name = account_name(
             creator.display_name,
-            (CreditedAlias(name, count) for name, count in aliases),
+            (CreditedNameCount(name, count) for name, count in aliases),
             (IdentityDetails(item.provider, item.subject, item.display_name) for item in identities),
         )
         if name is None:
             return None
         linked = identities[0]
-        return Credit(who=ProviderIdentity(kind=_CREDIT_KINDS[linked.provider], name=name, subject=linked.subject))
+        return Credit(who=ProviderIdentity(kind=CreditKind(linked.provider), name=name, subject=linked.subject))
 
     @override
     async def delete_owned(self, draft_id: UUID, account_id: int) -> bool:

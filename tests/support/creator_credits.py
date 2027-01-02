@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.accounts.domain import fold_creator_name
-from squid.core.accounts.models import Account, Creator, CreatorAlias
+from squid.core.accounts.models import Account, Creator, CreditedNameEntry
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import BuildCredit, OtherBuild
 from tests.support.build_edits import build_edit_session
@@ -35,16 +35,18 @@ async def publish_credits(
         keys = [fold_creator_name(name) for name in names]
         aliases = {
             alias.normalized_name: alias
-            for alias in await session.scalars(select(CreatorAlias).where(CreatorAlias.normalized_name.in_(keys)))
+            for alias in await session.scalars(
+                select(CreditedNameEntry).where(CreditedNameEntry.normalized_name.in_(keys))
+            )
         }
         for name, key in zip(names, keys, strict=True):
             if key not in aliases:
-                aliases[key] = CreatorAlias(name=name)
+                aliases[key] = CreditedNameEntry(name=name)
                 session.add(aliases[key])
         await session.flush()
         creator_id = None if owner is None else (await creator_of(session, owner)).id
         build.build_credits = [
-            BuildCredit(position=i, name=name.strip(), alias_id=aliases[key].id, creator_id=creator_id)
+            BuildCredit(position=i, name=name.strip(), name_id=aliases[key].id, creator_id=creator_id)
             for i, (name, key) in enumerate(zip(names, keys, strict=True))
         ]
         session.add(build)

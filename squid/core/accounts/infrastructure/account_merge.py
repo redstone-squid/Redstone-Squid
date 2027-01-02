@@ -58,7 +58,7 @@ def _collapse_alias_claims_statement(context: AccountMergeContext) -> Delete:
             survivor,
             and_(
                 survivor.account_id == context.survivor,
-                survivor.alias_id == absorbed.alias_id,
+                survivor.name_id == absorbed.name_id,
                 survivor.selected_credits == absorbed.selected_credits,
                 survivor.status == ClaimStatus.PENDING,
             ),

@@ -149,7 +149,7 @@ SECTIONS = (
             "approved_credit_ids": "json",
         },
         "SELECT c.id, a.name AS alias, c.status, c.created_at, c.resolved_at, c.approved_credit_ids "
-        "FROM creator_alias_claims c JOIN creator_aliases a ON a.id = c.alias_id WHERE c.account_id = :account ORDER BY c.id",
+        "FROM creator_alias_claims c JOIN credited_names a ON a.id = c.name_id WHERE c.account_id = :account ORDER BY c.id",
     ),
     Section(
         "claim_selections",

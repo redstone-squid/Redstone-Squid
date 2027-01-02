@@ -14,12 +14,12 @@ from squid.core.snowflake import DELETED_DISCORD_USER_ID, OPTIONAL_SNOWFLAKE, Sn
 
 
 class CreditKind(StrEnum):
-    """The namespace of an observed creator reference."""
+    """What a credit names. A platform has the same value here as in `IdentityProvider`."""
 
     NAME = "name"
     DISCORD = "discord"
-    MINECRAFT_JAVA = "minecraft_java"
-    MINECRAFT_BEDROCK = "minecraft_bedrock"
+    JAVA = "java"
+    BEDROCK = "bedrock"
     UNKNOWN = "unknown"
     COMMON = "common"
 
@@ -38,8 +38,6 @@ class CreditAttribution(StrEnum):
 
     EXPLICIT = "explicit"
     ASSUMED_SENDER = "assumed_sender"
-    CONFIRMED = "confirmed"
-    LEGACY = "legacy"
 
 
 def _checked_name(name: str) -> str:
@@ -95,7 +93,7 @@ class ProviderIdentity:
                 raise ValidationError(msg)
 
     def _checked_subject(self, subject: str) -> str:
-        java = self.kind is CreditKind.MINECRAFT_JAVA
+        java = self.kind is CreditKind.JAVA
         if not java and (not subject.isascii() or not subject.isdecimal()):
             msg = "The credit's provider subject is invalid."
             raise ValidationError(msg)
@@ -130,7 +128,7 @@ class NoOne:
         return _NAMES[self.kind]
 
 
-_PROVIDERS = frozenset({CreditKind.DISCORD, CreditKind.MINECRAFT_JAVA, CreditKind.MINECRAFT_BEDROCK})
+_PROVIDERS = frozenset({CreditKind.DISCORD, CreditKind.JAVA, CreditKind.BEDROCK})
 _NAMES = {CreditKind.UNKNOWN: "Unknown", CreditKind.COMMON: "Common design"}
 NO_ONE_KINDS = frozenset(_NAMES)
 """Kinds of credit that name no one, for queries over stored rows."""
@@ -254,9 +252,7 @@ class Credit:
             self,
             who=replace(self.who, username=None, subject=None) if isinstance(self.who, ProviderIdentity) else self.who,
             proposed_creator_id=None,
-            attribution=CreditAttribution.EXPLICIT
-            if self.attribution is CreditAttribution.ASSUMED_SENDER
-            else self.attribution,
+            attribution=CreditAttribution.EXPLICIT,
         )
 
     @classmethod
@@ -296,10 +292,9 @@ class Credit:
             raise ValidationError(msg) from error
 
 
-def name_credits(names: Iterable[str], *, legacy: bool = False) -> list[Credit]:
+def name_credits(names: Iterable[str]) -> list[Credit]:
     """Preserve untyped names without guessing a provider or merging identities."""
-    attribution = CreditAttribution.LEGACY if legacy else CreditAttribution.EXPLICIT
-    return [Credit(who=CreditedName(name), attribution=attribution) for name in dict.fromkeys(names) if name.strip()]
+    return [Credit(who=CreditedName(name)) for name in dict.fromkeys(names) if name.strip()]
 
 
 def creator_names(credits: Iterable[Credit]) -> list[str]:

@@ -11,11 +11,7 @@ LANGUAGE sql STABLE AS $$
     FROM public.build_credits c
     LEFT JOIN public.creators reviewed ON reviewed.id = c.creator_id
     LEFT JOIN public.account_identities i ON c.creator_id IS NULL AND c.creator_source = 'automatic'
-        AND i.subject = c.subject AND i.provider = CASE c.kind
-            WHEN 'discord' THEN 'discord'
-            WHEN 'minecraft_java' THEN 'java'
-            WHEN 'minecraft_bedrock' THEN 'bedrock'
-        END
+        AND i.subject = c.subject AND i.provider = c.kind
     LEFT JOIN public.creators matched ON matched.account_id = i.account_id
     WHERE (reviewed.id IS NOT NULL OR matched.id IS NOT NULL)
       AND (target_build_id IS NULL OR c.build_id = target_build_id);

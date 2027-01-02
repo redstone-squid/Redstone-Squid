@@ -33,7 +33,7 @@ _TABLES = [
     Base.metadata.tables["account_identities"],
     Base.metadata.tables["discord_title_preferences"],
     Base.metadata.tables["creators"],
-    Base.metadata.tables["creator_aliases"],
+    Base.metadata.tables["credited_names"],
     Base.metadata.tables["creator_alias_claims"],
     Base.metadata.tables["verification_codes"],
     Base.metadata.tables["verification_attempts"],

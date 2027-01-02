@@ -32,7 +32,7 @@ from squid.core.accounts.errors import (
 )
 from squid.core.accounts.models import (
     Account,
-    CreatorAlias,
+    CreditedNameEntry,
 )
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from tests.support.accounts import NOW, FakeAccountRepository, InMemoryAccountService
@@ -153,7 +153,7 @@ async def test_alias_claim_needs_no_privacy_receipt() -> None:
     repository = FakeAccountRepository()
     seeded = repository.seed_account(123)
     assert seeded.id is not None
-    repository.aliases[1] = CreatorAlias(id=1, name="OldName")
+    repository.aliases[1] = CreditedNameEntry(id=1, name="OldName")
 
     claim = await InMemoryAccountService(repository, actor=UserActor(account_id=seeded.id)).request_alias_claim(
         "OldName"

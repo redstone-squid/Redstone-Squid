@@ -108,7 +108,7 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
             ~select(BuildCredit.id)
             .where(
                 BuildCredit.build_id == Build.id,
-                or_(BuildCredit.alias_id.is_(None), BuildCredit.alias_id.not_in(filters.creator_name_ids)),
+                or_(BuildCredit.name_id.is_(None), BuildCredit.name_id.not_in(filters.creator_name_ids)),
             )
             .exists()
         )
@@ -413,7 +413,7 @@ def _in_edition(edition: Edition) -> ColumnElement[bool]:
 def _has_credit(names: tuple[int, ...], accounts: tuple[uuid.UUID, ...], *, unattributed: bool) -> ColumnElement[bool]:
     credit = select(BuildCredit.id).where(BuildCredit.build_id == Build.id)
     if names:
-        credit = credit.where(BuildCredit.alias_id.in_(names))
+        credit = credit.where(BuildCredit.name_id.in_(names))
     if accounts or unattributed:
         linked = attributed_credits()
         owned = select(linked.c.build_id).where(

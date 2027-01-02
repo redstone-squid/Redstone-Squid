@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, creator_public_ids
-from squid.core.accounts.models import CreatorAlias
+from squid.core.accounts.models import CreditedNameEntry
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_form import FixedDoor
 from squid.core.builds.domain.models import BuildKind
@@ -795,11 +795,11 @@ class SearchProjectionLoader:
             return build_tag_projection(TagProjectionSource.from_definition(definition)) if definition else None
         if subtype == "creator":
             creator = await self._session.scalar(
-                select(CreatorAlias).where(
-                    CreatorAlias.id == source_id,
+                select(CreditedNameEntry).where(
+                    CreditedNameEntry.id == source_id,
                     select(BuildCredit.id)
                     .join(Build, Build.id == BuildCredit.build_id)
-                    .where(BuildCredit.alias_id == CreatorAlias.id, Build.submission_status == BuildStatus.APPROVED)
+                    .where(BuildCredit.name_id == CreditedNameEntry.id, Build.submission_status == BuildStatus.APPROVED)
                     .exists(),
                 )
             )
@@ -810,7 +810,7 @@ class SearchProjectionLoader:
                 title=creator.name,
                 subtype="creator",
                 names=(FieldValue("creator", creator.name),),
-                data={"alias_id": source_id},
+                data={"name_id": source_id},
             )
         if subtype == "version":
             version = await self._session.get(Version, source_id)

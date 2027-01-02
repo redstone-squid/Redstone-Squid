@@ -124,7 +124,7 @@ def _submission(category: BuildKind) -> NormalizedSubmission:
         category=category,
         display_name="Workshop prototype",
         description="A synchronized submission",
-        credits=tuple(name_credits(["Builder"], legacy=True)),
+        credits=tuple(name_credits(["Builder"])),
         dimensions=(8, 9, 10),
         version_spec=VersionSpec.from_json({"java": {"include": [{"from": "26.1.2", "to": "26.1.2"}]}}),
         completion_time="August 2026",
@@ -314,9 +314,7 @@ async def test_typed_credits_survive_durable_payload_and_build_preparation() -> 
             attribution=CreditAttribution.ASSUMED_SENDER,
             source_message_id=456,
         ),
-        Credit(
-            who=ProviderIdentity(kind=CreditKind.MINECRAFT_JAVA, name="Alex", username="Alex"), role=CreditRole.LAYOUT
-        ),
+        Credit(who=ProviderIdentity(kind=CreditKind.JAVA, name="Alex", username="Alex"), role=CreditRole.LAYOUT),
         Credit(who=CreditedName("Alex"), role=CreditRole.CONTRIBUTOR),
     )
     submission = _with(_submission(BuildKind.OTHER), credits=credits)

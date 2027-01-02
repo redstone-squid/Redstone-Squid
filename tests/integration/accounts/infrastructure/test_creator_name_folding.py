@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.models import CreatorAlias
+from squid.core.accounts.models import CreditedNameEntry
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.creator_credits import publish_credits
 from tests.support.database import TEST_WORKER
@@ -25,7 +25,7 @@ def repository(migrated_session_factory: async_sessionmaker[AsyncSession]) -> Un
 
 async def _stored_fold(session_factory: async_sessionmaker[AsyncSession], name: str) -> str | None:
     async with session_factory() as session:
-        return await session.scalar(select(CreatorAlias.normalized_name).where(CreatorAlias.name == name))
+        return await session.scalar(select(CreditedNameEntry.normalized_name).where(CreditedNameEntry.name == name))
 
 
 async def test_updating_the_name_refolds(
@@ -37,9 +37,9 @@ async def test_updating_the_name_refolds(
     which never mention `name` at all.
     """
     async with migrated_session_factory.begin() as session:
-        session.add(CreatorAlias(name="Bob"))
+        session.add(CreditedNameEntry(name="Bob"))
     async with migrated_session_factory.begin() as session:
-        alias = await session.scalar(select(CreatorAlias).where(CreatorAlias.name == "Bob"))
+        alias = await session.scalar(select(CreditedNameEntry).where(CreditedNameEntry.name == "Bob"))
         assert alias is not None
         alias.name = "Straße"
 
@@ -51,8 +51,8 @@ async def test_check_constraint_rejects_an_unfolded_raw_write(
 ) -> None:
     """The one guard left for writers that bypass SQLAlchemy's default entirely."""
     async with migrated_session_factory() as session:
-        with pytest.raises(IntegrityError, match="creator_aliases_normalized_name_folded"):
-            await session.execute(text("INSERT INTO creator_aliases (name, normalized_name) VALUES ('Bob', 'Bob')"))
+        with pytest.raises(IntegrityError, match="credited_names_normalized_name_folded"):
+            await session.execute(text("INSERT INTO credited_names (name, normalized_name) VALUES ('Bob', 'Bob')"))
 
 
 async def test_names_that_only_casefold_unifies_are_one_creator(
@@ -62,7 +62,7 @@ async def test_names_that_only_casefold_unifies_are_one_creator(
     """Greek sigma variants share a casefolded key and therefore collide at the unique index."""
     await publish_credits(migrated_session_factory, ["ΣΣ"])
     async with migrated_session_factory() as session:
-        session.add(CreatorAlias(name="Σς"))
+        session.add(CreditedNameEntry(name="Σς"))
         with pytest.raises(IntegrityError):
             await session.commit()
 

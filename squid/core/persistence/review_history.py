@@ -7,7 +7,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.infrastructure.names import history_actors
-from squid.core.accounts.models import AliasClaim, CreatorAlias
+from squid.core.accounts.models import AliasClaim, CreditedNameEntry
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history_models import BuildHistoryEntry, BuildHistorySnapshot
 from squid.core.builds.models import Build, BuildVersionReport
@@ -40,8 +40,8 @@ class PostgresReviewArchive:
         match queue:
             case "claims":
                 query = (
-                    select(AliasClaim, CreatorAlias.name)
-                    .join(CreatorAlias, CreatorAlias.id == AliasClaim.alias_id)
+                    select(AliasClaim, CreditedNameEntry.name)
+                    .join(CreditedNameEntry, CreditedNameEntry.id == AliasClaim.name_id)
                     .where(AliasClaim.resolved_at.is_not(None))
                 )
                 order = KeysetOrder(queue, AliasClaim.resolved_at, AliasClaim.id, descending=True)

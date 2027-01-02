@@ -1,7 +1,7 @@
 <script lang="ts">
   import Search from "@lucide/svelte/icons/search";
   import { creditedNameRoute, requestsRoute } from "@/navigation/accounts";
-  import type { CreditedAlias, CreditClaimDetail } from "@/generated/types.gen";
+  import type { CreditedNameCount, CreditClaimDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import List from "@/ui/data/List.svelte";
@@ -12,7 +12,7 @@
 
   type Props = {
     claims: CreditClaimDetail[];
-    names: CreditedAlias[];
+    names: CreditedNameCount[];
     more: boolean;
     searchHref: string;
   };
