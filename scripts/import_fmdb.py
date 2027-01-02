@@ -112,11 +112,13 @@ class FmdbEngineRun(FmdbRecord):
 
 
 class FmdbDesigner(FmdbRecord):
+    id: int
     display_name: str | None
     youtube_name: str | None
     dc_name: str | None
     mc_name: str | None
     dc_username: str | None
+    dc_user_id: str | None
     youtube_username: str | None
     mc_uuid: str | None
 

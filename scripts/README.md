@@ -83,6 +83,21 @@ docker run --rm --network container:redstone-squid-worker --volumes-from redston
   python -m scripts.import_fmdb /fmdb/fmdb.sqlite3 --execute --submitter ID --attestor ID --limit 5
 ```
 
+`fmdb_creators.py` then gives the designers pages with the Minecraft, YouTube and Discord accounts that
+FMDB lists, and their imported credits. It needs `SQUID_YOUTUBE_API_KEY`. On the deployment host:
+
+```sh
+docker run --rm --network container:redstone-squid-worker \
+  --env-file <(docker exec redstone-squid-worker env) \
+  -v "$PWD/scripts:/app/scripts:ro" -v /path/to/fmdb/data:/fmdb:ro \
+  "$(docker inspect --format '{{.Image}}' redstone-squid-worker)" \
+  python -m scripts.fmdb_creators /fmdb/fmdb.sqlite3
+```
+
+This lists the designers, and the YouTube handles that may belong to someone else by now. Check those,
+then add `--execute --staff ID`, with `--omit HANDLE` for each wrong one. It can be run again, such as
+after importing new machines.
+
 ## Asset-only repair
 
 `reindex_media_assets.py` reprocesses retained images and videos from checksum-verified
