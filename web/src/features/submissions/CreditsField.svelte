@@ -97,11 +97,13 @@
       return result;
     });
   }
+  /** The answer these rows last agreed with. Text still being typed is not in it yet. */
+  let known = untrack(() => readCredits(value));
   $effect(() => {
     const saved = readCredits(value);
-    untrack(() => {
-      if (!isEqual(saved, answers())) items = rows(saved);
-    });
+    if (isEqual(saved, known)) return;
+    known = saved;
+    items = rows(saved);
   });
 
   function change() {
@@ -110,7 +112,8 @@
       (max === undefined || items.length < max)
     )
       items.push(row());
-    onedit(answers());
+    known = answers();
+    onedit(known);
   }
   function rename(item: Row, name: string) {
     if (item.credit.name === name) return;
