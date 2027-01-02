@@ -76,19 +76,21 @@ const quickSearch = { apiBaseUrl: config.apiBaseUrl, commands: siteCommands(sess
     data-shortcuts={Astro.locals.shortcuts ? undefined : "off"}
   >
     <SkipLink href="#main-content" label={m.navSkip()} />
-    <Notice variant="banner" class="border-t-0 print:hidden">
-      <p>
-        {siteNotice.map(({ name, value }) =>
-          name === "discord" ? (
-            <a href={config.discordCommunityUrl} rel="noreferrer">
-              {value}
-            </a>
-          ) : (
-            value
-          ),
-        )}
-      </p>
-    </Notice>
+    <aside>
+      <Notice variant="banner" class="border-t-0 print:hidden">
+        <p>
+          {siteNotice.map(({ name, value }) =>
+            name === "discord" ? (
+              <a href={config.discordCommunityUrl} rel="noreferrer">
+                {value}
+              </a>
+            ) : (
+              value
+            ),
+          )}
+        </p>
+      </Notice>
+    </aside>
     <header class="border-b border-line bg-surface view-transition-header">
       <Container>
         <NavBar
