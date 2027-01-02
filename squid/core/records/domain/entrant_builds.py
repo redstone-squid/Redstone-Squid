@@ -8,7 +8,9 @@ from squid.core.records.domain.frontier import Frontier
 from squid.core.records.domain.models import Candidate, MissingFact, Ranking
 
 
-class BuildCredit:
+class EntrantBuilds:
+    """Map entrants, which can be configurations of one build, to the builds that hold the result."""
+
     def __init__(self, entrants: Iterable[Candidate]) -> None:
         self._owners = {entrant.entrant_id: entrant.build_id for entrant in entrants}
 

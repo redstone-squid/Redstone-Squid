@@ -5,8 +5,8 @@ from collections.abc import Sequence
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.records.application.computation.results import CategoryCandidates, ComputedRecordResult
 from squid.core.records.domain import RecordCriterion, TitleFormatter
-from squid.core.records.domain.credit import BuildCredit
 from squid.core.records.domain.door_comparison import DoorComparison
+from squid.core.records.domain.entrant_builds import EntrantBuilds
 from squid.core.records.domain.frontier import ranked_timings, reconstruct_frontier_history, resolve_frontier
 
 
@@ -28,7 +28,7 @@ def compute_frontier_record(
         candidates = tuple(c.as_candidate() for c in configs if c.membership is PointStatus.SUPPORTED)
         configuration_points = door.frontier_configurations
         assert configuration_points is not None
-        points = BuildCredit(candidates).frontier(configuration_points)
+        points = EntrantBuilds(candidates).frontier(configuration_points)
 
     chronology = reconstruct_frontier_history(candidates, methods) if history else ()
     entrants = tuple(c for c in candidates if c.fixed_volume is not None or ranked_timings(c, methods) is not None)

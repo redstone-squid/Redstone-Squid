@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from hypothesis import given
 from hypothesis import strategies as st
 
-from squid.core.records.domain.credit import BuildCredit
+from squid.core.records.domain.entrant_builds import EntrantBuilds
 from squid.core.records.domain.frontier import reconstruct_frontier_history, resolve_frontier
 from squid.core.records.domain.models import Candidate, MissingFact, RecordFact, TimingVariant
 from squid.core.records.domain.ranking import resolve_fastest_smallest, resolve_smallest_fastest
@@ -48,7 +48,7 @@ def test_branch_credit_is_collapsed_per_performance() -> None:
         Candidate(9, c.completion_at, c.fixed_volume, c.timing_variants, configuration_id=c.build_id)
         for c in candidates
     ]
-    result = BuildCredit(configurations).frontier(resolve_frontier(configurations, METHODS))
+    result = EntrantBuilds(configurations).frontier(resolve_frontier(configurations, METHODS))
     assert [point.holder_ids for point in result.points] == [(9,), (9,)]
     assert all(not point.tied_ids for point in result.points)
     assert result.as_record().holder_ids == (9,)

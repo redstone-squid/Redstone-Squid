@@ -25,8 +25,8 @@ from squid.core.records.domain import (
     RecordVersionShortcut,
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
-from squid.core.records.domain.credit import BuildCredit
 from squid.core.records.domain.door_comparison import DoorComparison, EnteredConfiguration
+from squid.core.records.domain.entrant_builds import EntrantBuilds
 from squid.core.records.domain.frontier import resolve_frontier
 from squid.core.records.domain.models import DOOR_TIMING_METHODS
 from squid.core.records.domain.ranking import resolve_record
@@ -196,8 +196,8 @@ def resolve_door_configurations(
     frontier = resolve_frontier(eligible, methods) if request.criterion is RecordCriterion.FRONTIER else None
     result = frontier.as_record() if frontier is not None else resolve_record(request.criterion, eligible, methods)
 
-    credit = BuildCredit(eligible)
-    build_result = credit.record(result) if frontier is None else credit.frontier(frontier).as_record()
+    builds = EntrantBuilds(eligible)
+    build_result = builds.record(result) if frontier is None else builds.frontier(frontier).as_record()
     return DoorComparison(
         request.opening,
         request.criterion,

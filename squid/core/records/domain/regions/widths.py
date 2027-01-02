@@ -15,7 +15,7 @@ from itertools import combinations, pairwise, product
 from math import lcm
 
 from squid.core.builds.domain.expansion_math import ExpressionError, Formula, Polynomial
-from squid.core.records.domain.credit import BuildCredit
+from squid.core.records.domain.entrant_builds import EntrantBuilds
 from squid.core.records.domain.models import Candidate, Ranking
 from squid.core.records.domain.ranking import resolve_smallest
 from squid.core.records.domain.regions.math import (
@@ -314,5 +314,5 @@ def _resolve_region(
             Candidate(source.build_id, completion_at, value.numerator, configuration_id=source.configuration_id)
         )
     result = resolve_smallest(candidates)
-    ranking = BuildCredit(candidates).record(result)
+    ranking = EntrantBuilds(candidates).record(result)
     return SmallestRecordRegion(domain, ranking, result.holder_ids)
