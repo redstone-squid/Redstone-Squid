@@ -83,6 +83,14 @@ The new owner sees every handle added about them, including staff-only ones, and
 - Account deletion keeps its two choices for credits. It erases the owned creator's details and the
   handles of every creator merged into it, and stores their digests.
 
+### Who changed what
+
+Each creator has a public history, like a wiki page: what changed, its source, who suggested it and
+who approved it. People with `account.claim.approve` settle suggestions. Three things stay out of the public history:
+staff-only handles, handles removed for privacy (the entry goes too), and suggestions that are pending
+or rejected, which are unchecked statements about a real person. Hiding a creator hides its history.
+Suggestion forms say that the suggester's name will be shown.
+
 ## Submission form
 
 [`CreditsField`](../../web/src/features/submissions/CreditsField.svelte) can only store a plain name
@@ -141,19 +149,56 @@ Each step can ship alone.
 
 1. **Split the tables with no visible change.** Move profiles, links, credits, claims, collections and
    redirects to creators. Rename `proposed_account_id` to `proposed_creator_id`. While rewriting this
-   code, fix the leftovers below.
+   code, do the cleanup below.
 2. **Staff editing.** Unclaimed creators, several handles, merge and undo, and creator pages for them.
 3. **Submission form.** Creator search and "Name on this build", then details and their review. Web
    first, then the bot.
 4. **Suggestions from everywhere else**, the People queue, and claiming through a linked ID.
 5. **Inference** proposes details.
 
-Leftovers for step 1:
+## Clean up in the same pass
 
-- `_preview_link` never fills `credit`, so the bot always says linking Minecraft reattributes nothing.
-  Count the credits whose stable ID matches.
-- Docstrings in `accounts` still describe linking as claiming aliases.
-- `account_source = 'conflict'` is never written.
+Step 1 rewrites all of this code anyway. Do the renames and deletions as separate commits before the
+migration, so the migration's diff shows only the split.
+
+**One rule for ownership.** `build_credit_accounts()` in SQL and `attributed_credits()` in Python both
+decide who owns a credit, and some queries join both. Keep one SQL view that returns the
+creator and whether the public may know. Everything else filters it.
+
+**One list of platforms.** `IdentityProvider` says `java` where `CreditKind` says `minecraft_java`, so
+the translation is written out in three SQL functions and three Python modules. Use one `Platform`
+enum. `CreditKind` then only says whether a credit is a name, a platform reference, unknown or common.
+
+**One word per thing.** "Alias", "credited name" and "creator name" are the same thing, and "creator"
+sometimes means an account. Use *credited name* for the spelling and *creator* for the person.
+`/creator-aliases` becomes `/credited-names`, creator pages move from `/accounts/{id}` to
+`/creators/{id}`, and `records.domain.credit.BuildCredit`, which has nothing to do with people, gets
+another name.
+
+**Split `accounts`.** Its service has 818 lines and its repository 1,369, covering sign-in, profiles,
+claims, merges and verification codes. Creators, handles, suggestions and attribution become
+`squid/core/creators`. Builds use it directly, so `BUILD_CREDITS` no longer needs to be a
+hand-written copy of the table.
+
+**Fewer ways to say where a credit came from.** `attribution` has four values, but only
+`assumed_sender` changes behaviour. Nothing writes `confirmed`, and `legacy` is only set when
+`Build.creators_ign` is assigned. Keep `explicit` and `assumed_sender`.
+
+**Suggestions in one search.** Forms query `creators` and `creator_profiles` and join the results
+themselves. Return people and bare names from one source, with the second line described above.
+
+**Delete what no longer does anything.**
+
+- `account_source = 'conflict'`, which nothing writes.
+- `CreatorProfile`, which duplicates `PublicCreatorProfile`. Only the claim conflict error uses it, to
+  name the current owner, but nothing passes it the owner's public ID, so the name never appears.
+  Show the reviewer the owner again.
+- `CreditPreview`'s contested state and the docstrings about linking claiming aliases. Linking has not
+  done that since ownership moved to credits.
+- The empty `selected_credits` path for old claims, after the migration fills in or closes them.
+
+**Fix the Minecraft link prompt.** `_preview_link` never fills `credit`, so the bot always says linking
+reattributes nothing. Count the credits whose stable ID matches. This one can ship before the rest.
 
 ## Migration
 
@@ -180,8 +225,3 @@ creator count, pending claims, and who owns each credit. Every difference needs 
 
 Every new foreign key needs an entry in the [account deletion](../account-deletion.md) and merge
 architecture tests, and handles and suggestions belong in the account download.
-
-## Open questions
-
-- Who besides staff can settle suggestions? Start with the people who approve claims now.
-- Should a suggester be named publicly? The plan shows them only to reviewers.
