@@ -13,6 +13,7 @@ the definition's canonical unit even when another unit is chosen for display.
 from collections.abc import Sequence
 from decimal import Decimal
 from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import (
     ARRAY,
@@ -30,8 +31,10 @@ from sqlalchemy import (
     PrimaryKeyConstraint,
     Select,
     SmallInteger,
+    SQLColumnExpression,
     Text,
     UniqueConstraint,
+    case,
     literal,
     select,
     text,
@@ -324,6 +327,12 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
             return list(BuildKind)
         return sorted(BuildKind(item.build_kind) for item in self.applicabilities)
 
+    @classmethod
+    def choice_order(cls) -> tuple[SQLColumnExpression[Any], ...]:
+        """Order filter choices by name, after the pattern modifiers in title order."""
+        modifier = cls.pattern_group == PatternGroup.MODIFIER
+        return case((modifier, cls.title_rank)).nulls_last(), cls.display_name, cls.id
+
     @property
     def rules_order(self) -> tuple[int, bool, int, str]:
         groups: tuple[str, ...] = (*PatternGroup, *RESTRICTIONS)
@@ -497,10 +506,12 @@ class TagAssignment(AuditTimestampsMixin, Base, kw_only=True, init=False):
         self.created_at = self.updated_at = Instant.now()
 
     @property
-    def listing_key(self) -> tuple[bool, int, bool, str, int]:
-        """Sorts a build's tags the way they are listed: pattern modifiers first, as in titles."""
+    def listing_key(self) -> tuple[bool, int, bool, int, str, int]:
+        """Sorts a build's tags the way they are listed: pattern modifiers first, in title order."""
         order, tag = self.display_order, self.definition
-        return order is None, order or 0, tag.pattern_group != PatternGroup.MODIFIER, tag.normalized_name, tag.id
+        modifier = tag.pattern_group == PatternGroup.MODIFIER
+        title_rank = (tag.title_rank or 0) if modifier else 0
+        return order is None, order or 0, not modifier, title_rank, tag.normalized_name, tag.id
 
     @property
     def presentation_unit(self) -> UnitDefinition | None:

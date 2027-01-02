@@ -703,7 +703,7 @@ class PostgresBuildQueries:
             await session.scalars(
                 select(TagDefinition)
                 .where(~TagDefinition.withdrawn, TagDefinition.moderation_status == "approved")
-                .order_by(TagDefinition.display_name, TagDefinition.id)
+                .order_by(*TagDefinition.choice_order())
             )
         ).all()
         kinds = dict(

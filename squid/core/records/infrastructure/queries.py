@@ -794,7 +794,7 @@ class PostgresRecordQueries:
 
         wanted = known_types | types | known_restrictions | restrictions | showcase
         tags = (
-            sorted(
+            (
                 await session.execute(
                     select(
                         TagDefinition.id,
@@ -803,14 +803,15 @@ class PostgresRecordQueries:
                         TagDefinition.semantic_kind,
                         TagDefinition.restriction_type,
                         TagDefinition.pattern_group,
-                    ).where(
+                    )
+                    .where(
                         ~TagDefinition.withdrawn,
                         TagDefinition.moderation_status == TagModerationStatus.APPROVED,
                         TagDefinition.id == any_(literal(list(wanted), type_=ARRAY(BigInteger))),
                     )
-                ),
-                key=lambda row: (row.display_name, row.id),
-            )
+                    .order_by(*TagDefinition.choice_order())
+                )
+            ).all()
             if wanted
             else []
         )

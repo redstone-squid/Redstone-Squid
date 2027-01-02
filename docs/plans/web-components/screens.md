@@ -129,10 +129,10 @@ Patterns and restrictions mean different things, so each has its own pages. A pa
 
 **P11. Patterns `/patterns?q=`**
 - *Goal:* recognise a pattern by sight and find its name.
-- *Layout:* filter box, then one section per rules group in rules order (door block arrangement, door block composition, hallway arrangement, hallway composition), each a grid of cards. Then modifiers and entrance patterns.
+- *Layout:* filter box, then modifiers, then one section per rules group in rules order (door block arrangement, door block composition, hallway arrangement, hallway composition), each a grid of cards. Then entrance patterns.
 - *Needs:*
   - A card shows the closed and open pictures side by side, the name and the build count. Without an illustration it shows the example build's preview, captioned "Example: *build*". With neither, a name-only placeholder in the same frame keeps the grid even.
-  - Modifiers (Vertical, Reversed, Inverted, Dual, Slab-Shifted) are plain rows saying what they change, since a picture of one alone means nothing.
+  - Modifiers (Slab-Shifted, Dual, Inverted, Reversed, Vertical, Iris) are plain rows saying what they change, since a picture of one alone means nothing.
   - The filter submits `q`, matching names and aliases, and hides the sections it empties.
 - *Data:* `tags?kind=pattern&sort=rules` (items 107, 109, 110).
 
