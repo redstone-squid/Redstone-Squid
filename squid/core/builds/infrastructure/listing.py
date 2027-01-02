@@ -61,7 +61,7 @@ from squid.core.media.domain.models import IMAGE_CONTENT_TYPES, VIDEO_CONTENT_TY
 from squid.core.schematics.domain.flight import Flight
 from squid.core.schematics.models import BuildSchematic
 from squid.core.tags.domain import TagSemanticKind
-from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
+from squid.core.tags.models import TagAssignment, TagDefinition, TagImplication, TagSlug
 from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
@@ -174,7 +174,7 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
                 assigned.where(TagDefinition.semantic_kind == TagSemanticKind.PATTERN),
                 filters.pattern_slugs,
                 filters.pattern_match,
-                tiers=False,
+                implied=False,
                 kind="pattern",
             )
         )
@@ -193,7 +193,7 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
                 restrictions,
                 filters.restriction_slugs,
                 filters.restriction_match,
-                tiers=True,
+                implied=True,
                 kind="restriction",
             )
         )
@@ -204,7 +204,10 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
     )
     tag_conditions = tuple(
         select(TagAssignment.tag_id)
-        .where(TagAssignment.build_id == Build.id, TagAssignment.tag_id.in_(TagRelation.subtype_ids(requested)))
+        .where(
+            TagAssignment.build_id == Build.id,
+            TagImplication.meets(requested, TagAssignment.tag_id, Build.category),
+        )
         .exists()
         for requested in requested_tags
     )
@@ -374,11 +377,11 @@ def has_attachments(kinds: Sequence[AttachmentKind]) -> list[ColumnElement[bool]
 
 
 def _tag_set_conditions(
-    tags: Select[int], slugs: tuple[str, ...], match: SetMatchMode, *, tiers: bool, kind: UnresolvedTagKind
+    tags: Select[int], slugs: tuple[str, ...], match: SetMatchMode, *, implied: bool, kind: UnresolvedTagKind
 ) -> list[ColumnElement[bool]]:
     """Compare `slugs` with the build's `tags`, assigned tag IDs of one kind correlated to `Build`.
 
-    With `tiers`, ANY and ALL also accept a subtype of a chosen tag, such as a stronger
+    With `implied`, ANY and ALL also accept a tag that implies a chosen one, such as a stronger
     restriction tier. EXACT compares the tags as assigned and rejects builds with unrecognised
     ones of `kind`, so with no slugs it keeps builds without tags of the kind.
     """
@@ -388,8 +391,9 @@ def _tag_set_conditions(
         return cast(Select[int], select(TagSlug.tag_id).where(TagSlug.tag_id.is_not(None), *where))
 
     def has(chosen: Select[int]) -> ColumnElement[bool]:
-        ids = TagRelation.subtype_ids(chosen) if tiers and match is not SetMatchMode.EXACT else chosen
-        return tags.where(TagAssignment.tag_id.in_(ids)).exists()
+        if implied and match is not SetMatchMode.EXACT:
+            return tags.where(TagImplication.meets(chosen, TagAssignment.tag_id, Build.category)).exists()
+        return tags.where(TagAssignment.tag_id.in_(chosen)).exists()
 
     if match is SetMatchMode.ANY:
         return [has(named(TagSlug.slug.in_(slugs)))]

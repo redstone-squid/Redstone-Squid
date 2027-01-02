@@ -93,7 +93,7 @@ class SchematicSubmissionInference:
                 values["opening_depth"].add(None)
                 patterns.add(())
             for match in hall.patterns:
-                patterns.add(tuple(sorted(OFFICIAL_TAGS.without_implied(match.pattern_keys))))
+                patterns.add(tuple(sorted(OFFICIAL_TAGS.without_implied(match.pattern_keys, "door"))))
                 distances = [pos[hall.axis] for pos in match.blocks]
                 values["opening_depth"].add(max(distances) - min(distances) + 1)
         agreed = sorted(set.intersection(*(set(keys) for keys in patterns)))

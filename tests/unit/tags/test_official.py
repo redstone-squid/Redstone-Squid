@@ -43,8 +43,7 @@ _REQUIRED = [
     [
         ([*_REQUIRED, _tag("a"), _tag("a", name="Renamed")], "Duplicate official tag key"),
         ([*_REQUIRED, _tag("a", name="Same"), _tag("b", name="same")], "share a name"),
-        ([*_REQUIRED, _tag("a", is_a=("missing",))], "unknown tag"),
-        ([*_REQUIRED, _tag("a"), _tag("b", is_a=("a",))], "share a family"),
+        ([*_REQUIRED, _tag("a", implies=("missing",))], "unknown tag"),
         ([*_REQUIRED, _tag("a", expansion=Expansion.FINITE)], "More than one"),
         (_REQUIRED[:2], "No official tag declares expansion"),
     ],
@@ -65,6 +64,9 @@ def test_revision_follows_definitions() -> None:
     assert renamed.revision != OFFICIAL_TAGS.revision
 
 
-def test_implied_patterns_are_left_out() -> None:
-    assert OFFICIAL_TAGS.without_implied(["hidden_sand", "sand", "funnel"]) == {"hidden_sand", "funnel"}
-    assert OFFICIAL_TAGS.without_implied(["sand"]) == {"sand"}
+def test_implied_tags_follow_chains_on_each_kind() -> None:
+    assert OFFICIAL_TAGS.implied_keys(["semi_seamless"], "door") == {"quart_seamless", "dentless", "minor_dents_only"}
+    assert "flush" in OFFICIAL_TAGS.implied_keys(["full_seamless"], "extender")
+    assert "flush" not in OFFICIAL_TAGS.implied_keys(["full_seamless"], None)
+    assert OFFICIAL_TAGS.without_implied(["hidden_sand", "sand", "funnel"], "door") == {"hidden_sand", "funnel"}
+    assert OFFICIAL_TAGS.without_implied(["sand"], "door") == {"sand"}

@@ -108,7 +108,7 @@ from squid.core.tags.models import (
     TagApplicability,
     TagAssignment,
     TagDefinition,
-    TagRelation,
+    TagImplication,
     TagSlug,
 )
 from squid.core.versions.domain import ReleaseCatalogue
@@ -762,20 +762,14 @@ class PostgresBuildQueries:
             elif kind == TagSemanticKind.RESTRICTION:
                 others = replace(others, restriction_slugs=restrictions, restriction_match=restriction_match)
             if others not in counts:
-                # Selecting a parent also lists builds tagged with any descendant.
-                lineage = select(TagDefinition.id.label("tag_id"), TagDefinition.id.label("ancestor_id")).cte(
-                    recursive=True
-                )
-                lineage = lineage.union(
-                    select(lineage.c.tag_id, TagRelation.target_tag_id)
-                    .join(lineage, TagRelation.source_tag_id == lineage.c.ancestor_id)
-                    .where(TagRelation.relation_kind == "is_a")
-                )
+                # Selecting a tag also lists builds with one that implies it.
+                met = TagImplication.met_by(select(TagDefinition.id))
                 rows = await session.execute(
-                    select(lineage.c.ancestor_id, func.count(TagAssignment.build_id.distinct()))
-                    .join(TagAssignment, TagAssignment.tag_id == lineage.c.tag_id)
-                    .where(TagAssignment.build_id.in_(candidates(others)))
-                    .group_by(lineage.c.ancestor_id)
+                    select(met.c.root_id, func.count(TagAssignment.build_id.distinct()))
+                    .join(TagAssignment, TagAssignment.tag_id == met.c.tag_id)
+                    .join(Build, (Build.id == TagAssignment.build_id) & (Build.category == met.c.build_kind))
+                    .where(Build.id.in_(candidates(others)))
+                    .group_by(met.c.root_id)
                 )
                 counts[others] = dict(rows.all())
             options[kind] = tuple(

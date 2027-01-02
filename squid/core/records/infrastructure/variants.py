@@ -17,7 +17,7 @@ from squid.core.records.infrastructure.reads import criterion_tabs, current_rows
 from squid.core.records.timeline_models import Record, RecordCategory, TimelineCurrent
 from squid.core.schematics.domain.flight import Flight
 from squid.core.tags.domain import TagModerationStatus
-from squid.core.tags.models import TagDefinition, TagRelation
+from squid.core.tags.models import TagDefinition, TagImplication
 
 _ORIENTATIONS = tuple(dict.fromkeys((*DOOR_ORIENTATIONS, *EXTENDER_DIRECTIONS, *Flight)))
 
@@ -189,7 +189,8 @@ async def _restriction_toggles(
 ) -> list[_RestrictionToggle]:
     """Toggle each restriction besides trapdoor used by categories of the same kind and edition, in name order.
 
-    Choosing another tier of a restriction replaces the current one, as no category has both.
+    Choosing a restriction replaces those it implies or that imply it, as no category has both, and
+    other tiers of the same family, such as Finitely for Infinitely Expandable.
     Restrictions with a limit can only be removed.
     """
     current = set(origin.restriction_ids)
@@ -203,12 +204,22 @@ async def _restriction_toggles(
         .distinct()
     )
     tags = await _tags(session, {*known, *current})
-    parents: defaultdict[int, set[int]] = defaultdict(set)
-    for child, parent in await session.execute(
-        select(TagRelation.source_tag_id, TagRelation.target_tag_id).where(TagRelation.relation_kind == "is_a")
+    implied: defaultdict[int, set[int]] = defaultdict(set)
+    for source, target in await session.execute(
+        select(TagImplication.source_tag_id, TagImplication.target_tag_id).where(
+            TagImplication.build_kind == origin.build_kind
+        )
     ):
-        parents[child].add(parent)
-    families = {tag_id: _with_ancestors(tag_id, parents) for tag_id in {*tags, *current}}
+        implied[source].add(target)
+    lineages = {tag_id: _with_implied(tag_id, implied) for tag_id in {*tags, *current}}
+    families = {tag.id: tag.family.key for tag in tags.values() if tag.family is not None}
+
+    def exclusive(one: int, other: int) -> bool:
+        shared = lineages[one] & lineages[other]
+        if one in shared or other in shared:
+            return True
+        family = families.get(one)
+        return family is not None and family == families.get(other) and family in {families.get(id_) for id_ in shared}
 
     toggles: list[_RestrictionToggle] = []
     for tag in sorted(tags.values(), key=lambda tag: (tag.display_name, tag.id)):
@@ -217,17 +228,17 @@ async def _restriction_toggles(
         if tag.id in current:
             toggles.append(_RestrictionToggle(tag, sorted(current - {tag.id}), selected=True))
             continue
-        replaced = {tag_id for tag_id in current if families[tag_id] & families[tag.id]}
+        replaced = {tag_id for tag_id in current if exclusive(tag_id, tag.id)}
         names = tuple(tags[tag_id].label for tag_id in sorted(replaced) if tag_id in tags)
         toggles.append(_RestrictionToggle(tag, sorted(current - replaced | {tag.id}), replaces=names))
     return toggles
 
 
-def _with_ancestors(tag_id: int, parents: Mapping[int, Collection[int]]) -> set[int]:
+def _with_implied(tag_id: int, implied: Mapping[int, Collection[int]]) -> set[int]:
     found = {tag_id}
     pending = [tag_id]
     while pending:
-        new = set(parents.get(pending.pop(), ())) - found
+        new = set(implied.get(pending.pop(), ())) - found
         found |= new
         pending.extend(new)
     return found

@@ -570,7 +570,7 @@ def _assigned_tags(assignments: Sequence[TagAssignment], role: RecordTagRole) ->
 
 
 def _eligible_restrictions(build: Build, definitions: Mapping[str, TagDefinition] | None) -> tuple[CandidateTag, ...]:
-    """Project weaker tiers without changing the build's submitted tags."""
+    """Add the restrictions that the build's own imply, without changing the build's submitted tags."""
     assignments = build.tags
     existing = _assigned_tags(assignments, RecordTagRole.RESTRICTION)
     patterns = {
@@ -591,18 +591,14 @@ def _eligible_restrictions(build: Build, definitions: Mapping[str, TagDefinition
         if official.conflict(patterns, skydoor=skydoor) or not official.has_records(build.category):
             continue
         result.append(tag)
-        parents = (*sorted(OFFICIAL_TAGS.broader_keys([official.key])), *official.implies)
-        # Seamless implies flush only for piston extenders (§2.3).
-        if isinstance(build, Extender) and official.family and official.family.key == "seamless":
-            parents += ("flush",)
-        for key in parents:
+        for key in sorted(OFFICIAL_TAGS.implied_keys([official.key], build.category)):
             if key in seen or not definitions:
                 continue
-            parent = OFFICIAL_TAGS.get(key)
+            implied = OFFICIAL_TAGS.get(key)
             definition = definitions.get(key)
             if (
-                not parent
-                or build.category.value not in parent.applies_to
+                not implied
+                or build.category.value not in implied.applies_to
                 or definition is None
                 or definition.value_type != "none"
                 or not _is_record_tag(definition, "restriction")

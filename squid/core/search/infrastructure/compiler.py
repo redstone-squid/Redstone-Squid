@@ -18,6 +18,7 @@ from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement, SQLColumnExpression
 from sqlalchemy.sql.selectable import ScalarSelect, Select, Subquery
 
+from squid.core.builds.models import Build
 from squid.core.records.infrastructure.reads import RecordVersionAlias
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
 from squid.core.search.application.query_analysis import TAG_HIERARCHY_FIELDS, TextPlan, analyze
@@ -38,7 +39,7 @@ from squid.core.search.domain import (
 from squid.core.search.domain.query import ScalarValue, TypedValue, has_holder_clauses, typed_comparisons
 from squid.core.search.domain.text import TermExpansion, is_cjk, normalize_text
 from squid.core.search.models import SearchDocument, SearchDocumentContent, SearchValue
-from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation
+from squid.core.tags.models import TagAssignment, TagDefinition, TagImplication
 
 _EXACT = TermExpansion()
 
@@ -179,7 +180,7 @@ class _Compiler:
             if storage == "restriction":
                 direct = or_(direct, _record_restriction(name))
             if not self._on_record and storage in TAG_HIERARCHY_FIELDS:
-                return or_(direct, matches_tag_subtype(storage, name))
+                return or_(direct, matches_implying_tag(storage, name))
             return direct
         column = {
             FieldType.NUMBER: SearchValue.numeric_value,
@@ -341,16 +342,14 @@ def _record_restriction(name: str | None = None) -> ColumnElement[bool]:
     )
 
 
-def matches_tag_subtype(storage: str, name: str) -> ColumnElement[bool]:
-    """Use a tag's indexed names to resolve its live hierarchy for build search."""
+def matches_implying_tag(storage: str, name: str) -> ColumnElement[bool]:
+    """Find builds with a tag that implies the one named `name`, by the tag's indexed names."""
     metadata = aliased(SearchDocument)
     roots = (
-        select(TagRelation.source_tag_id)
-        .join(TagDefinition, TagDefinition.id == TagRelation.target_tag_id)
+        select(TagDefinition.id)
         .join(metadata, metadata.source_key == func.concat("tag:", TagDefinition.id))
         .join(SearchValue, SearchValue.document_id == metadata.id)
         .where(
-            TagRelation.relation_kind == "is_a",
             metadata.resource_kind == "metadata",
             SearchValue.field_name == ("pattern" if storage == "type" else storage),
             SearchValue.normalized_text == name,
@@ -358,11 +357,15 @@ def matches_tag_subtype(storage: str, name: str) -> ColumnElement[bool]:
     )
     if storage != "tag":
         roots = roots.where(TagDefinition.authority == "official")
+    met = TagImplication.met_by(roots)
     return and_(
         SearchDocument.resource_kind == "build",
         SearchDocument.source_key.in_(
-            select(sql_cast(TagAssignment.build_id, Text)).where(
-                TagAssignment.tag_id.in_(TagRelation.subtype_ids(roots)),
+            select(sql_cast(TagAssignment.build_id, Text))
+            .join(Build, Build.id == TagAssignment.build_id)
+            .join(met, (met.c.tag_id == TagAssignment.tag_id) & (met.c.build_kind == Build.category))
+            .where(
+                met.c.tag_id != met.c.root_id,
                 TagAssignment.definition.has(moderation_status="approved"),
             )
         ),

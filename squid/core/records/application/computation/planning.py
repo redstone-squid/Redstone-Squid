@@ -199,7 +199,10 @@ class RecordPlanner:
                 found = map(
                     bracket.members,
                     decisive_combinations(
-                        restriction_choice_groups(target, limits), rivals, max_size=self.category_limit
+                        restriction_choice_groups(target, limits),
+                        rivals,
+                        kind=target.kind,
+                        max_size=self.category_limit,
                     ),
                 )
             else:

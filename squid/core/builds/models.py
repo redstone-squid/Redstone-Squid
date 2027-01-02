@@ -385,9 +385,9 @@ class Build(Base, kw_only=True):
 
     @property
     def display_tags(self) -> tuple[TagAssignment, ...]:
-        """Assigned tags, omitting redundant broader tiers from public labels."""
-        broader = OFFICIAL_TAGS.broader_keys(assignment.definition.stable_key for assignment in self.tags)
-        return tuple(assignment for assignment in self.tags if assignment.definition.stable_key not in broader)
+        """Assigned tags, omitting those that another one implies from public labels."""
+        implied = OFFICIAL_TAGS.implied_keys((each.definition.stable_key for each in self.tags), self.category)
+        return tuple(assignment for assignment in self.tags if assignment.definition.stable_key not in implied)
 
     @property
     def restrictions(

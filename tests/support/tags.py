@@ -3,10 +3,11 @@
 from collections.abc import Mapping
 from itertools import count
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE
 from squid.core.builds.models import Build
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
-from squid.core.tags.models import TagAssignment, TagDefinition, TagTranslation
+from squid.core.tags.models import TagAssignment, TagDefinition, TagImplication, TagTranslation
 
 _ids = count(10_000)
 
@@ -40,6 +41,11 @@ def official_tag(
         TagTranslation(locale=locale, label=label) for locale, label in (translations or {}).items()
     ]
     return definition
+
+
+def implication(tag: TagDefinition, implied: TagDefinition) -> list[TagImplication]:
+    """Rows saying that saved `tag` implies `implied` on every build kind."""
+    return [TagImplication(source_tag_id=tag.id, target_tag_id=implied.id, build_kind=kind) for kind in BuildKind]
 
 
 def assign_tags(build: Build, *definitions: TagDefinition) -> Build:

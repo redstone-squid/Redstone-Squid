@@ -116,7 +116,7 @@ class TagService:
         async with self._uow_factory() as uow:
             rows = await uow.tags.approved(kind=TagSemanticKind.RESTRICTION, authority=TagAuthority.OFFICIAL, keys=keys)
         tiers = sorted(rows, key=lambda row: (row.rules_order, row.id))
-        implied = OFFICIAL_TAGS.broader_keys([definition.stable_key])
+        implied = OFFICIAL_TAGS.implied_keys([definition.stable_key], None)
         return tiers, [tier.id for tier in tiers if tier.stable_key in implied]
 
     async def public_definition(self, tag_id: int | str) -> TagDefinition | None:

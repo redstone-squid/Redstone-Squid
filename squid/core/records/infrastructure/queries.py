@@ -83,7 +83,7 @@ from squid.core.records.application.results import RecordInScope, RecordResult, 
 from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.holdings import BuildHoldings
-from squid.core.records.domain.models import RELEASE_KEY, RecordRelease
+from squid.core.records.domain.models import RECORD_KINDS, RELEASE_KEY, RecordRelease
 from squid.core.records.infrastructure import reads
 from squid.core.records.infrastructure.reads import (
     current_rows,
@@ -109,7 +109,7 @@ from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
 from squid.core.tags.domain.models import TagLink
-from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
+from squid.core.tags.models import TagAssignment, TagDefinition, TagImplication, TagSlug
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
@@ -311,11 +311,20 @@ class PostgresRecordQueries:
 
     async def pattern_holders(self, tag_ids: Sequence[int]) -> dict[int, list[int]]:
         holders: dict[int, list[int]] = defaultdict(list)
-        patterns = TagRelation.subtype_pairs(select(TagDefinition.id).where(TagDefinition.id.in_(tag_ids)))
+        met = TagImplication.met_by(select(TagDefinition.id).where(TagDefinition.id.in_(tag_ids)))
+        # Most tags meet a pattern on every kind, so join each tag once.
+        patterns = (
+            select(met.c.root_id, met.c.tag_id, func.array_agg(met.c.build_kind).label("kinds"))
+            .group_by(met.c.root_id, met.c.tag_id)
+            .subquery()
+        )
         rows = await self._active_session().execute(
-            select(patterns.c.ancestor_id, Build.id)
+            select(patterns.c.root_id, Build.id)
             .select_from(RecordCategory)
-            .join(patterns, RecordCategory.has_tag(patterns.c.tag_id))
+            .join(
+                patterns,
+                RecordCategory.has_tag(patterns.c.tag_id) & (RecordCategory.build_kind == any_(patterns.c.kinds)),
+            )
             .join(TimelineCurrent, TimelineCurrent.category_id == RecordCategory.id)
             .join(TimelineOutcomeBuild, TimelineOutcomeBuild.outcome_id == TimelineCurrent.outcome_id)
             .join(Build, Build.id == TimelineOutcomeBuild.build_id)
@@ -325,7 +334,7 @@ class PostgresRecordQueries:
                 Build.submission_status == BuildStatus.APPROVED,
             )
             .distinct()
-            .order_by(patterns.c.ancestor_id, Build.id.desc())
+            .order_by(patterns.c.root_id, Build.id.desc())
         )
         for tag_id, build_id in rows:
             holders[tag_id].append(build_id)
@@ -744,21 +753,21 @@ class PostgresRecordQueries:
             edition=filters.edition,
             version=filters.version,
         )
-        parents: dict[int, set[int]] = defaultdict(set)
-        for child, parent in await session.execute(
-            select(TagRelation.source_tag_id, TagRelation.target_tag_id).where(TagRelation.relation_kind == "is_a")
+        implied: dict[tuple[str, int], set[int]] = defaultdict(set)
+        for kind, source, target in await session.execute(
+            select(TagImplication.build_kind, TagImplication.source_tag_id, TagImplication.target_tag_id)
         ):
-            parents[child].add(parent)
+            implied[kind, source].add(target)
 
-        def with_broader(ids: set[int]) -> set[int]:
-            expanded = ids.copy()
-            pending = list(ids)
+        def with_implied(tags: set[tuple[str, int]]) -> set[int]:
+            expanded = tags.copy()
+            pending = list(tags)
             while pending:
-                for parent in parents.get(pending.pop(), ()):
-                    if parent not in expanded:
-                        expanded.add(parent)
-                        pending.append(parent)
-            return expanded
+                kind, tag_id = pending.pop()
+                new = {(kind, target) for target in implied.get((kind, tag_id), ())} - expanded
+                expanded |= new
+                pending.extend(new)
+            return {tag_id for _, tag_id in expanded}
 
         patterns, pattern_match = filters.pattern_match.widened(filters.pattern_slugs)
         pattern_filters = (
@@ -776,7 +785,7 @@ class PostgresRecordQueries:
         for each in (scope, pattern_filters, restriction_filters):
             if each not in found:
                 types, restrictions = await self._category_tags(each, selection)
-                found[each] = types, with_broader(restrictions)
+                found[each] = types, with_implied(restrictions)
         known_types, known_restrictions = found[scope]
         types = found[pattern_filters][0]
         restrictions = found[restriction_filters][1]
@@ -837,26 +846,32 @@ class PostgresRecordQueries:
 
     async def _category_tags(
         self, filters: RecordListFilters, selection: _RecordSelection
-    ) -> tuple[set[int], set[int]]:
-        """The type and restriction IDs of the categories matching `filters`."""
+    ) -> tuple[set[int], set[tuple[str, int]]]:
+        """The type IDs, and the restriction IDs with their build kind, of the categories matching `filters`."""
         category = RecordCategory
         # Collect the IDs in SQL, since a broad listing has tens of thousands of tag combinations.
         matching = (
             selection.current(filters)
-            .with_only_columns(category.pattern_ids, category.restriction_ids)
+            .with_only_columns(category.build_kind, category.pattern_ids, category.restriction_ids)
             .distinct()
             .cte()
         )
         rows = await self._active_session().execute(
             union_all(
-                select(true().label("is_type"), func.unnest(matching.c.pattern_ids).label("tag_id")).distinct(),
-                select(false(), func.unnest(matching.c.restriction_ids)).distinct(),
+                select(
+                    true().label("is_type"), matching.c.build_kind, func.unnest(matching.c.pattern_ids).label("tag_id")
+                ).distinct(),
+                select(false(), matching.c.build_kind, func.unnest(matching.c.restriction_ids)).distinct(),
             )
         )
-        found: dict[bool, set[int]] = {True: set(), False: set()}
-        for is_type, tag_id in rows:
-            found[is_type].add(tag_id)
-        return found[True], found[False]
+        types: set[int] = set()
+        restrictions: set[tuple[str, int]] = set()
+        for is_type, kind, tag_id in rows:
+            if is_type:
+                types.add(tag_id)
+            else:
+                restrictions.add((kind, tag_id))
+        return types, restrictions
 
     async def list_holder_changes(
         self, *, filters: RecordListFilters = ALL_RECORDS, limit: int
@@ -1034,12 +1049,7 @@ class _RecordSelection:
             if kind is TagSemanticKind.SHOWCASE:
                 tag_conditions.append(_holder_has_tag(tag_id))
             else:
-                subtypes = TagRelation.subtype_ids(
-                    select(TagDefinition.id).where(TagDefinition.id == tag_id)
-                ).subquery()
-                tag_conditions.append(
-                    select(subtypes.c.tag_id).where(category.has_tag(subtypes.c.tag_id)).correlate(category).exists()
-                )
+                tag_conditions.append(_category_meets([tag_id], category.pattern_ids, category.restriction_ids))
         for group in filters.tag_match.groups(tuple(tag_conditions)):
             statement = statement.where(or_(*group))
         for column, role, slugs, mode in (
@@ -1067,7 +1077,7 @@ class _RecordSelection:
                 )
                 continue
             statement = statement.where(
-                *_category_tag_set(column, ids, mode, tiers=role is TagSemanticKind.RESTRICTION)
+                *_category_tag_set(column, ids, mode, implied=role is TagSemanticKind.RESTRICTION)
             )
             if role is TagSemanticKind.PATTERN and mode is SetMatchMode.EXACT:
                 statement = statement.where(func.cardinality(category.pattern_names) == 0)
@@ -1149,20 +1159,31 @@ def _holder_has_creators(names: Sequence[int], mode: SetMatchMode) -> ColumnElem
     return holder.exists()
 
 
+def _category_meets(tag_ids: list[int], *columns: InstrumentedAttribute[list[int]]) -> ColumnElement[bool]:
+    """Whether one of a category's tag arrays has one of `tag_ids` or a tag that implies one on its build kind."""
+    met = TagImplication.met_by(select(TagDefinition.id).where(TagDefinition.id.in_(tag_ids)))
+
+    def meets(kind: BuildKind) -> ColumnElement[bool]:
+        # An array for each kind is read once, where a join would repeat for every category.
+        tags = func.array(
+            select(met.c.tag_id).where(met.c.build_kind == kind).scalar_subquery(), type_=ARRAY(BigInteger)
+        )
+        return and_(RecordCategory.build_kind == kind, or_(*(column.overlap(tags) for column in columns)))
+
+    return or_(*(meets(kind) for kind in RECORD_KINDS))
+
+
 def _category_tag_set(
-    column: InstrumentedAttribute[list[int]], ids: list[int], match: SetMatchMode, *, tiers: bool
+    column: InstrumentedAttribute[list[int]], ids: list[int], match: SetMatchMode, *, implied: bool
 ) -> list[ColumnElement[bool]]:
     """Compare tag `ids` with a category tag array, its patterns or its restrictions.
 
-    With `tiers`, ANY and ALL also accept a subtype of a chosen tag, such as a stronger
+    With `implied`, ANY and ALL also accept a tag that implies a chosen one, such as a stronger
     restriction tier. EXACT compares the array as stored, so with no IDs it keeps empty arrays.
     """
 
     def has(chosen: list[int]) -> ColumnElement[bool]:
-        if not tiers:
-            return column.overlap(chosen)
-        subtypes = TagRelation.subtype_ids(select(TagDefinition.id).where(TagDefinition.id.in_(chosen))).subquery()
-        return select(subtypes.c.tag_id).where(subtypes.c.tag_id == any_(column)).correlate(RecordCategory).exists()
+        return _category_meets(chosen, column) if implied else column.overlap(chosen)
 
     if match is SetMatchMode.ANY:
         return [has(ids)]
@@ -1172,7 +1193,7 @@ def _category_tag_set(
 
 
 def _holder_has_tag(tag_id: int) -> ColumnElement[bool]:
-    """Whether a holder's build of the correlated current result carries `tag_id` or a subtype of it."""
+    """Whether a holder's build of the correlated current result carries `tag_id` or a tag that implies it."""
     return (
         select(TimelineOutcomeBuild.build_id)
         .join(Build, Build.id == TimelineOutcomeBuild.build_id)
@@ -1181,8 +1202,8 @@ def _holder_has_tag(tag_id: int) -> ColumnElement[bool]:
             TimelineOutcomeBuild.outcome_id == TimelineCurrent.outcome_id,
             ~TimelineOutcomeBuild.tied,
             Build.submission_status == BuildStatus.APPROVED,
-            TagAssignment.tag_id.in_(
-                TagRelation.subtype_ids(select(TagDefinition.id).where(TagDefinition.id == tag_id))
+            TagImplication.meets(
+                select(TagDefinition.id).where(TagDefinition.id == tag_id), TagAssignment.tag_id, Build.category
             ),
         )
         .correlate(TimelineCurrent)

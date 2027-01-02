@@ -22,12 +22,12 @@ from squid.core.tags.models import (
     TagAuthority,
     TagDefinition,
     TagModerationStatus,
-    TagRelation,
     TagSemanticKind,
     TagValueType,
 )
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
+from tests.support.tags import implication
 
 
 def _holders(record: StoredMultiSizeRecord, opening: Opening) -> tuple[int, ...]:
@@ -145,7 +145,7 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
         session.add_all(tags)
         await session.flush()
         generic, infinite = (tag.id for tag in tags)
-        session.add(TagRelation(source_tag_id=infinite, relation_kind="is_a", target_tag_id=generic))
+        session.add_all(implication(tags[1], tags[0]))
         submitter_id = submitter.id
         fixed = Door(
             submitter_account_id=submitter_id,

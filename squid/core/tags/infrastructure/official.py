@@ -6,8 +6,8 @@ Run after migrations on every deploy:
 
 A sync compares the declarations' revision with the last one applied, and does nothing when they
 match. Otherwise it writes each declared tag's definition, translations, applicability and
-relations, adds missing declared aliases, and queues every build for reprojection so stored
-titles follow the new definitions.
+implications, adds missing declared aliases, and queues every build for reprojection so stored
+titles follow the new definitions. Changed implications also queue a recompute of every record.
 
 A community tag with a declared key becomes official and keeps its builds.
 
@@ -19,11 +19,11 @@ declarations, to adopt them into `squid.core.tags.official`.
 import argparse
 import asyncio
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields
 from enum import Enum
 
-from sqlalchemy import delete, insert, select, text
+from sqlalchemy import delete, insert, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -31,21 +31,20 @@ from whenever import Instant
 
 import squid.core.persistence.model_registry  # noqa: F401 - a flush needs every mapped table
 from squid.config import load_database_config
+from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import DataIntegrityError
 from squid.core.persistence.engine import DatabaseEngine
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind
-from squid.core.tags.domain.official import OfficialTag, OfficialTags
+from squid.core.tags.domain.official import Implication, OfficialTag, OfficialTags
 from squid.core.tags.models import (
     OfficialTagSync,
     TagAlias,
     TagApplicability,
     TagDefinition,
-    TagRelation,
+    TagImplication,
     TagTranslation,
 )
 from squid.core.tags.official import OFFICIAL_TAGS
-
-_RELATIONS = ("is_a", "implies", "incompatible")
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,7 +94,6 @@ async def sync_official_tags(session: AsyncSession, tags: OfficialTags) -> SyncR
     declared = [ids[tag.key] for tag in tags]
     await session.execute(delete(TagTranslation).where(TagTranslation.tag_id.in_(declared)))
     await session.execute(delete(TagApplicability).where(TagApplicability.tag_id.in_(declared)))
-    await session.execute(delete(TagRelation).where(TagRelation.source_tag_id.in_(declared)))
     await _insert(
         session,
         TagTranslation,
@@ -110,16 +108,7 @@ async def sync_official_tags(session: AsyncSession, tags: OfficialTags) -> SyncR
         TagApplicability,
         [{"tag_id": ids[tag.key], "build_kind": kind} for tag in tags for kind in tag.applies_to],
     )
-    await _insert(
-        session,
-        TagRelation,
-        [
-            {"source_tag_id": ids[tag.key], "relation_kind": kind, "target_tag_id": ids[target]}
-            for tag in tags
-            for kind in _RELATIONS
-            for target in getattr(tag, kind)
-        ],
-    )
+    await _sync_implications(session, tags, ids)
     aliases = select(TagAlias.tag_id, TagAlias.normalized_alias).where(TagAlias.tag_id.in_(declared))
     existing_aliases = {(tag_id, alias) for tag_id, alias in await session.execute(aliases)}
     await _insert(
@@ -152,6 +141,24 @@ async def sync_official_tags(session: AsyncSession, tags: OfficialTags) -> SyncR
         .on_conflict_do_update(index_elements=[OfficialTagSync.revision], set_={"created_at": now})
     )
     return SyncResult(tags.revision, applied=True)
+
+
+async def _sync_implications(session: AsyncSession, tags: OfficialTags, ids: Mapping[str, int]) -> None:
+    """Write only the differences, since any change to this table recomputes every record."""
+    wanted = {(ids[tag.key], ids[key], kind) for tag in tags for kind in BuildKind for key in tag.implied(kind)}
+    columns = (TagImplication.source_tag_id, TagImplication.target_tag_id, TagImplication.build_kind)
+    declared = select(*columns).where(TagImplication.source_tag_id.in_([ids[tag.key] for tag in tags]))
+    stored = {(source, target, kind) for source, target, kind in await session.execute(declared)}
+    if removed := stored - wanted:
+        await session.execute(delete(TagImplication).where(tuple_(*columns).in_(sorted(removed))))
+    await _insert(
+        session,
+        TagImplication,
+        [
+            {"source_tag_id": source, "target_tag_id": target, "build_kind": kind}
+            for source, target, kind in sorted(wanted - stored)
+        ],
+    )
 
 
 def _apply_definition(row: TagDefinition, tag: OfficialTag, now: Instant) -> None:
@@ -210,14 +217,14 @@ async def export_official_tags(session: AsyncSession) -> list[OfficialTag]:
     """Read the database's official tags as declarations, without what only git holds, such as block rules and traits."""
     rows = await _official_rows(session)
     keys = {row.id: row.stable_key for row in rows}
-    relations: dict[tuple[int, str], list[str]] = {}
-    for source, kind, target in await session.execute(
-        select(TagRelation.source_tag_id, TagRelation.relation_kind, TagRelation.target_tag_id).order_by(
-            TagRelation.target_tag_id
+    implications: dict[int, dict[str, list[str]]] = {}
+    for source, target, kind in await session.execute(
+        select(TagImplication.source_tag_id, TagImplication.target_tag_id, TagImplication.build_kind).order_by(
+            TagImplication.target_tag_id, TagImplication.build_kind
         )
     ):
         if source in keys and target in keys:
-            relations.setdefault((source, kind), []).append(keys[target])
+            implications.setdefault(source, {}).setdefault(keys[target], []).append(kind.value)
     return [
         OfficialTag(
             key=row.stable_key,
@@ -240,9 +247,10 @@ async def export_official_tags(session: AsyncSession) -> list[OfficialTag]:
             opposite=tuple(row.opposite_names),
             aliases=tuple(sorted((alias.alias for alias in row.aliases), key=str.casefold)),
             translations=tuple(sorted((item.locale, item.label) for item in row.translations)),
-            is_a=tuple(relations.get((row.id, "is_a"), ())),
-            implies=tuple(relations.get((row.id, "implies"), ())),
-            incompatible=tuple(relations.get((row.id, "incompatible"), ())),
+            implies=tuple(
+                key if len(kinds) == len(BuildKind) else Implication(key, kinds=tuple(kinds))
+                for key, kinds in implications.get(row.id, {}).items()
+            ),
             archived=row.moderation_status is TagModerationStatus.ARCHIVED,
         )
         for row in rows

@@ -1,3 +1,4 @@
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Door, Extender
 from squid.core.records.application.restrictions import restriction_choice_groups, restriction_combinations
 from squid.core.records.infrastructure.candidates import door_candidate, extender_candidate
@@ -38,7 +39,8 @@ def test_seamless_extenders_also_qualify_for_flush_but_doors_do_not() -> None:
     assert candidate is not None
     assert {t.stable_key for t in candidate.restrictions} == {"full_seamless", "semi_seamless", "quart_seamless"}
     assert all(
-        len(tags) <= 1 for tags in restriction_combinations(restriction_choice_groups(candidate, {}), max_size=8)
+        len(tags) <= 1
+        for tags in restriction_combinations(restriction_choice_groups(candidate, {}), kind=BuildKind.DOOR, max_size=8)
     )
     door.orientation = "Skydoor"
     flush = TagAssignment(definitions["flush"])

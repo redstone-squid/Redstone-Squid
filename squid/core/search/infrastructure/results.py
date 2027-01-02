@@ -51,7 +51,7 @@ from squid.core.search.domain.text import TermExpansion, normalize_text, terms
 from squid.core.search.infrastructure.compiler import (
     compile_holder_query,
     compile_query,
-    matches_tag_subtype,
+    matches_implying_tag,
     matching_holder,
     rank_query,
     restriction_names,
@@ -482,7 +482,7 @@ class ResultPager:
         if build_ids and (keywords := tag_keywords(self.query)):
             matched = await self.session.execute(
                 select(
-                    SearchDocument.id, *(matches_tag_subtype(field, normalize_text(text)) for field, text in keywords)
+                    SearchDocument.id, *(matches_implying_tag(field, normalize_text(text)) for field, text in keywords)
                 ).where(SearchDocument.id.in_(build_ids))
             )
             for document_id, *matches in matched:

@@ -8,6 +8,7 @@ from functools import reduce
 from itertools import combinations, product
 from operator import and_
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag, serialize_category_value
 from squid.core.tags.official import OFFICIAL_TAGS
 
@@ -48,6 +49,7 @@ def restriction_choice_groups(
 def restriction_combinations(
     groups: tuple[tuple[CandidateTag, ...], ...],
     *,
+    kind: BuildKind,
     max_size: int,
 ) -> Iterable[tuple[CandidateTag, ...]]:
     """Choose at most one limit per restriction, up to `max_size` restrictions besides trapdoor.
@@ -61,18 +63,18 @@ def restriction_combinations(
         for selected_groups in combinations(groups, size):
             if per_tile and not any(group[0].per_tile for group in selected_groups):
                 continue
-            if can_combine([group[0] for group in selected_groups], max_size=max_size):
+            if can_combine([group[0] for group in selected_groups], kind=kind, max_size=max_size):
                 yield from product(*selected_groups)
 
 
-def can_combine(tags: Iterable[CandidateTag], *, max_size: int) -> bool:
-    """Whether a generated category may ask for all of `tags`: at most `max_size` besides trapdoor, none redundant."""
+def can_combine(tags: Iterable[CandidateTag], *, kind: BuildKind, max_size: int) -> bool:
+    """Whether a generated category of `kind` may ask for all of `tags`: at most `max_size` besides trapdoor, none redundant."""
     keys = {tag.stable_key for tag in tags}
     return (
         len(keys - {OFFICIAL_TAGS.trapdoor.key}) <= max_size
         and len(keys & OFFICIAL_TAGS.expansion_keys) <= 1
-        # A stronger tier already says everything the weaker one would add.
-        and not keys & OFFICIAL_TAGS.broader_keys(keys)
+        # An implied restriction adds nothing.
+        and not keys & OFFICIAL_TAGS.implied_keys(keys, kind)
     )
 
 
@@ -80,6 +82,7 @@ def decisive_combinations(
     groups: tuple[tuple[CandidateTag, ...], ...],
     rivals: Sequence[CandidateBuild],
     *,
+    kind: BuildKind,
     max_size: int,
 ) -> Iterable[tuple[CandidateTag, ...]]:
     """Choose restrictions as `restriction_combinations` does, where each one rules out some of `rivals`.
@@ -110,7 +113,7 @@ def decisive_combinations(
                 group = groups[index]
                 if per_tile and not selected and not group[0].per_tile:
                     break
-                if not can_combine((*selected, group[0]), max_size=max_size):
+                if not can_combine((*selected, group[0]), kind=kind, max_size=max_size):
                     continue
                 for choice, meets in zip(group, meeting[index], strict=True):
                     combination, masks = (*selected, choice), (*met, meets)

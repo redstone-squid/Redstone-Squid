@@ -30,7 +30,7 @@ from squid.core.tags.models import (
     TagApplicability,
     TagAssignment,
     TagDefinition,
-    TagRelation,
+    TagImplication,
     TagReviewAction,
     TagSlug,
     TagTranslation,
@@ -114,13 +114,13 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
 
     @staticmethod
     def _public_query(roots: Select[int]) -> Select[TagDefinition]:
-        subtypes = TagRelation.subtype_pairs(roots)
+        met = TagImplication.met_by(roots)
         builds = (
-            select(subtypes.c.ancestor_id, func.count(TagAssignment.build_id.distinct()).label("total"))
-            .join(TagAssignment, TagAssignment.tag_id == subtypes.c.tag_id)
-            .join(Build, Build.id == TagAssignment.build_id)
+            select(met.c.root_id, func.count(TagAssignment.build_id.distinct()).label("total"))
+            .join(TagAssignment, TagAssignment.tag_id == met.c.tag_id)
+            .join(Build, (Build.id == TagAssignment.build_id) & (Build.category == met.c.build_kind))
             .where(Build.submission_status == BuildStatus.APPROVED)
-            .group_by(subtypes.c.ancestor_id)
+            .group_by(met.c.root_id)
             .subquery()
         )
         public = (TagDefinition.moderation_status == TagModerationStatus.APPROVED) & ~TagDefinition.withdrawn
@@ -129,7 +129,7 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
         return (
             select(TagDefinition)
             .where(TagDefinition.id.in_(roots))
-            .outerjoin(builds, builds.c.ancestor_id == TagDefinition.id)
+            .outerjoin(builds, builds.c.root_id == TagDefinition.id)
             .options(
                 selectinload(TagDefinition.aliases),
                 selectinload(TagDefinition.applicabilities),

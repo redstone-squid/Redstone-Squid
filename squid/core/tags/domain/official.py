@@ -56,6 +56,14 @@ class Expansion(StrEnum):
     FINITE = "finite"
 
 
+@dataclass(frozen=True, slots=True)
+class Implication:
+    """A tag that another one implies only on some build kinds, as seamless implies flush for extenders."""
+
+    key: str
+    kinds: tuple[str, ...] = field(kw_only=True)
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class OfficialFamily:
     """Restriction tiers explained together, such as Super, Full, Semi and Quart Seamless.
@@ -99,9 +107,8 @@ class OfficialTag:
             Left empty, `No Observers` gives `Observers`.
         aliases: Alternate names that resolve to the tag. Staff may add more at runtime.
         translations: The name in other languages.
-        is_a: Keys of the broader tags this one is a kind of, in the same family.
-        implies: Keys of other tags that are true of every build with this one.
-        family: The family whose tiers this restriction belongs to.
+        implies: Tags that are true of every build with this one, such as the next weaker tier. Chains are followed.
+        family: The family whose tiers this restriction is explained with. It implies nothing by itself.
         orientation: Replaces the orientation in titles, as "Hipster" does for a floor hipster
             door. Only a trapdoor also replaces "Skydoor".
         blocks: The rule that lets a schematic decide the tag, when its blocks alone can.
@@ -131,9 +138,8 @@ class OfficialTag:
     aliases: tuple[str, ...] = ()
     translations: Translations = ()
     translated_descriptions: Translations = ()
-    is_a: tuple[str, ...] = ()
     family: OfficialFamily | None = None
-    implies: tuple[str, ...] = ()
+    implies: tuple[str | Implication, ...] = ()
     incompatible: tuple[str, ...] = ()
     traits: frozenset[Trait] = field(default_factory=frozenset)
     expansion: Expansion | None = None
@@ -170,6 +176,14 @@ class OfficialTag:
                 return key.replace("_", " ").title()
         return None
 
+    def implied(self, kind: str | None) -> tuple[str, ...]:
+        """Keys this tag directly implies on builds of `kind`, or on every kind when None."""
+        return tuple(
+            each if isinstance(each, str) else each.key
+            for each in self.implies
+            if isinstance(each, str) or kind in each.kinds
+        )
+
     def has_records(self, kind: str) -> bool:
         return self.record_kinds is None or kind in self.record_kinds
 
@@ -196,13 +210,10 @@ class OfficialTags:
         self._expansions: dict[Expansion, str] = {}
         names: dict[str, str] = {}
         for tag in self._tags.values():
-            for target in (*tag.is_a, *tag.implies, *tag.incompatible):
+            implied = (each if isinstance(each, str) else each.key for each in tag.implies)
+            for target in (*implied, *tag.incompatible):
                 if target not in self._tags:
                     msg = f"Official tag {tag.key!r} relates to unknown tag {target!r}."
-                    raise ConfigurationError(msg)
-            for parent in tag.is_a:
-                if tag.family is None or tag.family != self._tags[parent].family:
-                    msg = f"Official tag {tag.key!r} and its broader tier {parent!r} must share a family."
                     raise ConfigurationError(msg)
             if tag.archived:
                 continue
@@ -221,6 +232,7 @@ class OfficialTags:
             raise ConfigurationError(msg)
         self.trapdoor = trapdoors[0]
         """The restriction that makes a door a trapdoor."""
+        self._implied: dict[tuple[str, str | None], frozenset[str]] = {}
 
     def __iter__(self) -> Iterator[OfficialTag]:
         return iter(self._tags.values())
@@ -257,21 +269,30 @@ class OfficialTags:
     def expansion(self, kind: Expansion) -> OfficialTag:
         return self._tags[self._expansions[kind]]
 
-    def broader_keys(self, keys: Iterable[str | None]) -> set[str]:
-        """Return every broader tier implied by the supplied official tags."""
-        broader: set[str] = set()
-        pending = [parent for key in keys if (tag := self.get(key)) for parent in tag.is_a]
-        while pending:
-            key = pending.pop()
-            if key not in broader:
-                broader.add(key)
-                pending.extend(self._tags[key].is_a)
-        return broader
+    def implied_keys(self, keys: Iterable[str | None], kind: str | None) -> set[str]:
+        """Return every tag that `keys` imply, directly or through others, on builds of `kind`.
 
-    def without_implied(self, keys: Iterable[str]) -> set[str]:
+        With no kind, return only what they imply on every kind. Chains may pass through tags that
+        don't apply to the kind, so callers that add the result to a build check `applies_to`.
+        """
+        return set[str]().union(*(self._implied_by(key, kind) for key in keys if key in self._tags))
+
+    def _implied_by(self, key: str, kind: str | None) -> frozenset[str]:
+        # Generating record categories asks this for every combination of restrictions.
+        if (known := self._implied.get((key, kind))) is not None:
+            return known
+        found: set[str] = set()
+        pending = list(self._tags[key].implied(kind))
+        while pending:
+            if (each := pending.pop()) not in found:
+                found.add(each)
+                pending.extend(self._tags[each].implied(kind))
+        return self._implied.setdefault((key, kind), frozenset(found))
+
+    def without_implied(self, keys: Iterable[str], kind: str) -> set[str]:
         """Leave out tags that another one already implies, as Hidden Sand does Sand."""
         kept = set(keys)
-        return kept.difference(*(tag.implies for key in kept if (tag := self.get(key))))
+        return kept - self.implied_keys(kept, kind)
 
     @cached_property
     def expansion_keys(self) -> frozenset[str]:

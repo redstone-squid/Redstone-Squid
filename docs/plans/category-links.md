@@ -8,8 +8,8 @@ criterion are plain header text; navigation lives in `RelatedLinks` below the he
 
 The builds that compete in it, not builds classified identically:
 
-- Restrictions: at least the category's restrictions, with higher tiers through
-  `TagRelation.subtype_ids`. An unrestricted category adds no restriction filter.
+- Restrictions: at least the category's restrictions, with those that imply them through
+  `TagImplication`. An unrestricted category adds no restriction filter.
 - Patterns: the exact set, matching `type_ids` equality in record categories.
 - Orientation, edition and release scope pass through.
 

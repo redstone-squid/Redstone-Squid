@@ -11,9 +11,10 @@ from squid.api.v1.tags import router
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.tags.application import TagService
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
-from squid.core.tags.models import TagApplicability, TagDefinition, TagRelation
+from squid.core.tags.models import TagApplicability, TagDefinition
 from tests.support.database import TEST_WORKER
 from tests.support.litestar import asgi_transport, route_app
+from tests.support.tags import implication
 from tests.unit.api.fakes import build_application
 
 
@@ -36,7 +37,7 @@ async def test_restriction_listing_loads_applicability_for_both_tiers(
         )
         session.add_all([broader, narrower])
         await session.flush()
-        session.add(TagRelation(source_tag_id=narrower.id, target_tag_id=broader.id, relation_kind="is_a"))
+        session.add_all(implication(narrower, broader))
 
     factory = partial(
         SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"

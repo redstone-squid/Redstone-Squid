@@ -77,7 +77,8 @@ class Bracket:
         """Yield each category that one of `entrants`, by default every build, enters with at most `max_size` restrictions."""
         seen: set[tuple[tuple[int, object], ...]] = set()
         for build in self.builds if entrants is None else entrants:
-            for choices in restriction_combinations(restriction_choice_groups(build, limits), max_size=max_size):
+            groups = restriction_choice_groups(build, limits)
+            for choices in restriction_combinations(groups, kind=build.kind, max_size=max_size):
                 key = tuple((tag.id, tag.category_value) for tag in choices)
                 if key not in seen:
                     seen.add(key)
@@ -257,7 +258,7 @@ class ScopePool:
             for tag in members.choices
             if tag.category_value is not None
         )
-        return members if observed and can_combine(members.choices, max_size=max_size) else None
+        return members if observed and can_combine(members.choices, kind=base.kind, max_size=max_size) else None
 
     def _at(self, family: CandidateBuild, base: CategoryIdentity) -> CandidateBuild | None:
         # A tile's opening isn't a door size, so no family has to answer for it.

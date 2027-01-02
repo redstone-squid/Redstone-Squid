@@ -31,7 +31,11 @@ RULES_SOURCE_DIGEST = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26
 RANKING_VERSION = "20"
 """Bump to recompute every kind, when ranking code that they share changes."""
 
-KIND_RANKING_VERSIONS: Mapping[BuildKind, str] = {BuildKind.DOOR: "1", BuildKind.FLYING_MACHINE: "1"}
+KIND_RANKING_VERSIONS: Mapping[BuildKind, str] = {
+    BuildKind.DOOR: "2",
+    BuildKind.EXTENDER: "1",
+    BuildKind.FLYING_MACHINE: "1",
+}
 """Add or bump a kind's version to recompute only that kind."""
 
 TITLE_FORMAT_VERSION = "9"

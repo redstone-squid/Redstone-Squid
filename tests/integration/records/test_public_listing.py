@@ -46,10 +46,11 @@ from squid.core.records.domain.categories import DoorShape
 from squid.core.records.timeline_models import TimelineOutcomeBuild
 from squid.core.schematics.models import BuildSchematic, SchematicFile
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
-from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagTranslation
+from squid.core.tags.models import TagAssignment, TagDefinition, TagTranslation
 from squid_i18n import localization_scope
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
+from tests.support.tags import implication
 
 
 async def test_listing_filters_sorts_and_reports_holder_facts(
@@ -102,12 +103,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         session.add_all(ancestors)
         await session.flush()
         textile, decorated = ancestors
-        session.add_all(
-            [
-                TagRelation(source_tag_id=pattern.id, relation_kind="is_a", target_tag_id=textile.id),
-                TagRelation(source_tag_id=textile.id, relation_kind="is_a", target_tag_id=decorated.id),
-            ]
-        )
+        session.add_all([*implication(pattern, textile), *implication(textile, decorated)])
         small_id = small.id
 
     factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
@@ -439,7 +435,7 @@ async def test_restriction_match_modes_follow_tiers(
         )
         session.add_all([regular, semi, full])
         await session.flush()
-        session.add(TagRelation(source_tag_id=full.id, relation_kind="is_a", target_tag_id=semi.id))
+        session.add_all(implication(full, semi))
 
         def door(size: int, *tags: TagDefinition) -> Door:
             build = Door(

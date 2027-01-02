@@ -11,7 +11,7 @@ empty when the rules only name the restriction or the tier's criteria are missin
 
 from squid.core.tags.domain import PatternGroup, RecordOperator, TagSemanticKind
 from squid.core.tags.domain.blocks import Forbids, NoEntities, OnlyWiring
-from squid.core.tags.domain.official import Expansion, OfficialFamily, OfficialTag, OfficialTags, Trait
+from squid.core.tags.domain.official import Expansion, Implication, OfficialFamily, OfficialTag, OfficialTags, Trait
 
 SLIME = frozenset({"slime_block"})
 HONEY = frozenset({"honey_block"})
@@ -892,7 +892,7 @@ OFFICIAL_TAGS = OfficialTags(
                 "motions. ignoring block teleportation."
             ),
             rules_anchor="/rules#2.1.5-animated-restrictions",
-            is_a=("full_sync",),
+            implies=("full_sync",),
             aliases=("supersync",),
             translations=(("zh-CN", "超级同步"),),
             translated_descriptions=(
@@ -917,7 +917,7 @@ OFFICIAL_TAGS = OfficialTags(
                 "retracts/extends in unison."
             ),
             rules_anchor="/rules#2.1.5-animated-restrictions",
-            is_a=("semi_sync",),
+            implies=("semi_sync",),
             aliases=("fully sync", "fully synced", "fully synchronised", "fully synchronized", "fully-sync"),
             translations=(("zh-CN", "完全同步"),),
             translated_descriptions=(
@@ -1485,7 +1485,7 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("door",),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
-            is_a=("full_seamless",),
+            implies=("full_seamless",),
             aliases=("Super-seamless", "superseam", "superseamless"),
             translations=(("zh-CN", "超级无缝"),),
         ),
@@ -1499,7 +1499,7 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("door", "entrance", "extender", "utility"),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
-            is_a=("semi_seamless",),
+            implies=("semi_seamless",),
             aliases=("Full-seamless", "seam", "seamless"),
             translations=(("zh-CN", "完全无缝"),),
         ),
@@ -1513,7 +1513,7 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("door",),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
-            is_a=("quart_seamless",),
+            implies=("quart_seamless", "dentless"),
             aliases=("semi seam", "Semi-seamless", "semiseamless"),
             translations=(("zh-CN", "半无缝"),),
         ),
@@ -1528,6 +1528,8 @@ OFFICIAL_TAGS = OfficialTags(
             record=RecordOperator.PRESENT,
             applies_to=("door", "entrance", "extender", "utility"),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
+            # For piston extenders, seamless implies flush (§2.3).
+            implies=(Implication("flush", kinds=("extender",)),),
             aliases=("Quart-seamless",),
             translations=(("zh-CN", "四分之一无缝"),),
         ),
@@ -1545,7 +1547,7 @@ OFFICIAL_TAGS = OfficialTags(
                 "<type>'s hallway composition."
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
-            is_a=("minor_dents_only",),
+            implies=("minor_dents_only",),
             translations=(("zh-CN", "无凹陷"),),
             translated_descriptions=(("zh-CN", "走廊上不能有任何凸起或凹陷，符合该样式走廊构成的除外。"),),
         ),
@@ -1647,7 +1649,7 @@ OFFICIAL_TAGS = OfficialTags(
                 "surface."
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
-            is_a=("semi_flush",),
+            implies=("semi_flush",),
             aliases=("Full Flush", "Full-flush", "fullflush"),
             translations=(("zh-CN", "平墙"),),
             translated_descriptions=(("zh-CN", "门方块突出于电路前方 1 格，电路必须与外表面齐平或位于其后。"),),
@@ -1685,7 +1687,7 @@ OFFICIAL_TAGS = OfficialTags(
                 "surface."
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
-            is_a=("semi_deluxe",),
+            implies=("semi_deluxe",),
             translations=(("zh-CN", "豪华"),),
             translated_descriptions=(("zh-CN", "门方块突出于电路前方 2 格，电路必须与外表面齐平或位于其后。"),),
         ),
@@ -1701,7 +1703,7 @@ OFFICIAL_TAGS = OfficialTags(
             applies_to=("door", "entrance"),
             description="all the circuitry must be behind floor level in both stable states.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
-            is_a=("semi_floor_hipster",),
+            implies=("semi_floor_hipster",),
             aliases=("floor hipster", "full hipster", "hip", "hipster"),
             translations=(("zh-CN", "全地面隐藏式"),),
             translated_descriptions=(("zh-CN", "在两种稳定状态下，所有电路都必须位于地面之后。"),),
@@ -1717,7 +1719,7 @@ OFFICIAL_TAGS = OfficialTags(
             applies_to=("door",),
             description="all the circuitry must be behind ceiling level in both stable states.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
-            is_a=("semi_ceiling_hipster",),
+            implies=("semi_ceiling_hipster",),
             translations=(("zh-CN", "全天花板隐藏式"),),
             translated_descriptions=(("zh-CN", "在两种稳定状态下，所有电路都必须位于天花板之后。"),),
         ),
@@ -1732,13 +1734,12 @@ OFFICIAL_TAGS = OfficialTags(
             applies_to=("door",),
             description="all the circuitry must be behind wall level in both stable states.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
-            is_a=("semi_wall_hipster",),
+            implies=("semi_wall_hipster",),
             translations=(("zh-CN", "全墙面隐藏式"),),
             translated_descriptions=(("zh-CN", "在两种稳定状态下，所有电路都必须位于墙面之后。"),),
         ),
         OfficialTag(
             key="semi_floor_hipster",
-            implies=("semi_flush",),
             family=HIPSTER,
             name="Semi Floor Hipster",
             kind=TagSemanticKind.RESTRICTION,
@@ -1752,6 +1753,7 @@ OFFICIAL_TAGS = OfficialTags(
                 "with skydoors."
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
+            implies=("semi_flush",),
             translations=(("zh-CN", "半地面隐藏式"),),
             translated_descriptions=(
                 ("zh-CN", "与“全地面隐藏式”相同，但所有电路也可以与地面齐平。此限制不适用于天窗门。"),
@@ -1804,7 +1806,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "无限可扩展"),),
             translated_descriptions=(("zh-CN", "不考虑世界边界，门可以无限扩展。"),),
-            is_a=("expandable",),
+            implies=("expandable",),
         ),
         OfficialTag(
             key="finitely_expandable",
@@ -1820,7 +1822,7 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "有限可扩展"),),
             translated_descriptions=(("zh-CN", "门的扩展有上限，上限至少为 8。"),),
-            is_a=("expandable",),
+            implies=("expandable",),
         ),
         OfficialTag(
             key="expandable",
@@ -1859,7 +1861,7 @@ OFFICIAL_TAGS = OfficialTags(
             applies_to=("door",),
             description="Each tile does not affect adjacent tiles.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
-            is_a=("tileable",),
+            implies=("tileable",),
             translations=(("zh-CN", "完全可拼接"),),
             translated_descriptions=(("zh-CN", "每个单元都不会影响相邻单元。"),),
         ),
@@ -1875,7 +1877,7 @@ OFFICIAL_TAGS = OfficialTags(
             applies_to=("door",),
             description="Each tile affects adjacent tiles if their operations occur at the same time.",
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
-            is_a=("tileable",),
+            implies=("tileable",),
             translations=(("zh-CN", "半可拼接"),),
             translated_descriptions=(("zh-CN", "如果相邻单元同时运行，则会相互影响。"),),
         ),

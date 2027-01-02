@@ -21,6 +21,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    ColumnElement,
     FetchedValue,
     ForeignKey,
     ForeignKeyConstraint,
@@ -35,9 +36,12 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     case,
+    func,
     literal,
     select,
     text,
+    true,
+    tuple_,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, query_expression, relationship
@@ -59,7 +63,7 @@ from squid.core.tags.domain import (
     TagValueType,
 )
 from squid.core.tags.domain.models import TagLink
-from squid.core.tags.domain.official import OfficialTag
+from squid.core.tags.domain.official import OfficialFamily, OfficialTag
 from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 
@@ -257,10 +261,11 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
         back_populates="definition", default_factory=list, lazy="raise_on_sql", repr=False
     )
 
+    # Both leave out what only holds on some build kinds, since readers see no kind beside them.
     broader_tags: Mapped[list[TagDefinition]] = relationship(
-        secondary=lambda: TagRelation.__table__,
-        primaryjoin=lambda: TagDefinition.id == TagRelation.source_tag_id,
-        secondaryjoin=lambda: (TagDefinition.id == TagRelation.target_tag_id) & (TagRelation.relation_kind == "is_a"),
+        secondary=lambda: _IMPLIED_ON_EVERY_KIND,
+        primaryjoin=lambda: TagDefinition.id == _IMPLIED_ON_EVERY_KIND.c.source_tag_id,
+        secondaryjoin=lambda: TagDefinition.id == _IMPLIED_ON_EVERY_KIND.c.target_tag_id,
         order_by=lambda: (TagDefinition.normalized_name, TagDefinition.id),
         viewonly=True,
         lazy="raise_on_sql",
@@ -268,9 +273,9 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
         repr=False,
     )
     narrower_tags: Mapped[list[TagDefinition]] = relationship(
-        secondary=lambda: TagRelation.__table__,
-        primaryjoin=lambda: TagDefinition.id == TagRelation.target_tag_id,
-        secondaryjoin=lambda: (TagDefinition.id == TagRelation.source_tag_id) & (TagRelation.relation_kind == "is_a"),
+        secondary=lambda: _IMPLIED_ON_EVERY_KIND,
+        primaryjoin=lambda: TagDefinition.id == _IMPLIED_ON_EVERY_KIND.c.target_tag_id,
+        secondaryjoin=lambda: TagDefinition.id == _IMPLIED_ON_EVERY_KIND.c.source_tag_id,
         order_by=lambda: (TagDefinition.normalized_name, TagDefinition.id),
         viewonly=True,
         lazy="raise_on_sql",
@@ -294,6 +299,10 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
     @property
     def _official(self) -> OfficialTag | None:
         return OFFICIAL_TAGS.get(self.stable_key) if self.authority == TagAuthority.OFFICIAL else None
+
+    @property
+    def family(self) -> OfficialFamily | None:
+        return None if (official := self._official) is None else official.family
 
     @property
     def label(self) -> str:
@@ -575,42 +584,62 @@ class TagAssignment(AuditTimestampsMixin, Base, kw_only=True, init=False):
                 raise ValueError(msg)
 
 
-class TagRelation(Base, kw_only=True):
-    """A semantic relationship between official restrictions."""
+class TagImplication(Base, kw_only=True):
+    """A tag that is true of every build of one kind with another tag."""
 
-    __tablename__ = "tag_relations"
+    __tablename__ = "tag_implications"
     __table_args__ = (
-        Index("tag_relations_target_idx", "target_tag_id"),
-        PrimaryKeyConstraint("source_tag_id", "relation_kind", "target_tag_id"),
-        CheckConstraint("relation_kind IN ('implies', 'incompatible', 'is_a')", name="tag_relations_kind_check"),
-        CheckConstraint("source_tag_id <> target_tag_id", name="tag_relations_distinct_check"),
+        Index("tag_implications_target_idx", "target_tag_id"),
+        PrimaryKeyConstraint("source_tag_id", "target_tag_id", "build_kind"),
+        CheckConstraint("source_tag_id <> target_tag_id", name="tag_implications_distinct_check"),
     )
 
     source_tag_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("tag_definitions.id", name="tag_relations_source_fkey", ondelete="CASCADE"),
+        ForeignKey("tag_definitions.id", name="tag_implications_source_fkey", ondelete="CASCADE"),
     )
-    relation_kind: Mapped[str] = mapped_column(Text, nullable=False)
     target_tag_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("tag_definitions.id", name="tag_relations_target_fkey", ondelete="CASCADE"),
+        ForeignKey("tag_definitions.id", name="tag_implications_target_fkey", ondelete="CASCADE"),
     )
+    build_kind: Mapped[BuildKind] = mapped_column(StrEnumText(BuildKind), nullable=False)
 
     @classmethod
-    def subtype_pairs(cls, roots: Select[int]) -> CTE:
-        """Pair each root with itself and each reachable subtype, once per pair."""
+    def met_by(cls, roots: Select[int]) -> CTE:
+        """List the tags that meet each root on each build kind: the root itself and those that imply it.
+
+        The columns are `root_id`, `build_kind` and `tag_id`.
+        """
         root = roots.subquery().c[0]
-        descendants = select(root.label("ancestor_id"), root.label("tag_id")).cte(recursive=True)
-        return descendants.union(
-            select(descendants.c.ancestor_id, cls.source_tag_id)
-            .join(cls, cls.target_tag_id == descendants.c.tag_id)
-            .where(cls.relation_kind == "is_a")
+        kinds = select(
+            func.unnest(literal(list(BuildKind), ARRAY(StrEnumText(BuildKind)))).label("build_kind")
+        ).subquery()
+        met = (
+            select(root.label("root_id"), kinds.c.build_kind, root.label("tag_id"))
+            .join(kinds, true())
+            .cte(recursive=True)
+        )
+        return met.union(
+            select(met.c.root_id, met.c.build_kind, cls.source_tag_id).join(
+                cls, (cls.target_tag_id == met.c.tag_id) & (cls.build_kind == met.c.build_kind)
+            )
         )
 
     @classmethod
-    def subtype_ids(cls, roots: Select[int]) -> Select[int]:
-        """Return the requested tags and every subtype reachable from them."""
-        return select(cls.subtype_pairs(roots).c.tag_id)
+    def meets(
+        cls, roots: Select[int], tag_id: SQLColumnExpression[int], build_kind: SQLColumnExpression[BuildKind]
+    ) -> ColumnElement[bool]:
+        """Whether `tag_id` on a build of `build_kind` is one of `roots` or implies one."""
+        met = cls.met_by(roots)
+        return tuple_(tag_id, build_kind).in_(select(met.c.tag_id, met.c.build_kind))
+
+
+_IMPLIED_ON_EVERY_KIND = (
+    select(TagImplication.source_tag_id, TagImplication.target_tag_id)
+    .group_by(TagImplication.source_tag_id, TagImplication.target_tag_id)
+    .having(func.count() == len(BuildKind))
+    .subquery("implied_on_every_kind")
+)
 
 
 class OfficialTagSync(CreatedAtMixin, Base, kw_only=True):
