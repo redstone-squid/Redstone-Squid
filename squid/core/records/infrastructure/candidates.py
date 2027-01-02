@@ -40,7 +40,7 @@ from squid.core.builds.models import (
 from squid.core.catalogue.domain import TitleTerm
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.domain import Candidate, DoorCategory, ExtenderCategory, TimingVariant
-from squid.core.records.models import RecordTagRole
+from squid.core.records.domain.models import RecordTagRole
 from squid.core.schematics.domain.flight import Flight
 from squid.core.tags.domain.official import Expansion
 from squid.core.tags.infrastructure.loading import assignment_display_options, definition_display_options

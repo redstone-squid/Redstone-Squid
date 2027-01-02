@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass
 from itertools import batched
 from operator import itemgetter
 
-from sqlalchemy import BigInteger, ColumnElement, any_, exists, func, literal, or_, select, union, update
+from sqlalchemy import BigInteger, ColumnElement, and_, any_, exists, func, literal, or_, select, union, update
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import Subquery
@@ -34,9 +34,7 @@ from squid.core.records.models import (
     RecordCategoryMembership,
     RecordInputGeneration,
     RecordRecomputeQueueItem,
-    RecordTagRole,
     RecordTitle,
-    RecordTitleTag,
     RecordVersionAlias,
 )
 from squid.core.records.models import RecordDrift as RecordDriftRow
@@ -49,7 +47,7 @@ _CATEGORY_FILTER_LIMIT = 1000
 
 @dataclass(frozen=True, slots=True)
 class _TitleWrite:
-    """A record title's wording and the restrictions its category requires."""
+    """The wording to store for one record."""
 
     criterion: RecordCriterion
     category: CategoryIdentity
@@ -57,10 +55,9 @@ class _TitleWrite:
     title: FormattedTitle
     requested: bool
 
-    def values(self, rules_revision_id: int, record_id: int) -> dict[str, object]:
+    def values(self, record_id: int) -> dict[str, object]:
         name = self.title.catalogue_name
         return {
-            "rules_revision_id": rules_revision_id,
             "record_id": record_id,
             "first_line": name.formal.first_line,
             "second_line": name.formal.second_line,
@@ -73,10 +70,6 @@ class _TitleWrite:
     @property
     def key(self) -> tuple[RecordCriterion, int]:
         return self.criterion, self.category_id
-
-    @property
-    def tags(self) -> tuple[tuple[RecordTagRole, int], ...]:
-        return tuple((RecordTagRole.RESTRICTION, tag_id) for tag_id in self.category.restriction_ids)
 
 
 class PostgresRecordPublication:
@@ -268,7 +261,6 @@ class PostgresRecordPublication:
         records = tuple(record for record in batch.records if record.category.identity not in newer)
         written = await self._write_titles(
             session,
-            rules_revision_id=batch.rules_revision_id,
             kind=batch.kind,
             writes=[
                 _TitleWrite(
@@ -301,7 +293,7 @@ class PostgresRecordPublication:
                 version_id, key, criterion = scope
                 result = published.get(scope)
                 record = computed.get(scope)
-                record_id = result[0] if result is not None else written[criterion, ids[key]].record_id
+                record_id = result[0] if result is not None else written[criterion, ids[key]]
                 old: dict[str, object] = {}
                 new: dict[str, object] = {}
                 if result is not None:
@@ -394,7 +386,6 @@ class PostgresRecordPublication:
 
     async def save_requested_category(
         self,
-        rules_revision_id: int,
         category: CategoryIdentity,
         titles: Mapping[RecordCriterion, FormattedTitle],
     ) -> dict[RecordCriterion, int]:
@@ -403,7 +394,6 @@ class PostgresRecordPublication:
         ids = await category_ids(session, category.kind, [category])
         written = await self._write_titles(
             session,
-            rules_revision_id=rules_revision_id,
             kind=category.kind,
             writes=[
                 _TitleWrite(criterion, category, ids[category], title, requested=True)
@@ -412,19 +402,21 @@ class PostgresRecordPublication:
         )
         # One record's item recomputes every criterion of its category in every scope.
         if written:
-            record_id = min(title.record_id for title in written.values())
+            record_id = min(written.values())
             await self._queue.enqueue(category.kind, RecomputeTarget.RECORD, "requested_category", record_id=record_id)
-        return {criterion: title.record_id for (criterion, _), title in written.items()}
+        return {criterion: id_ for (criterion, _), id_ in written.items()}
 
     async def _write_titles(
         self,
         session: AsyncSession,
         *,
-        rules_revision_id: int,
         kind: BuildKind,
         writes: Sequence[_TitleWrite],
-    ) -> dict[tuple[RecordCriterion, int], RecordTitle]:
-        """Persist records' wording in bulk, creating missing records and keeping explicit public requests."""
+    ) -> dict[tuple[RecordCriterion, int], int]:
+        """Overwrite records' wording in bulk, creating missing records and keeping explicit public requests.
+
+        Returns the record ID of every write.
+        """
         if not writes:
             return {}
         # Sort conflict keys consistently so concurrent lookups acquire row locks in the same order.
@@ -453,43 +445,24 @@ class PostgresRecordPublication:
         )
         record_ids = {(RecordCriterion(criterion), key): id_ for criterion, key, id_ in records}
         statement = insert(RecordTitle)
+        new = statement.excluded
+        wording = ("title", "subtitle", "inline_name", "title_parts", "title_diagnostics")
+        stored = RecordTitle.__table__.c
         statement = statement.on_conflict_do_update(
-            constraint="record_titles_identity_key",
-            set_={
-                "title": statement.excluded.title,
-                "inline_name": statement.excluded.inline_name,
-                "title_parts": statement.excluded.title_parts,
-                "subtitle": statement.excluded.subtitle,
-                "title_diagnostics": statement.excluded.title_diagnostics,
-                "requested": or_(statement.excluded.requested, RecordTitle.requested),
-            },
-        ).returning(RecordTitle)
-        written = await session.scalars(
-            statement,
-            [write.values(rules_revision_id, record_ids[write.key]) for write in ordered],
+            index_elements=[RecordTitle.record_id],
+            set_={name: new[name] for name in wording} | {"requested": or_(new.requested, stored.requested)},
+            # A full recompute names every record again, usually the same way.
+            where=or_(
+                *(stored[name].is_distinct_from(new[name]) for name in wording),
+                and_(new.requested, ~stored.requested),
+            ),
+        )
+        await session.execute(
+            statement.returning(RecordTitle.record_id),
+            [write.values(record_ids[write.key]) for write in ordered],
             execution_options={"render_nulls": True},
         )
-        by_record = {row.record_id: row for row in written}
-        by_key = {key: by_record[record_id] for key, record_id in record_ids.items() if record_id in by_record}
-        tags = {
-            (by_key[write.key].id, tag_role, tag_id): order
-            for write in ordered
-            for order, (tag_role, tag_id) in enumerate(write.tags)
-        }
-        if tags:
-            await session.execute(
-                insert(RecordTitleTag).on_conflict_do_nothing().returning(RecordTitleTag.title_id),
-                [
-                    {
-                        "title_id": title_id,
-                        "tag_role": tag_role,
-                        "tag_id": tag_id,
-                        "display_order": order,
-                    }
-                    for (title_id, tag_role, tag_id), order in sorted(tags.items())
-                ],
-            )
-        return by_key
+        return {write.key: record_ids[write.key] for write in ordered}
 
 
 def _scope_label(scope: int | None) -> str:

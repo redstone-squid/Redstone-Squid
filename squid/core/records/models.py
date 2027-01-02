@@ -1,10 +1,10 @@
 """Persist record titles, computation bookkeeping and door queries.
 
-Records and their results live in `timeline_models`. RecordTitle stores a
-record's wording under one RulesRevision, identified by the rules document hash
-and calculator/formatter versions. RecordTitleTag stores the
-restrictions a record requires. RecordCategoryMembership indexes the builds in each
-category per scope, so a build change can find the categories it used to affect.
+Records and their results live in `timeline_models`. RecordTitle stores each
+record's current wording. RulesRevision identifies the rules document hash and
+calculator/formatter versions behind a publication. RecordCategoryMembership
+indexes the builds in each category per scope, so a build change can find the
+categories it used to affect.
 
 ComputationRun logs one published batch. RecordDrift stores differences that a
 audit recompute found but no queued change explained.
@@ -32,7 +32,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
-from sqlalchemy.orm import InstrumentedAttribute, Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql.elements import SQLColumnExpression
 from whenever import Instant
 
@@ -44,7 +44,7 @@ from squid.core.persistence.queue_models import QueueColumns
 from squid.core.persistence.types import InstantUTC, StrEnumText
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
-from squid.core.records.domain.models import RELEASE_KEY, RecomputeTarget, RecordTagRole
+from squid.core.records.domain.models import RELEASE_KEY, RecomputeTarget
 from squid.core.records.domain.regions.spans import SpanShape
 from squid.core.records.timeline_models import Record
 
@@ -113,25 +113,15 @@ class RulesRevision(Base, kw_only=True):
 
 
 class RecordTitle(Base, kw_only=True):
-    """The name and tags of a record under a rules revision."""
+    """A record's current wording, overwritten whenever the record is named again."""
 
     __tablename__ = "record_titles"
-    __table_args__ = (
-        UniqueConstraint("rules_revision_id", "record_id", name="record_titles_identity_key"),
-        Index("record_titles_latest_idx", "record_id", "id"),
-        {"comment": "The wording of one record under a rules revision."},
-    )
+    __table_args__ = ({"comment": "The current wording of one record."},)
 
-    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     record_id: Mapped[int] = mapped_column(
         BigInteger,
         ForeignKey("records.id", name="record_titles_record_id_fkey", ondelete="RESTRICT"),
-        nullable=False,
-    )
-    rules_revision_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("rules_revisions.id", name="record_titles_rules_revision_id_fkey", ondelete="RESTRICT"),
-        nullable=False,
+        primary_key=True,
     )
     record: Mapped[Record] = relationship(lazy="raise_on_sql", init=False, repr=False)
 
@@ -145,21 +135,6 @@ class RecordTitle(Base, kw_only=True):
     requested: Mapped[bool] = mapped_column(
         Boolean, server_default=false(), comment="Whether someone looked the category up, so rebuilds keep ranking it."
     )
-    created_at: Mapped[Instant] = mapped_column(
-        InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now
-    )
-
-    @classmethod
-    def latest_id(cls, record_id: InstrumentedAttribute[int]):
-        """Select the latest definition of a record in the outer query."""
-        return (
-            select(cls.id)
-            .where(cls.record_id == record_id)
-            .order_by(cls.id.desc())
-            .limit(1)
-            .correlate_except(cls)
-            .scalar_subquery()
-        )
 
     @property
     def catalogue_name(self) -> CatalogueName:
@@ -228,34 +203,6 @@ class RecordTitle(Base, kw_only=True):
     @property
     def build_kind(self) -> BuildKind:
         return BuildKind(self.record.build_kind)
-
-
-class RecordTitleTag(Base, kw_only=True):
-    """A restriction the record requires, in the order its title names them."""
-
-    __tablename__ = "record_title_tags"
-    __table_args__ = (
-        # Only restrictions identify a record category; patterns and types appear in candidate tags only.
-        CheckConstraint("tag_role = 'restriction'", name="record_title_tags_kind_check"),
-        Index("record_title_tags_lookup_idx", "tag_role", "tag_id"),
-    )
-
-    title_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey(
-            "record_titles.id",
-            name="record_title_tags_title_id_fkey",
-            ondelete="CASCADE",
-        ),
-        primary_key=True,
-    )
-    tag_role: Mapped[RecordTagRole] = mapped_column(StrEnumText(RecordTagRole), primary_key=True)
-    tag_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("tag_definitions.id", name="record_title_tags_tag_id_fkey", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    display_order: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("0"))
 
 
 class RecordInputGeneration(Base, kw_only=True):

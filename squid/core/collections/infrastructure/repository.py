@@ -129,7 +129,7 @@ class PostgresCollectionRepository:
             )
             .exists()
         )
-        available_record = select(RecordTitle.id).where(RecordTitle.record_id == e.record_id).exists()
+        available_record = select(RecordTitle.record_id).where(RecordTitle.record_id == e.record_id).exists()
         named = aliased(Creator)
         available_creator = (
             select(Creator.id)

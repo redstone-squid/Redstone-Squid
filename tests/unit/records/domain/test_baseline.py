@@ -78,7 +78,6 @@ def test_chinese_titles_survive_record_storage_and_viewer_preferences() -> None:
     english = title.catalogue_name
     definition = RecordTitle(
         record_id=1,
-        rules_revision_id=1,
         requested=False,
         first_line=english.formal.first_line,
         inline_name=english.inline,

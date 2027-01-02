@@ -52,11 +52,11 @@ class PostgresRecordDiagnostics:
         )
 
     async def list_title_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordNameDiagnostic]:
-        """List the latest names of records with current results that contain formatter diagnostics."""
+        """List the names of records with current results that contain formatter diagnostics."""
         session = self._active_session()
         statement = (
             select(Record.id, Record.build_kind, RecordTitle)
-            .join(RecordTitle, RecordTitle.id == RecordTitle.latest_id(Record.id))
+            .join(RecordTitle, RecordTitle.record_id == Record.id)
             .where(
                 exists().where(TimelineCurrent.record_id == Record.id),
                 RecordTitle.title_diagnostics != [],
@@ -101,7 +101,7 @@ class PostgresRecordDiagnostics:
         page = await order.page(
             self._active_session(),
             select(RecordDriftRow, RecordTitle).outerjoin(
-                RecordTitle, RecordTitle.id == RecordTitle.latest_id(RecordDriftRow.record_id)
+                RecordTitle, RecordTitle.record_id == RecordDriftRow.record_id
             ),
             selector,
             page_size=page_size,

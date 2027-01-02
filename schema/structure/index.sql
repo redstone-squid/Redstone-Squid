@@ -218,9 +218,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/record_timeline_publications_id_seq.sql
 \ir public/TABLES/record_timeline_published_outcomes.sql
 \ir public/SEQUENCES/record_timeline_published_outcomes_id_seq.sql
-\ir public/TABLES/record_title_tags.sql
 \ir public/TABLES/record_titles.sql
-\ir public/SEQUENCES/record_titles_id_seq.sql
 \ir public/TABLES/record_version_aliases.sql
 \ir public/TABLES/records.sql
 \ir public/SEQUENCES/records_id_seq.sql

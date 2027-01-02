@@ -48,7 +48,7 @@ def _ranking_version(kind: BuildKind) -> str:
 
 
 _TAGS_DIGESTS = {kind: OFFICIAL_TAGS.record_digest(kind) for kind in RECORD_KINDS}
-"""Kept apart from the rules revision, since each revision keeps its own copy of every record title."""
+"""Kept apart from the rules revision, so a tag edit recomputes only the kinds it applies to."""
 
 
 class PostgresRecordSettings:

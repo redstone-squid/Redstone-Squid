@@ -348,18 +348,8 @@ class PostgresRecordQueries:
         record_id = TimelineCurrent.record_id
         match sort:
             case RecordListSort.CATALOGUE | RecordListSort.TITLE:
-                # Look up the latest wording directly. Repeating the filtered listing inside
-                # an aggregate can make PostgreSQL rescan it for every matching record.
-                latest = (
-                    select(RecordTitle.inline_name)
-                    .where(RecordTitle.record_id == record_id)
-                    .order_by(RecordTitle.id.desc())
-                    .limit(1)
-                    .correlate(TimelineCurrent)
-                    .lateral()
-                )
-                listing = listing.outerjoin(latest, true())
-                name = func.lower(latest.c.inline_name, type_=String)
+                listing = listing.outerjoin(RecordTitle, RecordTitle.record_id == record_id)
+                name = func.lower(RecordTitle.inline_name, type_=String)
                 key = name
                 if sort is RecordListSort.CATALOGUE:
                     # Locale rules make sorting the whole catalogue about twice as slow.

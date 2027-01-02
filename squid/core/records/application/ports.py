@@ -214,7 +214,6 @@ class RecordPublicationRepository(Protocol):
 
     async def save_requested_category(
         self,
-        rules_revision_id: int,
         category: CategoryIdentity,
         titles: Mapping[RecordCriterion, FormattedTitle],
     ) -> Mapping[RecordCriterion, int]:

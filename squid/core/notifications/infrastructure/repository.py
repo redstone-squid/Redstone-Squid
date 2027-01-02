@@ -433,24 +433,12 @@ class PostgresNotificationRepository:
         return tuple(row for row in rows)
 
     async def subscription_labels(self, subscription_ids: Sequence[int]) -> Mapping[int, tuple[str, Edition | None]]:
-        """Name creator follows by a public alias and record follows by the latest record title.
+        """Name creator follows by a public alias and record follows by the record's title.
 
         Each label comes with the record's edition, or None for a creator.
         """
         if not subscription_ids:
             return {}
-        latest = (
-            select(
-                RecordTitle.record_id,
-                RecordTitle.inline_name.label("title"),
-                RecordTitle.title_parts,
-                Record.edition,
-            )
-            .join(Record, Record.id == RecordTitle.record_id)
-            .distinct(RecordTitle.record_id)
-            .order_by(RecordTitle.record_id, RecordTitle.id.desc())
-            .subquery()
-        )
         credits = attributed_credits()
         ids = creator_public_ids()
         aliases = (
@@ -461,14 +449,12 @@ class PostgresNotificationRepository:
             .group_by(ids.c.public_id)
             .subquery()
         )
-        label = func.coalesce(latest.c.title, aliases.c.name)
+        label = func.coalesce(RecordTitle.inline_name, aliases.c.name)
         rows = await self._active_session().execute(
-            select(NotificationSubscription.id, label, latest.c.title_parts, latest.c.edition, Version.label)
+            select(NotificationSubscription.id, label, RecordTitle.title_parts, Record.edition, Version.label)
             .outerjoin(Version, cast(Version.id, String) == NotificationSubscription.record_scope)
-            .outerjoin(
-                latest,
-                latest.c.record_id == NotificationSubscription.record_id,
-            )
+            .outerjoin(Record, Record.id == NotificationSubscription.record_id)
+            .outerjoin(RecordTitle, RecordTitle.record_id == Record.id)
             .outerjoin(
                 aliases,
                 aliases.c.public_id == NotificationSubscription.creator_id,
@@ -1160,7 +1146,7 @@ class PostgresNotificationRepository:
         rows = await session.execute(
             select(Record, RecordTitle, RecordCategory)
             .join(RecordCategory, RecordCategory.id == Record.category_id)
-            .join(RecordTitle, RecordTitle.id == RecordTitle.latest_id(Record.id))
+            .join(RecordTitle, RecordTitle.record_id == Record.id)
             .where(Record.id.in_(record_ids))
         )
         facts: dict[int, _RecordGain] = {}

@@ -385,12 +385,12 @@ def _names(records: Mapping[int, tuple[Record, RecordTitle]]) -> dict[int, Catal
 async def titled_records(
     session: AsyncSession, record_ids: Collection[int], *, require_all: bool = False
 ) -> dict[int, tuple[Record, RecordTitle]]:
-    """Return each record with its latest wording."""
+    """Return each record with its wording."""
     if not record_ids:
         return {}
     rows = await session.execute(
         select(Record, RecordTitle)
-        .join(RecordTitle, RecordTitle.id == RecordTitle.latest_id(Record.id))
+        .join(RecordTitle, RecordTitle.record_id == Record.id)
         .where(Record.id.in_(record_ids))
         .options(joinedload(Record.category))
     )

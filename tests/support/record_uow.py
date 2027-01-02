@@ -131,11 +131,9 @@ class FakeRuns:
 
     async def save_requested_category(
         self,
-        rules_revision_id: int,
         category: CategoryIdentity,
         titles: Mapping[RecordCriterion, FormattedTitle],
     ) -> Mapping[RecordCriterion, int]:
-        assert rules_revision_id == 7
         self.requested.setdefault(category.kind, []).append(category)
         self.requested_titles[category] = dict(titles)
         return {criterion: id_ for id_, criterion in enumerate(titles, 1)}

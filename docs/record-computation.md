@@ -5,7 +5,7 @@ category** defines which builds qualify by edition, kind, size, orientation,
 pattern, and restrictions. For example, Java 3×3 seamless doors form a category.
 A **criterion** says how to compare those builds, such as smallest or fastest.
 A **record** pairs one category with one criterion and has a
-stable public ID. Its wording lives in `record_titles`, one row per rules revision.
+stable public ID. Its wording lives in `record_titles`, one row per record.
 
 A **size series** is the categories that differ only in door size or extender
 length. The website shows one criterion's records by series, or every criterion
@@ -154,8 +154,8 @@ answer different questions:
 
 Each build kind has its own active combination. When a release changes it, the worker
 queues a full rebuild of that kind only. Edits to official tags do the same for the kinds they
-apply to, compared through `record_input_generations.tags_digest`. They keep the rules revision,
-since each revision stores its own copy of every title. A build edit advances the input generation under
+apply to, compared through `record_input_generations.tags_digest`, and keep the rules revision. A new
+name overwrites the old one. A build edit advances the input generation under
 the same rules revision.
 
 ## Publication

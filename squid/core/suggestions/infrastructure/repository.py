@@ -502,11 +502,8 @@ class PostgresSuggestionRepository:
         return [value for value in (await session.scalars(statement)).all() if value is not None]
 
     async def record_titles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]:
-        """Return record IDs with the newest title's readable record.
-
-        Titles without a title are omitted.
-        """
-        statement = select(Record.id, RecordTitle).join(RecordTitle, RecordTitle.id == RecordTitle.latest_id(Record.id))
+        """Return the IDs and names of matching records, omitting records without a title."""
+        statement = select(Record.id, RecordTitle).join(RecordTitle, RecordTitle.record_id == Record.id)
         terms = query.strip()
         if terms:
             condition = RecordTitle.inline_name.icontains(terms, autoescape=True)
