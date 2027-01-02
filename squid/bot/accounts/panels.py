@@ -97,7 +97,7 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
             return (self._profile_editor,)
         profile = self.editor.profile
         media = own_profile_avatar(profile, self.editor.account.identities)
-        fields = own_profile_fields(profile)
+        fields = own_profile_fields(profile, self.editor.saved.latest_value.links)
         empty = not (profile.display_name or profile.bio or fields)
         return (
             ui.section(
@@ -156,6 +156,7 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
     async def _edit(self, event: PressEvent) -> None:
         self._profile_editor = ProfileEditor(
             self.editor.profile,
+            self.editor.saved.latest_value.links,
             save=self.editor.bind(PROFILE_EDIT).writer(
                 ProfileValues.patch, tr(t"account-history-profile = Edit profile")
             ),

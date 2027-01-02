@@ -3,20 +3,20 @@
 from collections.abc import Sequence
 from typing import Protocol
 
-from squid.core.accounts.application.presentation import claimant_label
-from squid.core.accounts.models import AliasClaim
-from squid.core.permissions.domain.catalogue import ACCOUNT_CLAIM_LIST, ACCOUNT_PROFILE_MODERATE, PERM_SUBJECT_INSPECT
+from squid.core.creators.domain.names import CreditedNameCount
+from squid.core.i18n import localization_for, negotiate_locale, tr
+from squid.core.permissions.domain.catalogue import ACCOUNT_PROFILE_MODERATE, PERM_SUBJECT_INSPECT
 from squid.core.suggestions.application import Candidate
-from squid.core.suggestions.application.queries import SuggestionRepository
+from squid.core.suggestions.application.queries import PersonEntry, SuggestionRepository
 from squid.core.suggestions.application.registry import SuggestionSource
 from squid.core.suggestions.domain import (
     MAX_QUERY_SUGGESTIONS,
     Suggestion,
     SuggestionRequest,
     SuggestionResult,
-    ValueType,
     Visibility,
 )
+from squid_i18n import localization_scope
 
 
 class CreatorReader(Protocol):
@@ -47,29 +47,68 @@ class AccountProvider:
         )
 
 
-class CreatorProfileReader(Protocol):
-    """Read public creator identifiers."""
-
-    async def creator_profiles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]: ...
-
-
 class RecordTitleReader(Protocol):
     """Read record title identifiers."""
 
     async def record_titles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]: ...
 
 
-class CreatorProfileProvider:
-    """Suggest creators by name, ranked by the database, while submitting their public UUID."""
+def _known_as(person: PersonEntry) -> str | None:
+    """Where else to find somebody and how much they built, which tells apart people who share a name."""
+    places = [handle.value for handle in person.handles if handle.value != person.name][:2]
+    return " · ".join([*places, *([_builds(person.build_count)] if person.build_count else [])]) or None
 
-    def __init__(self, reader: CreatorProfileReader) -> None:
+
+def _builds(count: int) -> str:
+    return tr(
+        t"""
+        suggestions-person-builds = {{ $count ->
+            [one] {count} build
+           *[other] {count} builds
+        }}
+        """
+    ).resolve()
+
+
+class PeopleProvider:
+    """Suggest creators by name, address or platform ID, ranked by the database, submitting their public ID.
+
+    With `names`, also suggest credited names that belong to nobody yet, which submit as written.
+    """
+
+    def __init__(self, reader: SuggestionRepository, *, names: bool = False) -> None:
         self._reader = reader
+        self._names = names
 
     async def suggest(self, request: SuggestionRequest) -> SuggestionResult:
-        profiles = await self._reader.creator_profiles(request.query, limit=request.limit or MAX_QUERY_SUGGESTIONS)
-        return SuggestionResult(
-            items=tuple(Suggestion(value=creator_id, label=name, kind="creator") for creator_id, name in profiles)
-        )
+        limit = request.limit or MAX_QUERY_SUGGESTIONS
+        people = await self._reader.creator_profiles(request.query, limit=limit)
+        names: Sequence[CreditedNameCount] = ()
+        if self._names and request.query.strip() and len(people) < limit:
+            names = await self._reader.unattributed_names(request.query, limit=limit - len(people))
+        with localization_scope(localization_for(negotiate_locale(request.locale))):
+            return SuggestionResult(
+                items=(
+                    *(
+                        Suggestion(
+                            value=str(person.public_id),
+                            label=person.name,
+                            description=_known_as(person),
+                            kind="creator",
+                        )
+                        for person in people
+                    ),
+                    *(
+                        Suggestion(
+                            value=name.name,
+                            label=name.name,
+                            description=_builds(name.build_count),
+                            kind="credited_name",
+                        )
+                        for name in names
+                    ),
+                )
+            )
 
 
 class RecordTitleProvider:
@@ -91,33 +130,6 @@ class RecordTitleProvider:
         )
 
 
-class PendingAliasClaims(Protocol):
-    """Read creator credit claims awaiting staff review."""
-
-    async def pending_alias_claims(self, *, with_claimants: bool = False) -> Sequence[AliasClaim]: ...
-
-
-class AliasClaimProvider:
-    """Suggest the creator credit claims a reviewer can act on."""
-
-    def __init__(self, accounts: PendingAliasClaims) -> None:
-        self._accounts = accounts
-
-    async def candidates(self, request: SuggestionRequest) -> tuple[Candidate, ...]:
-        # Uncached for the same reason as pending tags: a reviewer works down this list, and a
-        # claim they just resolved must stop being offered.
-        return tuple(
-            Candidate.create(
-                str(claim.id),
-                label=f"#{claim.id} · {claim.alias_name}",
-                description=claimant_label(claim),
-                kind="claim",
-                terms=(claim.alias_name, str(claim.id)),
-            )
-            for claim in await self._accounts.pending_alias_claims(with_claimants=True)
-        )
-
-
 class CreatorProvider:
     """Suggest creator names already credited on a build."""
 
@@ -129,7 +141,7 @@ class CreatorProvider:
         return tuple(Candidate.create(name, kind="creator") for name in creators)
 
 
-def record_sources(repository: SuggestionRepository, accounts: PendingAliasClaims) -> tuple[SuggestionSource, ...]:
+def record_sources(repository: SuggestionRepository) -> tuple[SuggestionSource, ...]:
     return (
         SuggestionSource(
             id="accounts",
@@ -146,20 +158,17 @@ def record_sources(repository: SuggestionRepository, accounts: PendingAliasClaim
         ),
         SuggestionSource(
             id="creator_profiles",
-            provider=CreatorProfileProvider(repository),
+            provider=PeopleProvider(repository),
+            kind_label="creator",
+        ),
+        SuggestionSource(
+            id="people",
+            provider=PeopleProvider(repository, names=True),
             kind_label="creator",
         ),
         SuggestionSource(
             id="record_titles",
             provider=RecordTitleProvider(repository),
             kind_label="record_title",
-        ),
-        SuggestionSource(
-            id="alias_claims_pending",
-            provider=AliasClaimProvider(accounts),
-            visibility=Visibility.REQUIRES_NODE,
-            required_nodes=(ACCOUNT_CLAIM_LIST.name,),
-            value_type=ValueType.INTEGER,
-            kind_label="claim",
         ),
     )

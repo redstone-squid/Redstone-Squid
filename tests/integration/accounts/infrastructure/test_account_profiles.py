@@ -139,12 +139,12 @@ class TestProfileWrites:
         assert cleared.display_name is None
         assert cleared.bio is None
         assert cleared.pronouns is None
-        assert cleared.links == ()
         assert not cleared.hidden
         assert cleared.avatar_identity_id is None
         loaded = await transact(repository, lambda uow: uow.accounts.get_profile(account.id))
         assert loaded is not None
-        assert (loaded.display_name, loaded.bio, loaded.links, loaded.hidden) == (None, None, (), False)
+        assert await transact(repository, lambda uow: uow.creators.handles(loaded.id)) == ()
+        assert (loaded.display_name, loaded.bio, loaded.hidden) == (None, None, False)
         assert loaded.updated_at == cleared.updated_at.round("microsecond", mode="floor")
 
 
@@ -280,7 +280,7 @@ class TestIdentityVisibilityAndUnlink:
         assert reloaded is not None
         (remaining,) = reloaded.identities
         assert remaining.id is not None
-        owners = await transact(repository, lambda uow: uow.accounts.credit_owners(credit.build_id))
+        owners = await transact(repository, lambda uow: uow.creators.credit_owners(credit.build_id))
         assert owners == {0: account.public_account_id}
 
         await transact(

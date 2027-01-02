@@ -3,7 +3,7 @@ import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
 import { nominatedCredits, type SubmissionFailure } from "@/features/submissions/status";
 import {
-  accountPublicGet,
+  creatorGet,
   submissionsConverse,
   submissionsDecide,
   submissionsGet,
@@ -79,7 +79,7 @@ export async function loadSubmission(
     Promise.all(
       nominatedCredits(detail.changes ?? []).map(async ({ name, accountId }) => ({
         credit: name,
-        account: await load(accountPublicGet({ client, path: { account_id: accountId } })),
+        account: await load(creatorGet({ client, path: { creator_id: accountId } })),
       })),
     ),
   ]);

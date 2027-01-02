@@ -350,7 +350,7 @@ account-builds-submitter = Submitted
 
 account-claim-help = If your builds are credited to another name you used, submit a claim. Staff review it before adding the credit to your account.
 
-account-claim-pending-review = Claim #{ $claim_id } for **{ $alias_name }** is awaiting staff approval.
+account-claim-pending = Claim #{ $claim_id } for **{ $name }** is awaiting staff approval.
 
 account-credits-heading = Credited names
 
@@ -526,7 +526,7 @@ account-workspace-refresh-member-identity = Refresh member identity
 
 account-workspace-refresh-minecraft = Refresh Minecraft
 
-account-workspace-review-claims = Review claims
+account-workspace-review-people = Review people
 
 account-workspace-review-privacy-notice = Create account
 
@@ -534,25 +534,13 @@ account-workspace-set-up-profile = Set up your account
 
 accounts-account-already-linked = Your account is already linked to a different Minecraft account.
 
-accounts-application-presentation-creator = creator { $creator_id }
-
-accounts-application-presentation-discord-user = Discord user { $discord_id }
-
 accounts-bedrock-xuids-unsigned = Bedrock XUIDs must be unsigned 64-bit integers, got { $subject }.
 
 accounts-check-uuid-try-again = Check the UUID and try again.
 
-accounts-creator-already-credited = A **{ $name }** credit already belongs to **{ $holder_name }**.
-
-accounts-creator-name-already-claimed = Build credit already assigned
-
 accounts-creator-name-check = Check the spelling against the creator list on a build you worked on.
 
-accounts-creator-name-claimed = A selected build credit already belongs to another account.
-
 accounts-creator-name-not-found = Creator name not found
-
-accounts-credit-confirm-reassign = Confirm the reassignment to move the credit to the claimant.
 
 accounts-deletion-blocked = Your account has submissions under review or votes still open.
 
@@ -577,8 +565,6 @@ accounts-domain-profiles-pronouns = Pronouns
 accounts-errors-account-already-linked = Account already linked
 
 accounts-errors-account-not-found = Account not found.
-
-accounts-errors-claim-not-found = Claim not found
 
 accounts-errors-deletion-blocked = Account deletion blocked
 
@@ -652,8 +638,6 @@ accounts-minecraft-account-service = The Minecraft account service is temporaril
 
 accounts-no-minecraft-account-linked = No Minecraft account linked
 
-accounts-no-pending-claim-matches-id = No pending claim matches that ID.
-
 accounts-privacy-notice-outdated = Privacy notice out of date
 
 accounts-privacy-notice-refresh = Re-read the current privacy notice, then accept it again.
@@ -673,8 +657,6 @@ accounts-recent-sign-in-required = Sign in again to confirm it is you before cha
 accounts-retry-soon = Try again in a few minutes.
 
 accounts-sign-in-again-then-retry = Sign out, sign in again, then retry.
-
-accounts-unidentified-account-internal = unidentified account (internal ID { $account_id })
 
 accounts-unlink-before-link = Unlink the current account before linking a new one.
 
@@ -770,10 +752,6 @@ attachment-review-unavailable = This build is unavailable for attachment review.
 
 auth-key-pepper-required = API key pepper must not be empty.
 
-bot-claims-view-value =
-    { "*" }*{ $heading }**
-    { $detail }
-
 bot-consent-value =
     { "*" }*{ $username }**
     `{ $uuid }`
@@ -824,7 +802,9 @@ bot-profile-render-creator-credit = Creator credit
 
 bot-profile-render-discord = Discord
 
-bot-profile-render-linked-accounts = Linked accounts
+bot-profile-render-elsewhere = Elsewhere
+
+bot-profile-render-github = GitHub
 
 bot-profile-render-links = Links
 
@@ -837,6 +817,10 @@ bot-profile-render-pronouns = Pronouns
 bot-profile-render-value = { $provider } — { $name }
 
 bot-profile-render-value-2 = { $provider } — { $subject }
+
+bot-profile-render-website = Website
+
+bot-profile-render-youtube = YouTube
 
 bot-rate-limited = Too many requests. Try again in { $wait } seconds.
 
@@ -2006,32 +1990,6 @@ catalogue-title-token-blank = A title token cannot be blank.
 
 catalogue-title-wide = { $number } wide
 
-claims-closed-uncredited = Closed { $claimant }'s claim on **{ $name }** without crediting it.
-
-claims-reassign-note = Reassigning moves the selected credits from them to the claimant.
-
-claims-reassign-title = Reassign credits
-
-claims-resolve-forbidden = You are no longer allowed to resolve creator claims.
-
-claims-review-empty = No creator credit claims are awaiting review.
-
-claims-review-heading = Creator credit claims awaiting review
-
-claims-review-history = Claim history
-
-claims-view-approve = Approve
-
-claims-view-claim = Claim #{ $claim_id } — { $name }
-
-claims-view-credited-to = Approved the selected **{ $name }** credits for { $claimant }.
-
-claims-view-opened = { $claimant } — opened { $age }
-
-claims-view-reject = Reject
-
-claims-view-take-the-name = Reassign credits
-
 cli-auth-account-approve-cli = This account cannot approve the CLI enrollment.
 
 cli-auth-cli-authorization-limits = CLI authorization limits must be positive.
@@ -2518,7 +2476,61 @@ creator-page-builds = Builds
 
 creator-page-fallback-name = Creator
 
+creator-page-unclaimed = No account here.
+
 creator-portfolio = Portfolio
+
+creators-already-same = These already lead to the same person.
+
+creators-both-claimed = Both have accounts. The owner can merge them in account settings.
+
+creators-claimed = Only this person can change their page.
+
+creators-credit-owned = A selected { $name } credit belongs to someone else. Confirm to move it.
+
+creators-credit-owned-by = A selected { $name } credit belongs to { $holder }. Confirm to move it.
+
+creators-credits-changed = The selected credits changed since this was suggested.
+
+creators-empty-suggestion = Say what should change.
+
+creators-field-name = Name
+
+creators-field-source = How you know
+
+creators-handle-discord-id = This Discord ID identifies no one.
+
+creators-handle-platform = Choose which platform this is from.
+
+creators-handle-removed = This account or link cannot be added.
+
+creators-handle-taken = { $value } already belongs to { $holder }. Merge the two pages instead.
+
+creators-handle-username = This is not a valid username there.
+
+creators-handle-uuid = This is not a Minecraft UUID.
+
+creators-merge-alone = Suggest a merge on its own.
+
+creators-new-name-required = A new person needs a name.
+
+creators-not-found = Creator not found.
+
+creators-not-found-title = Creator not found
+
+creators-nothing-changes = This is already what the page says.
+
+creators-owner-answer-pending = The owner can answer until { $date }.
+
+creators-select-credits = Select credits from this suggestion.
+
+creators-source-required = Say how you know.
+
+creators-suggestion-not-found = This suggestion is gone or already settled.
+
+creators-too-many-handles = Suggest at most 10 accounts or links at once.
+
+creators-too-many-suggestions = You have too many suggestions in review.
 
 credit-profiles = Creators credited under this name
 
@@ -3856,10 +3868,6 @@ notifications-case-reply-submitter = The submitter wrote about { $build }.
 
 notifications-channel-preferences = Open your inbox, follows, and delivery preferences
 
-notifications-claim-approved = Credit claim for { $name } · { $approved } of { $total } approved
-
-notifications-claim-rejected = Credit claim for { $name } was declined.
-
 notifications-confirmed-summary = Approved: { $build }
 
 notifications-creator-summary = New build by a creator you follow: { $build }
@@ -3976,6 +3984,10 @@ notifications-review-summary = Awaiting review: { $build }
 
 notifications-saved-search = Saved search
 
+notifications-suggestion-approved = Your suggestion about { $name } · { $approved } of { $total } approved
+
+notifications-suggestion-rejected = Your suggestion about { $name } was declined.
+
 notifications-summary = { $unread } unread · { $following } follows
 
 notifications-tab-delivery = Delivery
@@ -4001,6 +4013,54 @@ open-drafts = Your drafts
 open-server-settings = Server settings
 
 open-settings = Your settings
+
+people-approve = Approve
+
+people-approve-staff = Approve, show accounts only to staff
+
+people-approved = Approved { $approved } of { $total } changes for **{ $name }**.
+
+people-evidence = Their linked accounts
+
+people-handle-match = { $owner } also has this
+
+people-merge = Same person as
+
+people-name = Name
+
+people-owner-answer = Waiting for the page's owner until
+
+people-reassign = Reassign credits
+
+people-reassign-note = The selected credits move to this person.
+
+people-reassign-title = Reassign credits
+
+people-reject = Reject
+
+people-rejected = Rejected the suggestion about **{ $name }**.
+
+people-remove = Remove
+
+people-review-empty = Nothing to review.
+
+people-review-forbidden = You can no longer review these.
+
+people-review-heading = Suggestions about creators
+
+people-review-history = Past decisions
+
+people-source = How they know
+
+people-suggested = { $author } — suggested { $age }
+
+people-suggestion = #{ $suggestion_id } — { $name }
+
+people-suggestion-entry =
+    { "*" }*{ $heading }**
+    { $detail }
+
+people-unnamed = Unnamed page
 
 permission-add-reactions = Add Reactions
 
@@ -4050,7 +4110,7 @@ permissions-action-requirement = This action requires { $node }, but { $detail }
 
 permissions-add-alias-restriction = Add an alias for a restriction.
 
-permissions-approve-creator-alias = Approve a creator alias claim.
+permissions-approve-creator-suggestion = Edit unclaimed creators and approve suggestions about them.
 
 permissions-approve-pending-build = Approve pending build submissions.
 
@@ -4136,7 +4196,7 @@ permissions-inspect-record-gaps = Inspect record gaps, lookups and title issues.
 
 permissions-invalid-permission-pattern = Invalid permission pattern
 
-permissions-list-pending-creator = List pending creator alias claims.
+permissions-list-creator-suggestions = List pending suggestions about creators.
 
 permissions-list-pending-tag = List pending tag proposals.
 
@@ -4170,7 +4230,7 @@ permissions-recount-starboard-reactions = Recount a starboard's reactions.
 
 permissions-register-minecraft-version = Register a new Minecraft version.
 
-permissions-reject-creator-alias = Reject a creator alias claim.
+permissions-reject-creator-suggestion = Reject suggestions about creators.
 
 permissions-reject-pending-build = Reject pending build submissions.
 
@@ -5074,8 +5134,6 @@ review-new-build = New build
 
 review-open-edit = Review on web
 
-review-tab-claims = Credit claims
-
 review-tab-cleanup = Cleanup
 
 review-tab-files = Files
@@ -5083,6 +5141,8 @@ review-tab-files = Files
 review-tab-member-reports = Member reports
 
 review-tab-names = One-off tags
+
+review-tab-people = People
 
 review-tab-questions = Questions
 
@@ -6178,6 +6238,12 @@ suggestions-enumerated = { $source_id } cannot be enumerated
 suggestions-invalid-suggestion-source = invalid suggestion source id: { $source_id }
 
 suggestions-no-such-suggestion = No such suggestion source.
+
+suggestions-person-builds =
+    { $count ->
+        [one] { $count } build
+       *[other] { $count } builds
+    }
 
 suggestions-required-node-set = { $source_id }: required_node must be set exactly when visibility is requires_node
 

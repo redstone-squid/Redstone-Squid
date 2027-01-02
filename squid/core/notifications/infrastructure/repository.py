@@ -30,7 +30,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.accounts.models import Account, AccountIdentity, AliasClaim
+from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build
@@ -38,9 +38,11 @@ from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, St
 from squid.core.conversations.domain import EntryKind, EventKind, Subject
 from squid.core.conversations.infrastructure import PostgresConversations
 from squid.core.conversations.models import ConversationEntry
-from squid.core.creators.infrastructure.attribution import attributed_credits, credit_creators
+from squid.core.creators.domain.suggestions import SuggestionResolved
+from squid.core.creators.infrastructure.attribution import attributed_credits, creator_public_ids, credit_creators
 from squid.core.creators.infrastructure.names import account_names
-from squid.core.creators.models import CreditedNameEntry
+from squid.core.creators.infrastructure.repository import PostgresCreatorRepository
+from squid.core.creators.models import CreatorSuggestion
 from squid.core.events.models import DomainEvent
 from squid.core.notifications.domain import (
     ALL_INBOX_ITEMS,
@@ -53,6 +55,7 @@ from squid.core.notifications.domain import (
     NotificationSource,
     NotifiedBuild,
     NotifiedEntry,
+    NotifiedSuggestion,
     PendingNotificationDelivery,
     RecordSubscriptionFilter,
     SubscriptionKind,
@@ -390,9 +393,11 @@ class PostgresNotificationRepository:
             return True
         if target.creator_id is not None:
             credits = attributed_credits()
+            ids = creator_public_ids()
             statement = select(
                 exists().where(
-                    credits.c.public_id == target.creator_id,
+                    ids.c.public_id == target.creator_id,
+                    credits.c.creator_id == ids.c.creator_id,
                     Build.id == credits.c.build_id,
                     Build.submission_status == BuildStatus.APPROVED,
                 )
@@ -447,11 +452,13 @@ class PostgresNotificationRepository:
             .subquery()
         )
         credits = attributed_credits()
+        ids = creator_public_ids()
         aliases = (
-            select(credits.c.public_id, func.min(credits.c.name).label("name"))
+            select(ids.c.public_id, func.min(credits.c.name).label("name"))
+            .join(credits, credits.c.creator_id == ids.c.creator_id)
             .join(Build, Build.id == credits.c.build_id)
             .where(Build.submission_status == BuildStatus.APPROVED)
-            .group_by(credits.c.public_id)
+            .group_by(ids.c.public_id)
             .subquery()
         )
         label = func.coalesce(latest.c.title, aliases.c.name)
@@ -541,33 +548,30 @@ class PostgresNotificationRepository:
             await self._materialize_transition(session, event)
         elif event.event_type == "record_run.published":
             await self._materialize_record_changes(session, event)
-        elif event.event_type == "credit_claim.resolved":
-            row = (
-                await session.execute(
-                    select(AliasClaim, CreditedNameEntry.name)
-                    .join(CreditedNameEntry, CreditedNameEntry.id == AliasClaim.name_id)
-                    .where(AliasClaim.id == event.aggregate_id, AliasClaim.resolved_at.is_not(None))
+        elif event.event_type == SuggestionResolved.event_type:
+            suggestion = await session.get(CreatorSuggestion, event.aggregate_id)
+            # Staff who settle their own suggestion already know.
+            if (
+                suggestion is not None
+                and (author := suggestion.suggested_by_account_id) is not None
+                and author != suggestion.resolved_by_account_id
+            ):
+                (review,) = await PostgresCreatorRepository(self._active_session, pepper="").review(
+                    [suggestion], private=False
                 )
-            ).one_or_none()
-            if row:
-                claim, name = row
-                kind = NotificationKind.CLAIM_RESOLVED
+                kind = NotificationKind.SUGGESTION_RESOLVED
+                outcome = NotifiedSuggestion(
+                    suggestion.id, review.subject or "", suggestion.approved_parts, suggestion.parts
+                )
                 await self._insert_candidates(
                     session,
                     event=event,
                     candidates=(
                         NotificationCandidate(
-                            account_id=claim.account_id,
+                            account_id=author,
                             kind=kind,
-                            source_key=NotificationSource(event.id, kind).key_for(claim.account_id),
-                            payload={
-                                "claim": {
-                                    "id": claim.id,
-                                    "name": name,
-                                    "approved": len(claim.approved_credit_ids),
-                                    "total": len(claim.selected_credits),
-                                }
-                            },
+                            source_key=NotificationSource(event.id, kind).key_for(author),
+                            payload={"suggestion": asdict(outcome)},
                         ),
                     ),
                 )
@@ -1343,12 +1347,11 @@ class PostgresNotificationRepository:
 
     @staticmethod
     async def _creator_public_ids(session: AsyncSession, build_id: int) -> Sequence[UUID]:
+        """Every address of the build's public creators, so that following a page survives its merge."""
         credits = attributed_credits()
-        return tuple(
-            (
-                await session.execute(select(credits.c.public_id).where(credits.c.build_id == build_id).distinct())
-            ).scalars()
-        )
+        ids = creator_public_ids()
+        query = select(ids.c.public_id).join(credits, credits.c.creator_id == ids.c.creator_id)
+        return tuple(await session.scalars(query.where(credits.c.build_id == build_id).distinct()))
 
     @staticmethod
     async def _record_gain_recipients(
@@ -1366,11 +1369,12 @@ class PostgresNotificationRepository:
         if not build_ids:
             return recipients
         credits = credit_creators()
+        ids = creator_public_ids()
         builds_by_creator: dict[UUID, set[int]] = defaultdict(set)
         for build_id, account_id, public_id, published in await session.execute(
-            select(credits.c.build_id, credits.c.account_id, credits.c.public_id, credits.c.published).where(
-                credits.c.build_id.in_(build_ids)
-            )
+            select(credits.c.build_id, credits.c.account_id, ids.c.public_id, credits.c.published)
+            .join(ids, ids.c.creator_id == credits.c.creator_id)
+            .where(credits.c.build_id.in_(build_ids))
         ):
             if account_id is not None:
                 recipients[build_id][account_id] = None

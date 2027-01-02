@@ -24,6 +24,7 @@ from squid.core.builds.models import Build, Door
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.collections.listing_filters import BuildsFilter
 from squid.core.collections.saved_filters import SavedFilterDetail
+from squid.core.creators.application.services import CreatorService
 from squid.core.pagination import Page, PageAnchor
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_APPROVE,
@@ -96,7 +97,7 @@ def _screen(
     record_tools: RecordsScreen | None = None,
     submitter_account_id: int | None = None,
     credits: list[Credit] | None = None,
-    accounts: AccountService | None = None,
+    creators: CreatorService | None = None,
     search: SearchService | None = None,
     saved_filters: Sequence[SavedFilterDetail] = (),
     positions: CataloguePositions | None = None,
@@ -135,7 +136,8 @@ def _screen(
             search=search or default_search,
             schematics=schematics,
             public_records=records,
-            accounts=accounts or AsyncMock(spec=AccountService),
+            accounts=AsyncMock(spec=AccountService),
+            creators=creators or AsyncMock(spec=CreatorService),
             catalogue_positions=positions or AsyncMock(spec=CataloguePositions),
         )
     )
@@ -165,9 +167,9 @@ async def test_public_detail_rechecks_visibility_before_rendering() -> None:
 
 @pytest.mark.parametrize("records", [False, True], ids=["build", "record"])
 async def test_search_opens_full_build_and_preserves_results(records: bool, monkeypatch: pytest.MonkeyPatch) -> None:
-    accounts = AsyncMock(spec=AccountService)
-    accounts.get_public_profile.return_value.name = "Alice"
-    screen = _screen(initial_id=None, initial_records=records, schematics_available=True, accounts=accounts)
+    creators = AsyncMock(spec=CreatorService)
+    creators.get_public_profile.return_value.name = "Alice"
+    screen = _screen(initial_id=None, initial_records=records, schematics_available=True, creators=creators)
     hit = (
         RecordSearchHit("record:10", catalogue_name("Fastest door", "Java"), 7, "Door", RecordCriterion.FASTEST)
         if records

@@ -13,7 +13,6 @@ from whenever import Instant
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import (
     PRIVACY_NOTICE_VERSION,
-    ClaimStatus,
     IdentityProvider,
     PrivacyNoticeReceipt,
 )
@@ -25,10 +24,9 @@ from squid.core.accounts.models import (
     VerificationCode,
 )
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
-from squid.core.builds.models import BuildCredit
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.build_edits import transact_build_edit as transact
-from tests.support.creator_credits import creator_of, publish_credits
+from tests.support.creator_credits import publish_credits
 from tests.support.database import TEST_WORKER
 
 CONSENT = PrivacyNoticeReceipt(PRIVACY_NOTICE_VERSION, Instant.from_utc(2026, 8, 4))
@@ -135,39 +133,3 @@ async def test_verification_code_is_consumed_by_exactly_one_link(
             )
         ).all()
         assert len(java_identities) == 1
-
-
-async def test_claim_request_and_approval_credits_the_claimant(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    account = await _create_discord_account(repository, 1)
-    staff = await _create_discord_account(repository, 7)
-    name_id = await _add_alias(async_session_factory, "OldName")
-    assert account.id is not None
-    assert staff.id is not None
-
-    claim = await transact(
-        repository, lambda uow: uow.accounts.request_claim(name="oldname", account_id=account.id), commit=True
-    )
-    assert claim.alias_name == "OldName"
-    assert [pending.id for pending in await transact(repository, lambda uow: uow.accounts.pending_claims())] == [
-        claim.id
-    ]
-
-    resolved = await transact(
-        repository,
-        lambda uow: uow.accounts.resolve_claim(
-            claim_id=claim.id, status=ClaimStatus.APPROVED, resolved_by_account_id=staff.id
-        ),
-        commit=True,
-    )
-
-    assert resolved.status is ClaimStatus.APPROVED
-    assert resolved.resolved_by_account_id == staff.id
-    assert await transact(repository, lambda uow: uow.accounts.pending_claims()) == ()
-    async with async_session_factory() as session:
-        credit = await session.scalar(select(BuildCredit).where(BuildCredit.name_id == name_id))
-        assert credit is not None
-        assert credit.creator_id == (await creator_of(session, account.id)).id
-        assert credit.creator_source == "reviewed"

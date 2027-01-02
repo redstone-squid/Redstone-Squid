@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { PublicAccountDetail } from "@/generated/types.gen";
+  import type { PublicCreatorDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -7,7 +7,7 @@
   import { creatorHref, linkPreview } from "@/features/catalogue/links";
 
   /** The credits an edit would link to accounts. The credited name need not match the account's. */
-  type Props = { nominations: { credit: string; account: PublicAccountDetail }[] };
+  type Props = { nominations: { credit: string; account: PublicCreatorDetail }[] };
   let { nominations }: Props = $props();
 </script>
 

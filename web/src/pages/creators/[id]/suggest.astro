@@ -1,0 +1,42 @@
+---
+import CreatorSuggest from "@/features/catalogue/creators/CreatorSuggest.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { creatorRoute } from "@/navigation/accounts";
+import { loadCreatorSuggest } from "@/server/creator-suggestions";
+import { pathUuid } from "@/server/path-id";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+const id = pathUuid(Astro.params.id);
+const page = await loadCreatorSuggest(Astro, id);
+if (page instanceof Response) return page;
+const { profile, title, kind, staff, handles, canHide, confirming, typed } = page;
+---
+
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="lg">
+    <PageHeader
+      {title}
+      description={staff ? undefined : m.personSuggestDescription()}
+      breadcrumbs={{
+        label: m.navBreadcrumbs(),
+        items: [
+          { label: profile.name ?? m.creatorUnnamed(), href: creatorRoute({ id }).href() },
+          { label: m.personSuggest() },
+        ],
+      }}
+    />
+    <CreatorSuggest
+      client:load
+      {profile}
+      {kind}
+      {staff}
+      {handles}
+      {canHide}
+      {confirming}
+      {typed}
+      apiBaseUrl={Astro.locals.config.apiBaseUrl}
+    />
+  </Layout>
+</CatalogueLayout>

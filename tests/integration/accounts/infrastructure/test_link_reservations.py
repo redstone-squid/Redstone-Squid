@@ -3,14 +3,13 @@
 A temporary token holds the code without redeeming it or requiring an account for the reserver.
 """
 
-from collections.abc import AsyncIterator
 from functools import partial
 from uuid import UUID
 
 import anyio
 import pytest
-from sqlalchemy import select, text
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
@@ -28,39 +27,12 @@ CONSENT = PrivacyNoticeReceipt(PRIVACY_NOTICE_VERSION, Instant.from_utc(2026, 8,
 CODE = "1234567890"
 TTL = 180
 
-_TABLES = [
-    Base.metadata.tables["accounts"],
-    Base.metadata.tables["account_identities"],
-    Base.metadata.tables["discord_title_preferences"],
-    Base.metadata.tables["creators"],
-    Base.metadata.tables["credited_names"],
-    Base.metadata.tables["creator_alias_claims"],
-    Base.metadata.tables["verification_codes"],
-    Base.metadata.tables["verification_attempts"],
-    # The preview counts build credits, so the association table and its `builds` parent are real
-    # here rather than faked; `builds` only depends on `accounts`, which is already above.
-    Base.metadata.tables["builds"],
-    Base.metadata.tables["server_settings"],
-    Base.metadata.tables["messages"],
-    Base.metadata.tables["build_credits"],
-]
-
 
 @pytest.fixture
-async def repository(
-    async_engine: AsyncEngine,
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> AsyncIterator[UnitOfWorkFactory[SqlAlchemyUnitOfWork]]:
-    async with async_engine.begin() as connection:
-        # `builds` carries an embedding column; the container ships pgvector but only the migration
-        # chain creates the extension, and this fixture uses `create_all`.
-        await connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-        await connection.run_sync(Base.metadata.create_all, tables=_TABLES)
-    try:
-        yield partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER, verification_code_pepper="pepper")
-    finally:
-        async with async_engine.begin() as connection:
-            await connection.run_sync(Base.metadata.drop_all, tables=list(reversed(_TABLES)))
+def repository(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
+    return partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="pepper")
 
 
 async def _seed_code(repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork], *, username: str = "Notch") -> None:
@@ -162,7 +134,7 @@ async def test_committing_with_a_foreign_token_is_refused(repository: UnitOfWork
 
 
 async def test_the_token_is_stored_only_as_a_digest(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork], async_session_factory: async_sessionmaker[AsyncSession]
+    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork], migrated_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
     await _seed_code(repository)
     reservation = await transact(
@@ -170,7 +142,7 @@ async def test_the_token_is_stored_only_as_a_digest(
     )
     assert reservation is not None
 
-    async with async_session_factory() as session:
+    async with migrated_session_factory() as session:
         stored = await session.scalar(select(Base.metadata.tables["verification_codes"].c.reserved_token))
 
     assert stored is not None

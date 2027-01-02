@@ -13,12 +13,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
-from squid.core.accounts.domain import IdentityDetails, IdentityProvider
+from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import AccountIdentity
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit, CreditKind, ProviderIdentity
 from squid.core.builds.models import Build, BuildSourceConfirmation, BuildSourceMessage
 from squid.core.creators.domain.names import CreditedNameCount
+from squid.core.creators.domain.platforms import Platform
 from squid.core.creators.domain.profiles import account_name
 from squid.core.creators.infrastructure.attribution import attributed_credits
 from squid.core.creators.models import Creator
@@ -457,7 +458,7 @@ class PostgresDraftRepository(DraftRepository):
         name = account_name(
             creator.display_name,
             (CreditedNameCount(name, count) for name, count in aliases),
-            (IdentityDetails(item.provider, item.subject, item.display_name) for item in identities),
+            ((Platform(item.provider), item.display_name) for item in identities if item.display_name),
         )
         if name is None:
             return None

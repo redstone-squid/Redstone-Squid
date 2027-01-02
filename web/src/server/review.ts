@@ -12,14 +12,14 @@ import {
 } from "@/navigation/review";
 import {
   catalogueReportList,
-  creditClaimQueue,
+  creatorSuggestionQueue,
   reviewQueueHistory,
   reviewQueueItems,
   tagProposalsList,
   tagReviewList,
 } from "@/generated/sdk.gen";
 import type {
-  CreditClaimReview,
+  CreatorSuggestionDetail,
   PageAnchor,
   ReportGroupView,
   ReviewRecord,
@@ -46,7 +46,7 @@ type Items = {
   reports: ReportGroupView;
   versions: ReviewItem;
   tags: ReviewedNameView;
-  claims: CreditClaimReview;
+  people: CreatorSuggestionDetail;
 };
 type Page<T> = {
   items: T[];
@@ -131,8 +131,8 @@ export async function loadReviewQueue(context: Context) {
     can: {
       approveTags: permissions.has("tag.proposal.approve"),
       rejectTags: permissions.has("tag.proposal.reject"),
-      approveClaims: permissions.has("account.claim.approve"),
-      rejectClaims: permissions.has("account.claim.reject"),
+      approvePeople: permissions.has("account.claim.approve"),
+      rejectPeople: permissions.has("account.claim.reject"),
     },
     notice: target ? m.reviewTagMappedNamed({ tag: target.name }) : decisionNotice(done),
     unchanged: failed > 0 ? m.reviewTagFailed({ count: failed }) : null,
@@ -188,11 +188,11 @@ async function loadListing(
     case "tags": {
       return { tab, ...(await load(tagReviewList({ client, headers, query: address }))) };
     }
-    case "claims": {
+    case "people": {
       return {
         tab,
         ...(await load(
-          creditClaimQueue({ client, headers, query: { ...address, sort: "oldest" } }),
+          creatorSuggestionQueue({ client, headers, query: { ...address, sort: "oldest" } }),
         )),
       };
     }

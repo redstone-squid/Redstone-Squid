@@ -14,7 +14,6 @@ from squid.core.errors import (
     ValidationError,
 )
 from squid.core.i18n import tr
-from squid_i18n import md_tr
 
 
 def _identity_context(
@@ -256,67 +255,6 @@ class StaleConsentNoticeError(ConflictError):
         )
         self.offered = offered
         self.current = current
-
-
-class CreditedNameNotFoundError(NotFoundError):
-    """No creator alias exists with the requested ID or normalized name."""
-
-    default_message = tr(
-        t"accounts-errors-no-build-credits-a-creator-by-that = No build credits a creator by that name."
-    )
-    default_title = tr(t"accounts-creator-name-not-found = Creator name not found")
-    default_code = ErrorCode.CREDITED_NAME_NOT_FOUND
-    default_resource = "credited_name"
-    default_end_user_action = tr(
-        t"accounts-creator-name-check = Check the spelling against the creator list on a build you worked on."
-    )
-
-    def __init__(self, alias: int | str) -> None:
-        context: dict[str, JSONValue] = {"name_id": alias} if isinstance(alias, int) else {"name": alias}
-        super().__init__(context=context, public_context=context)
-        self.alias = alias
-
-
-class AliasAlreadyClaimedError(ConflictError):
-    """A claimed credit already belongs to another account, which approving would take it from.
-
-    Only reviewers get this error, so it names the holder even when their profile is hidden.
-    """
-
-    default_message = tr(t"accounts-creator-name-claimed = A selected build credit already belongs to another account.")
-    default_title = tr(t"accounts-creator-name-already-claimed = Build credit already assigned")
-    default_code = ErrorCode.ALIAS_ALREADY_CLAIMED
-    default_resource = "credited_name"
-    default_end_user_action = tr(
-        t"accounts-credit-confirm-reassign = Confirm the reassignment to move the credit to the claimant."
-    )
-
-    def __init__(self, name: str, *, holder_account_id: int, holder_name: str | None) -> None:
-        public_context: dict[str, JSONValue] = {"name": name}
-        if holder_name is not None:
-            public_context["holder_name"] = holder_name
-        super().__init__(
-            None
-            if holder_name is None
-            else md_tr(
-                t"accounts-creator-already-credited = A **{name}** credit already belongs to **{holder_name}**."
-            ),
-            context={**public_context, "holder_account_id": holder_account_id},
-            public_context=public_context,
-        )
-
-
-class ClaimNotFoundError(NotFoundError):
-    """No pending claim matches the requested identifier."""
-
-    default_message = tr(t"accounts-no-pending-claim-matches-id = No pending claim matches that ID.")
-    default_title = tr(t"accounts-errors-claim-not-found = Claim not found")
-    default_code = ErrorCode.CLAIM_NOT_FOUND
-    default_resource = "credit_claim"
-
-    def __init__(self, claim_id: int) -> None:
-        super().__init__(context={"claim_id": claim_id}, public_context={"claim_id": claim_id})
-        self.claim_id = claim_id
 
 
 class NoLinkedMinecraftAccountError(NotFoundError):

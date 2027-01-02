@@ -1,0 +1,36 @@
+---
+import CreatorHistory from "@/features/catalogue/creators/CreatorHistory.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { loadCreatorHistory } from "@/server/creator-suggestions";
+import { pathUuid } from "@/server/path-id";
+import EmptyState from "@/ui/feedback/EmptyState.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import Pagination from "@/ui/navigation/Pagination.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+const page = await loadCreatorHistory(Astro, pathUuid(Astro.params.id));
+if (page instanceof Response) return page;
+const title = m.personHistory();
+---
+
+<CatalogueLayout title={`${title} · ${page.name}`} noindex>
+  <Layout pattern="stack" gap="lg">
+    <PageHeader
+      {title}
+      breadcrumbs={{
+        label: m.navBreadcrumbs(),
+        items: [{ label: page.name, href: page.back }, { label: title }],
+      }}
+    />
+    {page.history.items.length === 0 ? (
+      <EmptyState title={m.personHistoryEmpty()} />
+    ) : (
+      <CreatorHistory entries={page.history.items} />
+    )}
+    <Pagination
+      {...page.pagination}
+      labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
+    />
+  </Layout>
+</CatalogueLayout>

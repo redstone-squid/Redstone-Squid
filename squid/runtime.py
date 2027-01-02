@@ -50,6 +50,7 @@ from squid.core.collections.favourites import FavouriteService
 from squid.core.collections.saved_filters import SavedFilterService
 from squid.core.collections.service import CollectionService
 from squid.core.conversations.application import CaseForum, Conversations
+from squid.core.creators.application.services import CreatorService
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.diagnostics.log_capture import captured, install_log_capture
 from squid.core.edits.application import EditRunner
@@ -188,6 +189,7 @@ class ApiApplication:
     minecraft_installations: InstallationCredentialService | None
     minecraft_player_authorization: PlayerAuthorizationService | None
     accounts: AccountService
+    creators: CreatorService
     versions: VersionService
     votes: VoteService
     impersonation: ImpersonationService
@@ -243,6 +245,7 @@ class BotApplication:
     starboards: StarboardService
     suggestions: SuggestionService
     accounts: AccountService
+    creators: CreatorService
     versions: VersionService
     votes: VoteService
     impersonation: ImpersonationService

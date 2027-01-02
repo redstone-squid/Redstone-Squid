@@ -1,0 +1,34 @@
+---
+import CreditSuggest from "@/features/catalogue/creators/CreditSuggest.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { loadCreditSuggest } from "@/server/creator-suggestions";
+import { pathName } from "@/server/creators";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+const page = await loadCreditSuggest(Astro, pathName(Astro));
+if (page instanceof Response) return page;
+const { name, title, kind, staff, credits, typed } = page;
+---
+
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="lg">
+    <PageHeader
+      {title}
+      breadcrumbs={{
+        label: m.navBreadcrumbs(),
+        items: [{ label: name, href: page.back }, { label: m.personWho() }],
+      }}
+    />
+    <CreditSuggest
+      client:load
+      {name}
+      {kind}
+      {staff}
+      {credits}
+      {typed}
+      apiBaseUrl={Astro.locals.config.apiBaseUrl}
+    />
+  </Layout>
+</CatalogueLayout>

@@ -10,13 +10,12 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.accounts.application.edits import AccountEditorSnapshot
-from squid.core.accounts.application.ports import AccountUnitOfWork, ClaimReview
+from squid.core.accounts.application.ports import AccountUnitOfWork
 from squid.core.accounts.domain import (
     MERGE_CODE_BYTES,
     MERGE_TICKET_TTL_SECONDS,
     PRIVACY_NOTICE_VERSION,
     AccountMerge,
-    ClaimStatus,
     CreditRetention,
     IdentityProvider,
     IdentityRefresh,
@@ -25,7 +24,6 @@ from squid.core.accounts.domain import (
     PrivacyNoticeReceipt,
     RecentAccountProof,
 )
-from squid.core.accounts.domain.models import ClaimResolved
 from squid.core.accounts.errors import (
     AccountAlreadyLinkedError,
     AccountNotFoundError,
@@ -40,18 +38,13 @@ from squid.core.accounts.errors import (
     StaleConsentNoticeError,
     VerificationAttemptsExhaustedError,
 )
-from squid.core.accounts.models import Account, AccountIdentity, AliasClaim, CataloguePreference, MergeTicket
+from squid.core.accounts.models import Account, AccountIdentity, CataloguePreference, MergeTicket
 from squid.core.actors import Actor
-from squid.core.creators.domain.names import CreditedNameCount, CreditedNameOwnership
-from squid.core.creators.domain.profiles import PublicCreatorProfile
-from squid.core.creators.models import Creator, CreditedNameEntry
+from squid.core.creators.domain.profiles import ProfileLink
+from squid.core.creators.models import Creator
 from squid.core.errors import ConflictError, InvalidStateError
-from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
-    ACCOUNT_CLAIM_APPROVE,
-    ACCOUNT_CLAIM_LIST,
-    ACCOUNT_CLAIM_REJECT,
     ACCOUNT_IDENTITY_REFRESH,
     ACCOUNT_IDENTITY_REFRESH_ANY,
     ACCOUNT_PROFILE_MODERATE,
@@ -365,7 +358,7 @@ class AccountService:
         # ORM identity columns may still be None before flush.
         if absorbed is None or absorbed.public_account_id is None:  # pyright: ignore[reportUnnecessaryComparison]
             return None
-        aliases = await uow.accounts.credited_aliases(absorbed_account_id)
+        aliases = await uow.creators.credited_names((await uow.creators.of_account(absorbed_account_id)).id)
         return MergePreview(
             absorbed_public_account_id=absorbed.public_account_id,
             alias_names=tuple(alias.name for alias in aliases),
@@ -385,18 +378,6 @@ class AccountService:
         return await uow.accounts.merge(
             surviving_account_id=surviving_account_id, absorbed_account_id=ticket.account_id
         )
-
-    async def get_credited_name(self, alias: int | str) -> CreditedNameEntry | None:
-        """Return a creator credit by ID or by name without loading its linked account."""
-        async with self._uow_factory() as uow:
-            if isinstance(alias, int):
-                return await uow.accounts.get_alias(alias)
-            return await uow.accounts.get_alias_by_name(alias)
-
-    async def credit_ownership(self, name_id: int) -> CreditedNameOwnership:
-        """Report who owns a name's published credits, including the caller's pending claims."""
-        async with self._uow_factory() as uow:
-            return await uow.accounts.credit_ownership(name_id, viewer_account_id=self._actor.linked_account_id)
 
     async def resolve_public_id(self, public_id: UUID) -> int:
         """Return the account a public ID names, following merge redirects.
@@ -596,7 +577,11 @@ class AccountService:
             account = await uow.accounts.lock_for_edit(account_id)
             profile = await uow.accounts.get_profile(account_id)
             assert profile is not None
-            return AccountEditorSnapshot(account, profile)
+            handles = await uow.creators.handles(profile.id)
+            links = {row.id: link for row in handles if (link := ProfileLink.from_handle(row)) is not None}
+            return AccountEditorSnapshot(
+                account, profile, tuple(links.values()), tuple(row for row in handles if row.id not in links)
+            )
 
     async def get_profile(self, account_id: int) -> Creator:
         """Return an account's own profile, including anything it has chosen to hide."""
@@ -607,20 +592,6 @@ class AccountService:
             if profile is None:
                 raise AccountNotFoundError(account_id)
             return profile
-
-    async def get_public_profile(self, public_id: UUID) -> PublicCreatorProfile | None:
-        """Return what a stranger may see of one creator, following merge redirects."""
-        async with self._uow_factory() as uow:
-            record = await uow.accounts.get_creator_profile_record(public_id)
-            return None if record is None else PublicCreatorProfile.from_record(record)
-
-    async def credit_owners(self, build_id: int) -> dict[int, UUID]:
-        """Map each credit position on a build to the public ID of the creator it belongs to.
-
-        Unclaimed names and credits matching only a private identity are absent.
-        """
-        async with self._uow_factory() as uow:
-            return await uow.accounts.credit_owners(build_id)
 
     async def refresh_java_identity(self, account_id: int, *, java_uuid: UUID | None = None) -> IdentityRefresh:
         """Update a linked Java identity's name from Mojang.
@@ -664,97 +635,6 @@ class AccountService:
                 java_uuid=identity.java_uuid,
                 username=username,
             )
-            await uow.commit()
-            return result
-
-    async def request_alias_claim(self, name: str) -> AliasClaim:
-        """Open a staff-reviewed request for the published credits under a name that the caller doesn't own."""
-        account_id = self._actor.require_account_id()
-        async with (
-            self._uow_factory() as uow,
-            uow.builds.editing(actor=account_id, operation="edit", source="alias_claim"),
-        ):
-            account = await uow.accounts.get(account_id)
-            if account is None or account.id is None:  # pyright: ignore[reportUnnecessaryComparison]
-                raise AccountNotFoundError(account_id)
-            result = await uow.accounts.request_claim(name=name, account_id=account.id)
-            await uow.commit()
-            return result
-
-    async def credited_names(self) -> tuple[CreditedNameCount, ...]:
-        """Return the names published builds credit the caller under, even when their profile is hidden."""
-        async with self._uow_factory() as uow:
-            await self._permissions.require(self._actor, ACCOUNT_SELF_READ, uow=uow)
-            return await uow.accounts.credited_aliases(self._actor.require_account_id())
-
-    async def credit_claim_page(
-        self, *, selector: PageSelector, page_size: int, history: bool = False, claim_id: int | None = None
-    ) -> Page[AliasClaim]:
-        """Page the caller's pending claims by filing date or decisions by resolution date."""
-        async with self._uow_factory() as uow:
-            await self._permissions.require(self._actor, ACCOUNT_SELF_READ, uow=uow)
-            return await uow.accounts.claim_page(
-                account_id=self._actor.require_account_id(),
-                selector=selector,
-                page_size=page_size,
-                history=history,
-                claim_id=claim_id,
-            )
-
-    async def claim_review_page(self, *, selector: PageSelector, page_size: int) -> Page[ClaimReview]:
-        """Page pending claims oldest first, with the claimant, build names and current credit owners."""
-        async with self._uow_factory() as uow:
-            await self._permissions.require(self._actor, ACCOUNT_CLAIM_LIST, uow=uow)
-            page = await uow.accounts.claim_page(account_id=None, selector=selector, page_size=page_size)
-            reviews = await uow.accounts.review_claims(page.items)
-            return page.with_items(reviews)
-
-    async def pending_alias_claims(self, *, with_claimants: bool = False) -> Sequence[AliasClaim]:
-        """List creator credit claims awaiting staff review.
-
-        *with_claimants* loads each claimant's account for presentation, at a fixed cost
-        rather than one query per claim.
-        """
-        async with self._uow_factory() as uow:
-            await self._permissions.require(self._actor, ACCOUNT_CLAIM_LIST, uow=uow)
-            return await uow.accounts.pending_claims(with_claimants=with_claimants)
-
-    async def approve_alias_claim(
-        self, claim_id: int, *, reassign: bool = False, credit_ids: Collection[UUID] | None = None
-    ) -> AliasClaim:
-        """Assign the selected build credits. Replacing an existing owner requires confirmation."""
-        return await self._resolve_claim(
-            claim_id, ClaimStatus.APPROVED, self._actor, reassign=reassign, credit_ids=credit_ids
-        )
-
-    async def reject_alias_claim(self, claim_id: int) -> AliasClaim:
-        """Close the request without crediting the claimant."""
-        return await self._resolve_claim(claim_id, ClaimStatus.REJECTED, self._actor)
-
-    async def _resolve_claim(
-        self,
-        claim_id: int,
-        status: ClaimStatus,
-        actor: Actor,
-        *,
-        reassign: bool = False,
-        credit_ids: Collection[UUID] | None = None,
-    ) -> AliasClaim:
-        staff_account_id = actor.require_account_id()
-        async with (
-            self._uow_factory() as uow,
-            uow.builds.editing(actor=staff_account_id, operation="edit", source="alias_claim"),
-        ):
-            node = ACCOUNT_CLAIM_APPROVE if status is ClaimStatus.APPROVED else ACCOUNT_CLAIM_REJECT
-            await self._permissions.require(actor, node, uow=uow)
-            result = await uow.accounts.resolve_claim(
-                claim_id=claim_id,
-                status=status,
-                resolved_by_account_id=staff_account_id,
-                reassign=reassign,
-                credit_ids=credit_ids,
-            )
-            await uow.emit(ClaimResolved(result.id))
             await uow.commit()
             return result
 

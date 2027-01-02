@@ -114,11 +114,10 @@ SECTIONS = (
             "display_name": "string?",
             "bio": "string?",
             "pronouns": "string?",
-            "links": "json",
             "hidden": "boolean",
             "avatar_identity_id": "id?",
         },
-        "SELECT display_name, bio, pronouns, links, hidden, avatar_identity_id FROM creators WHERE account_id = :account",
+        "SELECT display_name, bio, pronouns, hidden, avatar_identity_id FROM creators WHERE account_id = :account",
     ),
     Section(
         "identities",
@@ -139,24 +138,39 @@ SECTIONS = (
         f"SELECT discord_id, locale FROM discord_locale_preferences WHERE discord_id IN ({_DISCORD_IDS}) ORDER BY discord_id",
     ),
     Section(
-        "claims",
+        "handles",
         {
             "id": "id",
-            "alias": "string",
-            "status": "string",
-            "created_at": "timestamp",
-            "resolved_at": "timestamp?",
-            "approved_credit_ids": "json",
+            "platform": "string",
+            "value": "string",
+            "stable_id": "string?",
+            "label": "string?",
+            "is_public": "boolean",
         },
-        "SELECT c.id, a.name AS alias, c.status, c.created_at, c.resolved_at, c.approved_credit_ids "
-        "FROM creator_alias_claims c JOIN credited_names a ON a.id = c.name_id WHERE c.account_id = :account ORDER BY c.id",
+        "SELECT id, platform, value, stable_id, label, is_public FROM creator_handles "
+        "WHERE creator_id IN (SELECT account_creator_ids(:account)) ORDER BY id",
     ),
     Section(
-        "claim_selections",
-        {"claim_id": "id", "credit_id": "id", "build_id": "id"},
-        "SELECT c.id AS claim_id, item.key AS credit_id, item.value->>'build_id' AS build_id "
-        "FROM creator_alias_claims c CROSS JOIN LATERAL jsonb_each(c.selected_credits) item "
-        "WHERE c.account_id = :account ORDER BY c.id, item.key",
+        "creator_suggestions",
+        {
+            "id": "id",
+            "created_at": "timestamp",
+            "status": "string",
+            "resolved_at": "timestamp?",
+            "display_name": "string?",
+            "handles": "json",
+            "removed_handles": "json",
+            "selected_credits": "json",
+            "approved_credit_ids": "json",
+            "source": "string",
+        },
+        # Which creator holds a contested credit, and what staff decided about a handle, are not the suggester's data.
+        "SELECT id, created_at, status, resolved_at, display_name, "
+        "(SELECT coalesce(jsonb_agg(item - 'decision'), '[]') FROM jsonb_array_elements(handles) item) AS handles, "
+        "removed_handles, "
+        "(SELECT coalesce(jsonb_object_agg(key, value - 'creator_id'), '{}') FROM jsonb_each(selected_credits)) "
+        "AS selected_credits, approved_credit_ids, source "
+        "FROM creator_suggestions WHERE suggested_by_account_id = :account ORDER BY id",
     ),
     Section(
         "submitted_builds",

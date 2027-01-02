@@ -170,7 +170,7 @@ class InboxNotification(CreatedAtMixin, Revisioned, Base, kw_only=True):
         CheckConstraint(
             "kind IN ('build_confirmed', 'build_denied', 'creator_build_confirmed', 'draft_shared', "
             "'record_gained', 'record_retired', 'staff_build_submitted', 'search_match', "
-            "'case_update', 'staff_case_reply', 'claim_resolved', 'record_alias_changed')",
+            "'case_update', 'staff_case_reply', 'suggestion_resolved', 'record_alias_changed')",
             name="notifications_kind_check",
         ),
         UniqueConstraint("source_key", name="notifications_source_key_key"),

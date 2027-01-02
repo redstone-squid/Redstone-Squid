@@ -41,7 +41,7 @@ export async function routeCollections(
   problem: Problem,
 ): Promise<Response | undefined> {
   const path = url.pathname;
-  const publicList = /^\/v1\/accounts\/([^/]+)\/collections$/.exec(path);
+  const publicList = /^\/v1\/creators\/([^/]+)\/collections$/.exec(path);
   if (!path.startsWith("/v1/collections") && publicList === null) return undefined;
 
   const card = (entry: Stored["entries"][number]) =>

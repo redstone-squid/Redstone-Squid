@@ -1,6 +1,6 @@
-"""Account routes: the caller's own account, public profiles, and staff moderation."""
+"""Account routes: the caller's own account, and staff moderation of others."""
 
-from typing import Annotated, override
+from typing import Annotated
 from uuid import UUID
 
 from litestar import Request, Response, Router, delete, get, patch, post, put
@@ -15,7 +15,6 @@ from litestar.params import (
     SkipValidation,
 )
 from litestar.response import Stream
-from litestar.typing import FieldDefinition
 from msgspec import Meta
 from whenever import Instant
 
@@ -32,15 +31,15 @@ from squid.api.contract import (
 from squid.api.dependencies import (
     Accounts,
     Application,
-    CatalogueStatistics,
+    Creators,
     CurrentCaller,
     get_accounts,
-    get_catalogue_stats,
+    get_creators,
 )
 from squid.api.errors import responses
 from squid.api.exports import FormatParam, export_contract, export_response
 from squid.api.idempotency import edit_operation_id, reserve_edit_request, reserve_idempotent_request
-from squid.api.pagination import CursorParam, ListResponse, OffsetParam, Page, PageSizeParam, resolve_selector
+from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.revisions import (
     EDIT_ETAG,
     IfMatch,
@@ -51,7 +50,6 @@ from squid.api.revisions import (
 )
 from squid.api.security import Caller, requires
 from squid.api.v1.auth import signed_out_response
-from squid.api.v1.browser_views import BrowserViews
 from squid.api.v1.schemas.accounts import (
     AccountDetail,
     BuildIndexingRequest,
@@ -66,7 +64,7 @@ from squid.api.v1.schemas.accounts import (
     ProfileEditorDetail,
     ProfileUpdateRequest,
 )
-from squid.api.v1.schemas.creators import CreditClaimDetail
+from squid.api.v1.schemas.creators import CreatorSuggestionDetail
 from squid.core.accounts.application.edits import (
     PROFILE_CLEAR,
     PROFILE_EDIT,
@@ -75,14 +73,10 @@ from squid.core.accounts.application.edits import (
     ProfileValues,
 )
 from squid.core.accounts.domain import AccountMerge, CreditRetention, MergePreview, PrivacyNoticeReceipt
-from squid.core.accounts.errors import AccountIdentityNotFoundError, AccountNotFoundError
+from squid.core.accounts.errors import AccountIdentityNotFoundError
 from squid.core.builds.application.queries import PublicBuildSummary
-from squid.core.builds.domain import BuildListFilters
-from squid.core.catalogue.application import CreatorStats
 from squid.core.collections.saved_filters import SavedFilterCreate, SavedFilterDetail, SavedFilterUpdate
-from squid.core.collections.service import CollectionSummary
 from squid.core.creators.domain.names import CreditedNameCount
-from squid.core.creators.domain.profiles import PublicCreatorProfile
 from squid.core.edits.domain import EditCommand, EditTarget, EditValues, Revision
 from squid.core.errors import AuthenticationError
 from squid.core.exports import ExportFormat
@@ -117,38 +111,6 @@ class AccountMergeDTO(DataclassDTO[AccountMerge]):
             "redirected_public_account_id": "redirected_account_id",
         },
     )
-
-
-class PublicAccountDTO(DataclassDTO[PublicCreatorProfile]):
-    """Expose the service's visibility-filtered profile with the public API's field names."""
-
-    __schema_name__ = "PublicAccountDetail"
-
-    config = DTOConfig(
-        rename_fields={"public_id": "id", "canonical_public_id": "canonical_id"},
-        include={
-            "public_id",
-            "viewer",
-            "canonical_public_id",
-            "hidden",
-            "name",
-            "display_name",
-            "bio",
-            "pronouns",
-            "avatar_url",
-            "joined_at",
-            "aliases",
-            "links",
-            "identities",
-        },
-    )
-
-    @classmethod
-    @override
-    def detect_nested_field(cls, field_definition: FieldDefinition) -> bool:
-        # These service-owned leaf dataclasses already contain only public fields. Keeping
-        # them native also avoids Litestar's process-global nested DTO schema-name counter.
-        return False
 
 
 AccountPath = Annotated[
@@ -192,7 +154,7 @@ async def get_me(accounts: Accounts, caller: UserCaller) -> Response[AccountDeta
     if caller.account_id is None:
         raise AuthenticationError
     snapshot = await accounts.editor_snapshot(caller.account_id)
-    content = AccountDetail.from_domain(snapshot.account, snapshot.profile)
+    content = AccountDetail.from_snapshot(snapshot)
     return Response(
         content, headers={"ETag": revision_etag(Revision(EditTarget.account(caller.account_id), content.revision))}
     )
@@ -634,53 +596,6 @@ async def complete_merge_offer(
     return await accounts.complete_merge_offer(absorbed_account_id, caller.recent_account_proof())
 
 
-@get(
-    "/{account_id:uuid}",
-    responses=responses(404, 422, 503),
-    operation_id="account_public_get",
-    return_dto=PublicAccountDTO,
-    security=[ANONYMOUS, WEB],
-    opt=contract(cli=transport_only()),
-)
-async def get_public_account(
-    account_id: FromPath[UUID], accounts: Accounts, application: Application, caller: CurrentCaller
-) -> PublicCreatorProfile:
-    """Return an account's public profile, following account-merge redirects.
-
-    The account service applies profile and identity visibility before this route
-    serializes the result. Your own ID returns the same public view; `/accounts/me` is the private one.
-    """
-    profile = await accounts.get_public_profile(account_id)
-    if profile is None:
-        raise AccountNotFoundError(public_id=account_id)
-    return await BrowserViews(application, caller).creator(profile)
-
-
-@get(
-    "/{account_id:uuid}/collections",
-    operation_id="account_public_collections",
-    security=[ANONYMOUS, WEB, DEVICE],
-    opt=contract(cli=transport_only()),
-    responses=responses(400, 422, 503),
-    response_class=ListResponse,
-)
-async def public_collections(
-    account_id: FromPath[UUID],
-    application: Application,
-    caller: CurrentCaller,
-    page_size: PageSizeParam = 20,
-    offset: OffsetParam = None,
-    cursor: CursorParam = None,
-    sort: FromQuery[ChronologicalSort] = ChronologicalSort.NEWEST,
-) -> Page[CollectionSummary]:
-    """Page public collections by last edit. Hidden profiles return an empty page."""
-    include_private = caller.account_id is not None and await caller.allows(application.permissions, ACCOUNT_SELF_READ)
-    selector = resolve_selector(offset=offset, cursor=cursor, sort=sort)
-    return Page.from_domain(
-        await application.collections.list_public(account_id, selector, page_size, include_private=include_private)
-    )
-
-
 @post(
     "/{account_id:str}/minecraft/refresh",
     responses=responses(400, 401, 403, 404, 409, 503),
@@ -779,59 +694,56 @@ async def clear_profile(
 
 
 @get(
-    "/{account_id:uuid}/creator-stats",
-    operation_id="account_creator_stats",
-    responses=responses(404, 503),
-    security=[ANONYMOUS],
-    opt=contract(cli=transport_only()),
-    dependencies={"statistics": Provide(get_catalogue_stats, sync_to_thread=False)},
-)
-async def account_creator_stats(
-    account_id: FromPath[UUID], accounts: Accounts, statistics: CatalogueStatistics, caller: CurrentCaller
-) -> CreatorStats:
-    """Summarize the builds publicly attributed to an account, following merge redirects."""
-    await accounts.resolve_public_id(account_id)
-    return await statistics.creator_stats(BuildListFilters(public_account_ids=(account_id,)))
-
-
-@get(
     "/me/credited-names",
     operation_id="account_credited_names",
     security=[WEB, DEVICE],
     guards=[requires(ACCOUNT_SELF_READ)],
     opt=contract(cli=transport_only()),
 )
-async def credited_names(accounts: Accounts, caller: CurrentCaller) -> list[CreditedNameCount]:
+async def credited_names(creators: Creators, caller: CurrentCaller) -> list[CreditedNameCount]:
     """Return names currently credited to this account on published builds."""
-    return list(await accounts.credited_names())
+    return list(await creators.credited_names())
 
 
 @get(
-    "/me/claims",
-    operation_id="account_credit_claims",
+    "/me/suggestions",
+    operation_id="account_suggestions",
     security=[WEB, DEVICE],
     guards=[requires(ACCOUNT_SELF_READ)],
     responses=responses(400, 401, 403, 422, 503),
     opt=contract(cli=transport_only()),
 )
-async def own_credit_claims(
-    accounts: Accounts,
+async def own_suggestions(
+    creators: Creators,
     caller: CurrentCaller,
     history: FromQuery[bool] = False,
-    claim_id: FromQuery[int | None] = None,
+    suggestion_id: FromQuery[int | None] = None,
     offset: OffsetParam = None,
     sort: FromQuery[ChronologicalSort] = ChronologicalSort.NEWEST,
     cursor: CursorParam = None,
     page_size: PageSizeParam = 20,
-) -> Page[CreditClaimDetail]:
-    """Return pending claims, or resolved claims when history is requested."""
-    page = await accounts.credit_claim_page(
-        history=history,
-        claim_id=claim_id,
+) -> Page[CreatorSuggestionDetail]:
+    """Page what the caller suggested about creators and asked to be credited for: waiting, or settled with `history`."""
+    page = await creators.own_suggestions(
+        settled=history,
+        suggestion_id=suggestion_id,
         selector=resolve_selector(offset=offset, cursor=cursor, sort=sort),
         page_size=page_size,
     )
-    return Page.from_domain(page, CreditClaimDetail.from_claim)
+    return Page.from_domain(page, CreatorSuggestionDetail.from_review)
+
+
+@get(
+    "/me/merge-suggestions",
+    operation_id="account_merge_suggestions",
+    security=[WEB, DEVICE],
+    guards=[requires(ACCOUNT_SELF_READ)],
+    responses=responses(401, 403, 503),
+    opt=contract(cli=transport_only()),
+)
+async def merge_suggestions(creators: Creators, caller: CurrentCaller) -> list[CreatorSuggestionDetail]:
+    """List other pages that may also be the caller's, which they have not answered."""
+    return [CreatorSuggestionDetail.from_review(review) for review in await creators.merge_offers()]
 
 
 @get(
@@ -1014,6 +926,7 @@ router = Router(
     opt={"x-squid-private-response": True},
     dependencies={
         "accounts": Provide(get_accounts, sync_to_thread=False),
+        "creators": Provide(get_creators, sync_to_thread=False),
         "target": Provide(resolve_account),
     },
     path="/accounts",
@@ -1028,13 +941,12 @@ router = Router(
         update_saved_filter,
         remove_saved_filter,
         credited_builds,
-        public_collections,
         get_me,
         delete_me,
         export_me,
         credited_names,
-        own_credit_claims,
-        account_creator_stats,
+        own_suggestions,
+        merge_suggestions,
         set_build_indexing,
         update_profile,
         list_identities,
@@ -1047,7 +959,6 @@ router = Router(
         complete_merge,
         preview_merge_offer,
         complete_merge_offer,
-        get_public_account,
         refresh_minecraft_identity,
         get_profile,
         clear_profile,

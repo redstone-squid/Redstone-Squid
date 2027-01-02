@@ -27,21 +27,22 @@ test.describe("asking to be credited with JavaScript disabled", () => {
   test("asks to be credited and shows the request as pending", async ({ context, page }) => {
     await signInAs(context, "member");
     await page.goto("/credits/CircuitSage");
-    await page.getByRole("link", { name: m.creditedNameClaim("en") }).click();
-    await expect(page).toHaveURL("/credits/CircuitSage?claim=1#claim");
+    await page.getByRole("link", { name: m.personWho("en") }).click();
+    await expect(page).toHaveURL("/credits/CircuitSage/suggest");
 
-    await page.getByRole("button", { name: m.creditedNameRequestSubmit("en") }).click();
-    // The browser keeps the form's #claim through the redirect; the form itself is gone.
-    await expect(page).toHaveURL(/\/credits\/CircuitSage(#claim)?$/);
-    await expect(page.getByText(m.creditedNamePending("en"))).toBeVisible();
-    // Every unowned credit is now asked for, so there is nothing left to claim.
-    await expect(page.getByRole("link", { name: m.creditedNameClaim("en") })).toHaveCount(0);
+    await page.getByRole("button", { name: m.personSend("en") }).click();
+    await expect(page).toHaveURL("/credits/CircuitSage");
+    await expect(page.getByText(m.personPending("en"))).toBeVisible();
+    // Every unowned credit is now asked for, so there is nothing left to ask for.
+    await expect(page.getByRole("link", { name: m.personWho("en") })).toHaveCount(0);
 
-    await page.getByRole("link", { name: m.creatorClaims("en") }).click();
-    await expect(page).toHaveURL("/settings/profile#claims");
+    await page.getByRole("link", { name: m.personRequests("en") }).click();
+    await expect(page).toHaveURL("/settings/profile#suggestions");
     await expect(
-      page.getByRole("list", { name: m.creatorClaims("en") }).getByRole("link"),
-    ).toHaveText(["CircuitSage"]);
+      page
+        .getByRole("list", { name: m.personRequests("en") })
+        .getByRole("link", { name: "CircuitSage" }),
+    ).toBeVisible();
   });
 });
 

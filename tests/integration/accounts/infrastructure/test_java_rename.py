@@ -1,12 +1,11 @@
 """Refreshing a Java identity stores its new name without adding it to the credited names."""
 
-from collections.abc import AsyncGenerator
 from functools import partial
 from uuid import UUID
 
 import pytest
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
@@ -18,7 +17,6 @@ from squid.core.accounts.domain import (
 from squid.core.accounts.models import AccountIdentity
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
 from squid.core.creators.models import CreditedNameEntry
-from squid.core.persistence.base import Base
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import transact
@@ -26,35 +24,12 @@ from tests.support.unit_of_work import transact
 CONSENT = PrivacyNoticeReceipt(PRIVACY_NOTICE_VERSION, Instant.from_utc(2026, 8, 4))
 JAVA_UUID = UUID("11111111-1111-1111-1111-111111111111")
 
-_TABLES = [
-    Base.metadata.tables["accounts"],
-    Base.metadata.tables["account_identities"],
-    Base.metadata.tables["discord_title_preferences"],
-    Base.metadata.tables["creators"],
-    Base.metadata.tables["credited_names"],
-    Base.metadata.tables["creator_alias_claims"],
-    Base.metadata.tables["verification_codes"],
-]
-
-
-@pytest.fixture
-async def account_tables(async_engine: AsyncEngine) -> AsyncGenerator[AsyncEngine]:
-    async with async_engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all, tables=_TABLES)
-    try:
-        yield async_engine
-    finally:
-        async with async_engine.begin() as connection:
-            await connection.run_sync(Base.metadata.drop_all, tables=list(reversed(_TABLES)))
-
 
 @pytest.fixture
 def repository(
-    account_tables: AsyncEngine,
-    async_session_factory: async_sessionmaker[AsyncSession],
+    migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
-    del account_tables
-    return partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER, verification_code_pepper="pepper")
+    return partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="pepper")
 
 
 async def _linked_account_id(
@@ -86,26 +61,26 @@ async def _add_alias(session_factory: async_sessionmaker[AsyncSession], name: st
 @pytest.mark.parametrize("already_credited", [True, False])
 async def test_rename_does_not_publish_a_name(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
+    migrated_session_factory: async_sessionmaker[AsyncSession],
     already_credited: bool,
 ) -> None:
     account_id = await _linked_account_id(repository, username="OldName")
     if already_credited:
-        await _add_alias(async_session_factory, "NewName")
+        await _add_alias(migrated_session_factory, "NewName")
     refresh = await transact(
         repository,
         lambda uow: uow.accounts.refresh_java_identity(account_id=account_id, java_uuid=JAVA_UUID, username="NewName"),
         commit=True,
     )
     assert refresh.renamed
-    async with async_session_factory() as session:
+    async with migrated_session_factory() as session:
         alias = await session.scalar(select(CreditedNameEntry).where(CreditedNameEntry.name == "NewName"))
         assert (alias is not None) == already_credited
 
 
 async def test_refresh_stores_the_new_display_name(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
+    migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account_id = await _linked_account_id(repository, username="OldName")
 
@@ -115,7 +90,7 @@ async def test_refresh_stores_the_new_display_name(
         commit=True,
     )
 
-    async with async_session_factory() as session:
+    async with migrated_session_factory() as session:
         identity = await session.scalar(
             select(AccountIdentity).where(
                 AccountIdentity.account_id == account_id,

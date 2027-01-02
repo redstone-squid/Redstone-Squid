@@ -3,8 +3,8 @@
 ## Members
 
 [Profile settings](../../web/src/pages/settings/profile.astro) shows current
-credited names and pending claims. Credit ownership comes from attribution.
-Reassigning a credit leaves the original claim decision intact.
+credited names and pending suggestions about people. Credit ownership comes from attribution.
+Reassigning a credit leaves the original decision intact.
 
 [My builds](../../web/src/pages/me/builds.astro) puts requests for changes first.
 Drafts, including shared drafts, and the published portfolio page independently.
@@ -12,8 +12,8 @@ The account menu, My builds and Discord link to [My requests](../../web/src/page
 
 - `/me/requests` shows completed submissions and edits. The owner can open the
   submission even when there is no public build.
-- `/me/requests?tab=claims` shows completed credit claims, including each build
-  granted or declined. Claim notifications link to one decision with `&claim=<id>`.
+- `/me/requests?tab=people` shows settled suggestions about people, including each build
+  granted or declined. Their notifications link to one with `&suggestion=<id>`.
 - `view=active` switches either list to work in progress. Both views are private.
   The API filters by owner and status before counting and paging.
 
@@ -37,7 +37,7 @@ Discord's `/review` has the same four tabs. Edits, version disputes and build-lo
 | Reports | Members' open reports grouped by subject and kind | Individual actioned or dismissed reports. A resolution ID connects reports handled together, including takedowns across kinds. |
 | Versions | Pending results grouped by build and release | Settled results with their shared decision and settlement ID. |
 | Tags | Unresolved names and pending proposals | Every decision on a name, proposal or community tag, with per-build results. Separate filters show proposals by current moderation status. |
-| Claims | Pending claims | Approved and rejected claims with the original selection and granted subset. Linked identities stay in the pending review form. |
+| People | Pending suggestions | Approved, rejected and undone suggestions. Linked identities stay in the pending review form. |
 
 ## Older records
 
@@ -46,5 +46,5 @@ batches and tag operation results cannot be reconstructed reliably. Rejections,
 archives, merges, splits and measurement approvals were recorded only from
 2026-12-25; the status filters still list the earlier ones. Older
 version results appear only when a reviewer is recorded because some results
-were confirmed immediately. New claim notifications follow delivery preferences.
+were confirmed immediately. New suggestion notifications follow delivery preferences.
 Members can still read decisions after dismissing or opting out of notifications.

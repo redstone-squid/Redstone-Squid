@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, ClaimStatus, PrivacyNoticeReceipt
+from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, PrivacyNoticeReceipt
 from squid.core.accounts.models import AccountIdentity
 from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.creators.models import CreditedNameEntry
@@ -19,6 +19,7 @@ from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.projection import SearchProjectionWorker
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.creator_credits import claim_credits
 from tests.support.database import TEST_WORKER
 from tests.support.public_builds import public_builds
 
@@ -54,7 +55,7 @@ async def _project(session_factory: async_sessionmaker[AsyncSession]) -> None:
 
 
 async def _owners(uow_factory: partial[SqlAlchemyUnitOfWork], build_id: int) -> dict[int, UUID]:
-    return await transact(uow_factory, lambda uow: uow.accounts.credit_owners(build_id))
+    return await transact(uow_factory, lambda uow: uow.creators.credit_owners(build_id))
 
 
 async def _found(service: SearchService, query: str, scope: SearchScope = SearchScope.BUILDS) -> set[str]:
@@ -96,16 +97,7 @@ async def test_account_ids_follow_claims_and_identity_visibility(
     )
     # Anyone can type someone's ID as a credited name; that must not attribute the build.
     impostor = await _credited_build(migrated_session_factory, account.id, name=public_id)
-    claim = await transact(
-        uow_factory, lambda uow: uow.accounts.request_claim(name="Old Name", account_id=account.id), commit=True
-    )
-    await transact(
-        uow_factory,
-        lambda uow: uow.accounts.resolve_claim(
-            claim_id=claim.id, status=ClaimStatus.APPROVED, resolved_by_account_id=account.id
-        ),
-        commit=True,
-    )
+    await claim_credits(uow_factory, account.id, "Old Name")
     await _project(migrated_session_factory)
     service = SearchService(uow_factory=uow_factory, builds=public_builds(uow_factory))
     assert await _found(service, f"creator:{public_id}") == {str(by_alias), str(by_java)}

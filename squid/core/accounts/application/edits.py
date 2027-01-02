@@ -1,6 +1,6 @@
 """Profile and visibility edits share the owning account's optimistic revision."""
 
-from dataclasses import dataclass, fields
+from dataclasses import asdict, dataclass, fields
 from typing import Protocol, override
 from uuid import UUID
 
@@ -11,7 +11,7 @@ from squid.core.accounts.errors import AccountIdentityNotFoundError
 from squid.core.accounts.models import Account
 from squid.core.actors import Actor
 from squid.core.creators.domain.profiles import ProfileLink, ProfileUpdate
-from squid.core.creators.models import Creator
+from squid.core.creators.models import Creator, CreatorHandle
 from squid.core.edits.application import EditUnitOfWork
 from squid.core.edits.domain import EditCommand, EditValues, PreparedEdit, Revision
 from squid.core.edits.fields import Aggregate, FieldCommand
@@ -41,7 +41,10 @@ class ProfileValues(BaseModel):
 
     @classmethod
     def patch(cls, update: ProfileUpdate) -> EditValues:
-        values = cls.model_validate(update.validated().apply(Creator(account_id=0))).model_dump(mode="json")
+        update = update.validated()
+        values = cls.model_validate(update.apply(Creator(account_id=0))).model_dump(mode="json")
+        if update.links is not UNSET:
+            values["links"] = [asdict(link) for link in update.links]
         return EditValues.of(
             {field.name: values[field.name] for field in fields(update) if getattr(update, field.name) is not UNSET}
         )
@@ -51,6 +54,9 @@ class ProfileValues(BaseModel):
 class AccountEditorSnapshot:
     account: Account
     profile: Creator
+    links: tuple[ProfileLink, ...] = ()
+    handles: tuple[CreatorHandle, ...] = ()
+    """What others added to the page before its owner claimed it, and the owner's staff-only handles."""
 
 
 class AccountEditRepository(AccountRepository, Protocol):
@@ -97,7 +103,10 @@ class AccountProfileEdit(FieldCommand[AccountEditUnitOfWork, Account, ProfileVal
     async def capture(self, uow: AccountEditUnitOfWork, root: Account, command: EditCommand) -> ProfileValues:
         profile = await uow.accounts.get_profile(root.id)
         assert profile is not None
-        return ProfileValues.model_validate(profile)
+        handles = await uow.creators.handles(profile.id)
+        return ProfileValues.model_validate(profile).model_copy(
+            update={"links": tuple(link for row in handles if (link := ProfileLink.from_handle(row)) is not None)}
+        )
 
     @override
     async def validate(

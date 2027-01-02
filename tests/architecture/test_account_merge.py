@@ -1,6 +1,6 @@
 """Account merges give every foreign key a policy without leaking feature rules into CRUD."""
 
-from squid.core.accounts.infrastructure.account_merge import CLAIM_REVIEW_REFERENCES, IDENTITY_PROFILE_REFERENCES
+from squid.core.accounts.infrastructure.account_merge import IDENTITY_PROFILE_REFERENCES, SUGGESTION_REFERENCES
 from squid.core.permissions.infrastructure.account_merge import PERMISSION_PROVENANCE_REFERENCES
 from squid.core.persistence.account_merge import AccountReference
 from squid.core.persistence.base import Base
@@ -12,7 +12,7 @@ from squid.core.voting.infrastructure.account_merge import VOTING_REFERENCES
 def test_every_account_foreign_key_has_an_explicit_merge_disposition() -> None:
     reassigned = (
         *IDENTITY_PROFILE_REFERENCES,
-        *CLAIM_REVIEW_REFERENCES,
+        *SUGGESTION_REFERENCES,
         *SUBMISSION_REFERENCES,
         *PERMISSION_PROVENANCE_REFERENCES,
         *VOTING_REFERENCES,
@@ -22,7 +22,6 @@ def test_every_account_foreign_key_has_an_explicit_merge_disposition() -> None:
     coalesced = (
         AccountReference("build_favourites", "account_id"),
         AccountReference("saved_filters", "account_id"),
-        AccountReference("creator_alias_claims", "account_id"),
         AccountReference("votes", "account_id"),
         AccountReference("notification_profiles", "account_id"),
         AccountReference("notifications", "account_id"),

@@ -41,12 +41,13 @@ the account. The archive has a 16 MiB limit.
 
 - **Erased.** Their creator page and its place in others' collections, identities, the language saved for their Discord IDs, sessions, CLI devices, API keys they own,
   Minecraft server installations and grants, notification state, catalogue
-  preferences, build favourites, saved filters, unsaved build edits, scheduled polls, time zone, alias claims, permissions granted to them, editor seats on
+  preferences, build favourites, saved filters, unsaved build edits, scheduled polls, time zone, their pending suggestions about
+  creators, handles on their creator and on those merged into it, permissions granted to them, editor seats on
   others' drafts, and their unsubmitted drafts, even shared ones.
 - **Kept on the tombstone.** Builds they submitted, review history, drafts
   behind submitted builds, votes they opened, ballots (still counted), and staff
   actions such as grants, tags, and settings changes.
-- **Unlinked.** Creator aliases lose their claim. Credits that name the account
+- **Unlinked.** Approved suggestions they made lose their name. Credits that name the account
   follow the `credits` parameter: `keep_name` turns them into plain name credits
   with no provider subject, and `remove` deletes them and renumbers the rest.
   Removing avoids a shared "Deleted creator" name, which would become a creator

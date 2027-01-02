@@ -940,41 +940,6 @@ export type ChoiceOptionResponse = {
 export type ChronologicalSort = 'id' | 'newest' | 'oldest';
 
 /**
- * ClaimResolvedNotification
- */
-export type ClaimResolvedNotification = {
-    kind: 'claim_resolved';
-    name: string;
-    approved: number;
-    total: number;
-};
-
-/**
- * ClaimSelection
- */
-export type ClaimSelection = {
-    credit_id: string;
-    build_id: number;
-};
-
-/**
- * ClaimStatus
- *
- * Review state of an explicit alias claim.
- */
-export type ClaimStatus = 'pending' | 'approved' | 'rejected';
-
-/**
- * ClaimantIdentity
- */
-export type ClaimantIdentity = {
-    provider: IdentityProvider;
-    subject: string;
-    display_name: string | null;
-    verified_at: string | null;
-};
-
-/**
  * CleanupQuestion
  */
 export type CleanupQuestion = {
@@ -1331,6 +1296,18 @@ export type CreatorCollaborator = {
 };
 
 /**
+ * CreatorRef
+ */
+export type CreatorRef = {
+    id: string;
+    name: string | null;
+    avatar_url: string | null;
+    claimed: boolean;
+    provisional: boolean;
+    build_count: number;
+};
+
+/**
  * CreatorStats
  */
 export type CreatorStats = {
@@ -1341,6 +1318,32 @@ export type CreatorStats = {
     multi_size_records: Array<MultiSizeHolding>;
     record_holders: Array<RecordHolderSummary>;
     collaborators: Array<CreatorCollaborator>;
+};
+
+/**
+ * CreatorSuggestionDetail
+ */
+export type CreatorSuggestionDetail = {
+    id: number;
+    status: SuggestionStatus;
+    created_at: string;
+    resolved_at: string | null;
+    undone_at: string | null;
+    subject: string | null;
+    creator: CreatorRef | null;
+    merge: CreatorRef | null;
+    display_name: string | null;
+    handles: Array<ReviewedHandle>;
+    removed_handles: Array<PublicHandle>;
+    credits: Array<ReviewedCredit>;
+    approved_credit_ids: Array<string>;
+    source: string;
+    build_id: number | null;
+    suggested_by: HistoryActor | null;
+    resolved_by: HistoryActor | null;
+    evidence: Array<PublicHandle>;
+    from_link: boolean;
+    decide_after: string | null;
 };
 
 /**
@@ -1360,6 +1363,13 @@ export type CreatorViewer = {
 };
 
 /**
+ * CreatorVisibility
+ */
+export type CreatorVisibility = {
+    hidden: boolean;
+};
+
+/**
  * CreatorYear
  */
 export type CreatorYear = {
@@ -1373,40 +1383,6 @@ export type CreatorYear = {
  * How the attribution was obtained.
  */
 export type CreditAttribution = 'explicit' | 'assumed_sender';
-
-/**
- * CreditClaimApproval
- */
-export type CreditClaimApproval = {
-    credit_ids: Array<string>;
-    reassign?: boolean;
-};
-
-/**
- * CreditClaimDetail
- */
-export type CreditClaimDetail = {
-    id: number;
-    name: string;
-    created_at: string;
-    resolved_at: string | null;
-    status: ClaimStatus;
-    credits: Array<ClaimSelection>;
-    approved_credit_ids: Array<string>;
-    claimant_id?: string | null;
-};
-
-/**
- * CreditClaimReview
- */
-export type CreditClaimReview = {
-    id: number;
-    name: string;
-    created_at: string;
-    claimant: HistoryActor;
-    claimant_identities: Array<ClaimantIdentity>;
-    credits: Array<ReviewedCredit>;
-};
 
 /**
  * CreditFields
@@ -1514,6 +1490,17 @@ export type DecisionDetail = {
     allowed: boolean;
     reason: Reason;
     trace: Array<RuleDetail>;
+};
+
+/**
+ * DecisionInput
+ */
+export type DecisionInput = {
+    handles?: {
+        [key: string]: 'public' | 'staff';
+    };
+    credit_ids?: Array<string>;
+    reassign?: boolean;
 };
 
 /**
@@ -2279,7 +2266,7 @@ export type EntryKind = 'message' | 'note' | 'event';
  *
  * Stable machine-readable application error codes.
  */
-export type ErrorCode = 'ACCOUNT_ALREADY_LINKED' | 'ACCOUNT_DELETION_BLOCKED' | 'ACCOUNT_IDENTITY_NOT_FOUND' | 'ACCOUNT_NOT_FOUND' | 'ALIAS_ALREADY_ADDED' | 'ALIAS_ALREADY_CLAIMED' | 'ALIAS_IN_USE' | 'BUILD_BUSY' | 'BUILD_NOT_FOUND' | 'COLLECTION_LIMIT' | 'COLLECTION_ENTRY_LIMIT' | 'COLLECTION_DUPLICATE_ENTRY' | 'CLAIM_NOT_FOUND' | 'CREDITED_NAME_NOT_FOUND' | 'CONFIGURATION_ERROR' | 'CONSENT_REQUIRED' | 'CONSENT_VERSION_STALE' | 'DATA_INTEGRITY_ERROR' | 'DOMAIN_ERROR' | 'INFRASTRUCTURE_ERROR' | 'IDEMPOTENCY_CONFLICT' | 'IDEMPOTENCY_IN_PROGRESS' | 'INTERNAL_ERROR' | 'INVALID_BUILD' | 'INVALID_MESSAGE' | 'INVALID_PAGE_CURSOR' | 'INVALID_QUERY' | 'INVALID_REQUEST' | 'INVALID_STATE' | 'INVALID_ACCOUNT' | 'INVALID_MERGE_CODE' | 'INVALID_PROFILE' | 'INVALID_VERIFICATION_CODE' | 'INVALID_VERSION' | 'LAST_IDENTITY' | 'LINK_RESERVATION_EXPIRED' | 'INVALID_VOTE_CONFIGURATION' | 'MESSAGE_NOT_FOUND' | 'MINECRAFT_ACCOUNT_NOT_FOUND' | 'MINECRAFT_SERVICE_UNAVAILABLE' | 'NOT_FOUND' | 'PERSISTENCE_ERROR' | 'RATE_LIMITED' | 'RECENT_SIGN_IN_REQUIRED' | 'RECORD_NOT_FOUND' | 'REVISION_CONFLICT' | 'REVISION_REQUIRED' | 'SCHEMATIC_INVALID' | 'SCHEMATIC_NOT_FOUND' | 'SCHEMATIC_RENDER_REFUSED' | 'SCHEMATIC_RENDER_UNAVAILABLE' | 'SCHEMATIC_SUPPORT_UNAVAILABLE' | 'SCHEMATIC_TIMEOUT' | 'SCHEMATIC_TOO_LARGE' | 'SCHEMATIC_WORKER_CRASHED' | 'TAG_NOT_FOUND' | 'UNAUTHORIZED' | 'VALIDATION_ERROR' | 'VERIFICATION_ATTEMPTS_EXHAUSTED' | 'VERSION_CATALOG_UNAVAILABLE' | 'VERSION_EXISTS' | 'VERSION_IN_USE' | 'VERSION_NOT_FOUND' | 'VOTE_SESSION_NOT_FOUND';
+export type ErrorCode = 'ACCOUNT_ALREADY_LINKED' | 'ACCOUNT_DELETION_BLOCKED' | 'ACCOUNT_IDENTITY_NOT_FOUND' | 'ACCOUNT_NOT_FOUND' | 'ALIAS_ALREADY_ADDED' | 'ALIAS_IN_USE' | 'BUILD_BUSY' | 'BUILD_NOT_FOUND' | 'COLLECTION_LIMIT' | 'COLLECTION_ENTRY_LIMIT' | 'COLLECTION_DUPLICATE_ENTRY' | 'CREATOR_CLAIMED' | 'CREATOR_HANDLE_TAKEN' | 'CREATOR_NOT_FOUND' | 'CREATOR_OWNER_ANSWER_PENDING' | 'CREATOR_SUGGESTION_LIMIT' | 'CREATOR_SUGGESTION_NOT_FOUND' | 'CREDIT_OWNED' | 'CREDITED_NAME_NOT_FOUND' | 'CONFIGURATION_ERROR' | 'CONSENT_REQUIRED' | 'CONSENT_VERSION_STALE' | 'DATA_INTEGRITY_ERROR' | 'DOMAIN_ERROR' | 'INFRASTRUCTURE_ERROR' | 'IDEMPOTENCY_CONFLICT' | 'IDEMPOTENCY_IN_PROGRESS' | 'INTERNAL_ERROR' | 'INVALID_BUILD' | 'INVALID_MESSAGE' | 'INVALID_PAGE_CURSOR' | 'INVALID_QUERY' | 'INVALID_REQUEST' | 'INVALID_STATE' | 'INVALID_ACCOUNT' | 'INVALID_MERGE_CODE' | 'INVALID_PROFILE' | 'INVALID_VERIFICATION_CODE' | 'INVALID_VERSION' | 'LAST_IDENTITY' | 'LINK_RESERVATION_EXPIRED' | 'INVALID_VOTE_CONFIGURATION' | 'MESSAGE_NOT_FOUND' | 'MINECRAFT_ACCOUNT_NOT_FOUND' | 'MINECRAFT_SERVICE_UNAVAILABLE' | 'NOT_FOUND' | 'PERSISTENCE_ERROR' | 'RATE_LIMITED' | 'RECENT_SIGN_IN_REQUIRED' | 'RECORD_NOT_FOUND' | 'REVISION_CONFLICT' | 'REVISION_REQUIRED' | 'SCHEMATIC_INVALID' | 'SCHEMATIC_NOT_FOUND' | 'SCHEMATIC_RENDER_REFUSED' | 'SCHEMATIC_RENDER_UNAVAILABLE' | 'SCHEMATIC_SUPPORT_UNAVAILABLE' | 'SCHEMATIC_TIMEOUT' | 'SCHEMATIC_TOO_LARGE' | 'SCHEMATIC_WORKER_CRASHED' | 'TAG_NOT_FOUND' | 'UNAUTHORIZED' | 'VALIDATION_ERROR' | 'VERIFICATION_ATTEMPTS_EXHAUSTED' | 'VERSION_CATALOG_UNAVAILABLE' | 'VERSION_EXISTS' | 'VERSION_IN_USE' | 'VERSION_NOT_FOUND' | 'VOTE_SESSION_NOT_FOUND';
 
 /**
  * ErrorReportDayDetail
@@ -2876,6 +2863,21 @@ export type GroupedReport = {
 };
 
 /**
+ * HandleInput
+ */
+export type HandleInput = {
+    text: string;
+    platform?: Platform | null;
+};
+
+/**
+ * HandleVisibility
+ */
+export type HandleVisibility = {
+    public: boolean;
+};
+
+/**
  * HeldRegion
  */
 export type HeldRegion = {
@@ -2962,15 +2964,6 @@ export type IdentityDetail = {
 };
 
 /**
- * IdentityDetails
- */
-export type IdentityDetails = {
-    provider: IdentityProvider;
-    subject: string;
-    display_name?: string | null;
-};
-
-/**
  * IdentityProvider
  *
  * An independently verified external identity namespace.
@@ -3003,7 +2996,7 @@ export type InboxNotificationDetail = {
     created_at: string;
     read_at: string | null;
     href: string | null;
-    payload: BuildOutcomeNotification | SearchMatchNotification | CreatorBuildNotification | ClaimResolvedNotification | DraftSharedNotification | StaffSubmissionNotification | RecordGainedNotification | RecordAliasNotification | RecordRetiredNotification | CaseNotification;
+    payload: BuildOutcomeNotification | SearchMatchNotification | CreatorBuildNotification | SuggestionResolvedNotification | DraftSharedNotification | StaffSubmissionNotification | RecordGainedNotification | RecordAliasNotification | RecordRetiredNotification | CaseNotification;
 };
 
 /**
@@ -3235,6 +3228,13 @@ export type MembershipChange = {
     collection_id: string;
     revision: number;
     remove_entry_id?: string | null;
+};
+
+/**
+ * MergeAnswer
+ */
+export type MergeAnswer = {
+    same_person: boolean;
 };
 
 /**
@@ -3773,6 +3773,17 @@ export type OpeningStep = {
 export type OriginalState = 'processing' | 'ready' | 'failed' | 'too_large' | 'unsupported';
 
 /**
+ * OtherHandle
+ */
+export type OtherHandle = {
+    id: number;
+    platform: Platform;
+    value: string;
+    url: string | null;
+    is_public: boolean;
+};
+
+/**
  * OutdatedVote
  */
 export type OutdatedVote = {
@@ -3846,20 +3857,10 @@ export type PageSquidApiV1SchemasCliAuthCliDeviceResponse = {
 };
 
 /**
- * Page[CreditClaimDetail]
+ * Page[CreatorSuggestionDetail]
  */
-export type PageSquidApiV1SchemasCreatorsCreditClaimDetail = {
-    items: Array<CreditClaimDetail>;
-    total: number;
-    next: PageAnchor | null;
-    prev: PageAnchor | null;
-};
-
-/**
- * Page[CreditClaimReview]
- */
-export type PageSquidApiV1SchemasCreatorsCreditClaimReview = {
-    items: Array<CreditClaimReview>;
+export type PageSquidApiV1SchemasCreatorsCreatorSuggestionDetail = {
+    items: Array<CreatorSuggestionDetail>;
     total: number;
     next: PageAnchor | null;
     prev: PageAnchor | null;
@@ -4246,6 +4247,13 @@ export type PermissionNodeDetail = {
 };
 
 /**
+ * Platform
+ *
+ * A place that identifies people. The first three are also `IdentityProvider` and `CreditKind` values.
+ */
+export type Platform = 'discord' | 'java' | 'bedrock' | 'youtube' | 'github' | 'website';
+
+/**
  * PlayerGrantResponse
  */
 export type PlayerGrantResponse = {
@@ -4376,6 +4384,7 @@ export type ProfileDetail = {
     links: Array<ProfileLinkDetail>;
     hidden: boolean;
     avatar: AvatarDetail | null;
+    handles: Array<OtherHandle>;
 };
 
 /**
@@ -4388,15 +4397,8 @@ export type ProfileEditorDetail = {
     links: Array<ProfileLinkDetail>;
     hidden: boolean;
     avatar: AvatarDetail | null;
+    handles: Array<OtherHandle>;
     revision: number;
-};
-
-/**
- * ProfileLink
- */
-export type ProfileLink = {
-    label: string;
-    url: string;
 };
 
 /**
@@ -4432,25 +4434,6 @@ export type ProtocolCapabilities = {
 export type ProtocolInterval = {
     minimum: number;
     maximum: number;
-};
-
-/**
- * PublicAccountDetail
- */
-export type PublicAccountDetail = {
-    id: string;
-    hidden: boolean;
-    aliases?: Array<CreditedNameCount>;
-    canonical_id?: string | null;
-    name?: string | null;
-    display_name?: string | null;
-    bio?: string | null;
-    pronouns?: string | null;
-    links?: Array<ProfileLink>;
-    avatar_url?: string | null;
-    joined_at?: string | null;
-    identities?: Array<IdentityDetails>;
-    viewer?: CreatorViewer | null;
 };
 
 /**
@@ -4572,6 +4555,38 @@ export type PublicBuildTag = {
     value: string | boolean | null;
     unit: string | null;
     edition?: 'Java' | 'Bedrock' | null;
+};
+
+/**
+ * PublicCreatorDetail
+ */
+export type PublicCreatorDetail = {
+    id: string;
+    hidden: boolean;
+    claimed?: boolean;
+    aliases?: Array<CreditedNameCount>;
+    canonical_id?: string | null;
+    name?: string | null;
+    display_name?: string | null;
+    bio?: string | null;
+    pronouns?: string | null;
+    handles?: Array<PublicHandle>;
+    avatar_url?: string | null;
+    joined_at?: string | null;
+    viewer?: CreatorViewer | null;
+    was_redirected: boolean;
+};
+
+/**
+ * PublicHandle
+ */
+export type PublicHandle = {
+    platform: Platform;
+    value: string;
+    url?: string | null;
+    label?: string | null;
+    verified?: boolean;
+    id?: number | null;
 };
 
 /**
@@ -5654,9 +5669,19 @@ export type ReviewVoteSummary = {
 export type ReviewedCredit = {
     credit_id: string;
     build_id: number;
+    credited_as: string;
     catalogue_name: CatalogueName | null;
     given_name: string | null;
-    owner: HistoryActor | null;
+    owner: CreatorRef | null;
+};
+
+/**
+ * ReviewedHandle
+ */
+export type ReviewedHandle = {
+    handle: PublicHandle;
+    decision: string | null;
+    matches: Array<CreatorRef>;
 };
 
 /**
@@ -6701,6 +6726,20 @@ export type SubmissionView = {
 export type SubscriptionKind = 'creator' | 'record' | 'record_filter' | 'build_search';
 
 /**
+ * SuggestionInput
+ */
+export type SuggestionInput = {
+    creator_id?: string | null;
+    display_name?: string | null;
+    handles?: Array<HandleInput>;
+    removed_handle_ids?: Array<number>;
+    credit_ids?: Array<string>;
+    merge_creator_id?: string | null;
+    source?: string;
+    decision?: DecisionInput | null;
+};
+
+/**
  * SuggestionItem
  */
 export type SuggestionItem = {
@@ -6729,6 +6768,16 @@ export type SuggestionReplacement = {
 };
 
 /**
+ * SuggestionResolvedNotification
+ */
+export type SuggestionResolvedNotification = {
+    kind: 'suggestion_resolved';
+    name: string;
+    approved: number;
+    total: number;
+};
+
+/**
  * SuggestionSourceInfo
  */
 export type SuggestionSourceInfo = {
@@ -6739,6 +6788,11 @@ export type SuggestionSourceInfo = {
     multi_value: string | null;
     requires_authentication: boolean;
 };
+
+/**
+ * SuggestionStatus
+ */
+export type SuggestionStatus = 'pending' | 'approved' | 'rejected';
 
 /**
  * SuppliedFileResponse
@@ -8221,62 +8275,6 @@ export type AccountBuildsResponses = {
 
 export type AccountBuildsResponse = AccountBuildsResponses[keyof AccountBuildsResponses];
 
-export type AccountPublicCollectionsData = {
-    body?: never;
-    headers?: {
-        'If-None-Match'?: string;
-    };
-    path: {
-        account_id: string;
-    };
-    query?: {
-        /**
-         * Maximum number of items to return.
-         */
-        page_size?: number;
-        /**
-         * Number of items to skip. Excludes cursor.
-         */
-        offset?: number | null;
-        /**
-         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
-         */
-        cursor?: string | null;
-        sort?: ChronologicalSort;
-    };
-    url: '/v1/accounts/{account_id}/collections';
-};
-
-export type AccountPublicCollectionsErrors = {
-    /**
-     * Bad Request
-     */
-    400: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type AccountPublicCollectionsError = AccountPublicCollectionsErrors[keyof AccountPublicCollectionsErrors];
-
-export type AccountPublicCollectionsResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: PageSquidCoreCollectionsServiceCollectionSummary;
-};
-
-export type AccountPublicCollectionsResponse = AccountPublicCollectionsResponses[keyof AccountPublicCollectionsResponses];
-
 export type AccountDeleteData = {
     body?: never;
     headers?: {
@@ -8455,12 +8453,12 @@ export type AccountCreditedNamesResponses = {
 
 export type AccountCreditedNamesResponse = AccountCreditedNamesResponses[keyof AccountCreditedNamesResponses];
 
-export type AccountCreditClaimsData = {
+export type AccountSuggestionsData = {
     body?: never;
     path?: never;
     query?: {
         history?: boolean;
-        claim_id?: number | null;
+        suggestion_id?: number | null;
         /**
          * Number of items to skip. Excludes cursor.
          */
@@ -8475,10 +8473,10 @@ export type AccountCreditClaimsData = {
          */
         page_size?: number;
     };
-    url: '/v1/accounts/me/claims';
+    url: '/v1/accounts/me/suggestions';
 };
 
-export type AccountCreditClaimsErrors = {
+export type AccountSuggestionsErrors = {
     /**
      * Bad Request
      */
@@ -8505,35 +8503,33 @@ export type AccountCreditClaimsErrors = {
     503: ProblemDetail;
 };
 
-export type AccountCreditClaimsError = AccountCreditClaimsErrors[keyof AccountCreditClaimsErrors];
+export type AccountSuggestionsError = AccountSuggestionsErrors[keyof AccountSuggestionsErrors];
 
-export type AccountCreditClaimsResponses = {
+export type AccountSuggestionsResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: PageSquidApiV1SchemasCreatorsCreditClaimDetail;
+    200: PageSquidApiV1SchemasCreatorsCreatorSuggestionDetail;
 };
 
-export type AccountCreditClaimsResponse = AccountCreditClaimsResponses[keyof AccountCreditClaimsResponses];
+export type AccountSuggestionsResponse = AccountSuggestionsResponses[keyof AccountSuggestionsResponses];
 
-export type AccountCreatorStatsData = {
+export type AccountMergeSuggestionsData = {
     body?: never;
-    path: {
-        account_id: string;
-    };
+    path?: never;
     query?: never;
-    url: '/v1/accounts/{account_id}/creator-stats';
+    url: '/v1/accounts/me/merge-suggestions';
 };
 
-export type AccountCreatorStatsErrors = {
+export type AccountMergeSuggestionsErrors = {
     /**
-     * Not Found
+     * Unauthorized
      */
-    404: ProblemDetail;
+    401: ProblemDetail;
     /**
-     * Unprocessable Entity
+     * Forbidden
      */
-    422: ValidationProblemDetail;
+    403: ProblemDetail;
     /**
      * Too Many Requests
      */
@@ -8544,16 +8540,16 @@ export type AccountCreatorStatsErrors = {
     503: ProblemDetail;
 };
 
-export type AccountCreatorStatsError = AccountCreatorStatsErrors[keyof AccountCreatorStatsErrors];
+export type AccountMergeSuggestionsError = AccountMergeSuggestionsErrors[keyof AccountMergeSuggestionsErrors];
 
-export type AccountCreatorStatsResponses = {
+export type AccountMergeSuggestionsResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: CreatorStats;
+    200: Array<CreatorSuggestionDetail>;
 };
 
-export type AccountCreatorStatsResponse = AccountCreatorStatsResponses[keyof AccountCreatorStatsResponses];
+export type AccountMergeSuggestionsResponse = AccountMergeSuggestionsResponses[keyof AccountMergeSuggestionsResponses];
 
 export type AccountBuildIndexingSetData = {
     body: BuildIndexingRequest;
@@ -9237,45 +9233,6 @@ export type AccountMergeOfferCompleteResponses = {
 
 export type AccountMergeOfferCompleteResponse = AccountMergeOfferCompleteResponses[keyof AccountMergeOfferCompleteResponses];
 
-export type AccountPublicGetData = {
-    body?: never;
-    path: {
-        account_id: string;
-    };
-    query?: never;
-    url: '/v1/accounts/{account_id}';
-};
-
-export type AccountPublicGetErrors = {
-    /**
-     * Not Found
-     */
-    404: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type AccountPublicGetError = AccountPublicGetErrors[keyof AccountPublicGetErrors];
-
-export type AccountPublicGetResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: PublicAccountDetail;
-};
-
-export type AccountPublicGetResponse = AccountPublicGetResponses[keyof AccountPublicGetResponses];
-
 export type AccountMinecraftRefreshData = {
     body?: never;
     headers?: {
@@ -9466,10 +9423,422 @@ export type AccountProfileGetResponses = {
 
 export type AccountProfileGetResponse = AccountProfileGetResponses[keyof AccountProfileGetResponses];
 
-export type CreditClaimQueueData = {
+export type CreatorGetData = {
+    body?: never;
+    path: {
+        creator_id: string;
+    };
+    query?: never;
+    url: '/v1/creators/{creator_id}';
+};
+
+export type CreatorGetErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CreatorGetError = CreatorGetErrors[keyof CreatorGetErrors];
+
+export type CreatorGetResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: PublicCreatorDetail;
+};
+
+export type CreatorGetResponse = CreatorGetResponses[keyof CreatorGetResponses];
+
+export type CreatorCollectionsData = {
+    body?: never;
+    headers?: {
+        'If-None-Match'?: string;
+    };
+    path: {
+        creator_id: string;
+    };
+    query?: {
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+        /**
+         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
+         */
+        cursor?: string | null;
+        sort?: ChronologicalSort;
+    };
+    url: '/v1/creators/{creator_id}/collections';
+};
+
+export type CreatorCollectionsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CreatorCollectionsError = CreatorCollectionsErrors[keyof CreatorCollectionsErrors];
+
+export type CreatorCollectionsResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: PageSquidCoreCollectionsServiceCollectionSummary;
+};
+
+export type CreatorCollectionsResponse = CreatorCollectionsResponses[keyof CreatorCollectionsResponses];
+
+export type CreatorStatsData = {
+    body?: never;
+    path: {
+        creator_id: string;
+    };
+    query?: never;
+    url: '/v1/creators/{creator_id}/stats';
+};
+
+export type CreatorStatsErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CreatorStatsError = CreatorStatsErrors[keyof CreatorStatsErrors];
+
+export type CreatorStatsResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: CreatorStats;
+};
+
+export type CreatorStatsResponse = CreatorStatsResponses[keyof CreatorStatsResponses];
+
+export type CreatorHistoryData = {
+    body?: never;
+    path: {
+        creator_id: string;
+    };
+    query?: {
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+        /**
+         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
+         */
+        cursor?: string | null;
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
+    };
+    url: '/v1/creators/{creator_id}/history';
+};
+
+export type CreatorHistoryErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CreatorHistoryError = CreatorHistoryErrors[keyof CreatorHistoryErrors];
+
+export type CreatorHistoryResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: PageSquidApiV1SchemasCreatorsCreatorSuggestionDetail;
+};
+
+export type CreatorHistoryResponse = CreatorHistoryResponses[keyof CreatorHistoryResponses];
+
+export type CreatorHandlesData = {
+    body?: never;
+    path: {
+        creator_id: string;
+    };
+    query?: never;
+    url: '/v1/creators/{creator_id}/handles';
+};
+
+export type CreatorHandlesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CreatorHandlesError = CreatorHandlesErrors[keyof CreatorHandlesErrors];
+
+export type CreatorHandlesResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<OtherHandle>;
+};
+
+export type CreatorHandlesResponse = CreatorHandlesResponses[keyof CreatorHandlesResponses];
+
+export type CreatorVisibilitySetData = {
+    body: CreatorVisibility;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        creator_id: string;
+    };
+    query?: never;
+    url: '/v1/creators/{creator_id}/visibility';
+};
+
+export type CreatorVisibilitySetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CreatorVisibilitySetError = CreatorVisibilitySetErrors[keyof CreatorVisibilitySetErrors];
+
+export type CreatorVisibilitySetResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: void;
+};
+
+export type CreatorVisibilitySetResponse = CreatorVisibilitySetResponses[keyof CreatorVisibilitySetResponses];
+
+export type CreatorHandleForgetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        creator_id: string;
+        handle_id: number;
+    };
+    query?: never;
+    url: '/v1/creators/{creator_id}/handles/{handle_id}';
+};
+
+export type CreatorHandleForgetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CreatorHandleForgetError = CreatorHandleForgetErrors[keyof CreatorHandleForgetErrors];
+
+export type CreatorHandleForgetResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: void;
+};
+
+export type CreatorHandleForgetResponse = CreatorHandleForgetResponses[keyof CreatorHandleForgetResponses];
+
+export type CreatorHandleVisibilityData = {
+    body: HandleVisibility;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        creator_id: string;
+        handle_id: number;
+    };
+    query?: never;
+    url: '/v1/creators/{creator_id}/handles/{handle_id}';
+};
+
+export type CreatorHandleVisibilityErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CreatorHandleVisibilityError = CreatorHandleVisibilityErrors[keyof CreatorHandleVisibilityErrors];
+
+export type CreatorHandleVisibilityResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: void;
+};
+
+export type CreatorHandleVisibilityResponse = CreatorHandleVisibilityResponses[keyof CreatorHandleVisibilityResponses];
+
+export type CreatorSuggestionQueueData = {
     body?: never;
     path?: never;
     query?: {
+        build_id?: number | null;
+        suggestion_id?: number | null;
         /**
          * Number of items to skip. Excludes cursor.
          */
@@ -9484,10 +9853,10 @@ export type CreditClaimQueueData = {
          */
         page_size?: number;
     };
-    url: '/v1/claims';
+    url: '/v1/creators/suggestions';
 };
 
-export type CreditClaimQueueErrors = {
+export type CreatorSuggestionQueueErrors = {
     /**
      * Bad Request
      */
@@ -9514,33 +9883,31 @@ export type CreditClaimQueueErrors = {
     503: ProblemDetail;
 };
 
-export type CreditClaimQueueError = CreditClaimQueueErrors[keyof CreditClaimQueueErrors];
+export type CreatorSuggestionQueueError = CreatorSuggestionQueueErrors[keyof CreatorSuggestionQueueErrors];
 
-export type CreditClaimQueueResponses = {
+export type CreatorSuggestionQueueResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: PageSquidApiV1SchemasCreatorsCreditClaimReview;
+    200: PageSquidApiV1SchemasCreatorsCreatorSuggestionDetail;
 };
 
-export type CreditClaimQueueResponse = CreditClaimQueueResponses[keyof CreditClaimQueueResponses];
+export type CreatorSuggestionQueueResponse = CreatorSuggestionQueueResponses[keyof CreatorSuggestionQueueResponses];
 
-export type CreditClaimApproveData = {
-    body: CreditClaimApproval;
+export type CreatorSuggestData = {
+    body: SuggestionInput;
     headers?: {
         /**
          * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
          */
         'Idempotency-Key'?: string | null;
     };
-    path: {
-        claim_id: number;
-    };
+    path?: never;
     query?: never;
-    url: '/v1/claims/{claim_id}/approve';
+    url: '/v1/creators/suggestions';
 };
 
-export type CreditClaimApproveErrors = {
+export type CreatorSuggestErrors = {
     /**
      * Bad Request
      */
@@ -9575,18 +9942,79 @@ export type CreditClaimApproveErrors = {
     503: ProblemDetail;
 };
 
-export type CreditClaimApproveError = CreditClaimApproveErrors[keyof CreditClaimApproveErrors];
+export type CreatorSuggestError = CreatorSuggestErrors[keyof CreatorSuggestErrors];
 
-export type CreditClaimApproveResponses = {
+export type CreatorSuggestResponses = {
+    /**
+     * Document created, URL follows
+     */
+    201: CreatorSuggestionDetail;
+};
+
+export type CreatorSuggestResponse = CreatorSuggestResponses[keyof CreatorSuggestResponses];
+
+export type CreatorSuggestionApproveData = {
+    body: DecisionInput;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        suggestion_id: number;
+    };
+    query?: never;
+    url: '/v1/creators/suggestions/{suggestion_id}/approve';
+};
+
+export type CreatorSuggestionApproveErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CreatorSuggestionApproveError = CreatorSuggestionApproveErrors[keyof CreatorSuggestionApproveErrors];
+
+export type CreatorSuggestionApproveResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: CreditClaimDetail;
+    200: CreatorSuggestionDetail;
 };
 
-export type CreditClaimApproveResponse = CreditClaimApproveResponses[keyof CreditClaimApproveResponses];
+export type CreatorSuggestionApproveResponse = CreatorSuggestionApproveResponses[keyof CreatorSuggestionApproveResponses];
 
-export type CreditClaimRejectData = {
+export type CreatorSuggestionRejectData = {
     body?: never;
     headers?: {
         /**
@@ -9595,13 +10023,13 @@ export type CreditClaimRejectData = {
         'Idempotency-Key'?: string | null;
     };
     path: {
-        claim_id: number;
+        suggestion_id: number;
     };
     query?: never;
-    url: '/v1/claims/{claim_id}/reject';
+    url: '/v1/creators/suggestions/{suggestion_id}/reject';
 };
 
-export type CreditClaimRejectErrors = {
+export type CreatorSuggestionRejectErrors = {
     /**
      * Unauthorized
      */
@@ -9632,16 +10060,247 @@ export type CreditClaimRejectErrors = {
     503: ProblemDetail;
 };
 
-export type CreditClaimRejectError = CreditClaimRejectErrors[keyof CreditClaimRejectErrors];
+export type CreatorSuggestionRejectError = CreatorSuggestionRejectErrors[keyof CreatorSuggestionRejectErrors];
 
-export type CreditClaimRejectResponses = {
+export type CreatorSuggestionRejectResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: CreditClaimDetail;
+    200: CreatorSuggestionDetail;
 };
 
-export type CreditClaimRejectResponse = CreditClaimRejectResponses[keyof CreditClaimRejectResponses];
+export type CreatorSuggestionRejectResponse = CreatorSuggestionRejectResponses[keyof CreatorSuggestionRejectResponses];
+
+export type CreatorMergeUndoData = {
+    body?: never;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        suggestion_id: number;
+    };
+    query?: never;
+    url: '/v1/creators/suggestions/{suggestion_id}/undo';
+};
+
+export type CreatorMergeUndoErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CreatorMergeUndoError = CreatorMergeUndoErrors[keyof CreatorMergeUndoErrors];
+
+export type CreatorMergeUndoResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: CreatorSuggestionDetail;
+};
+
+export type CreatorMergeUndoResponse = CreatorMergeUndoResponses[keyof CreatorMergeUndoResponses];
+
+export type CreatorMergeAnswerData = {
+    body: MergeAnswer;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        suggestion_id: number;
+    };
+    query?: never;
+    url: '/v1/creators/suggestions/{suggestion_id}/answer';
+};
+
+export type CreatorMergeAnswerErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CreatorMergeAnswerError = CreatorMergeAnswerErrors[keyof CreatorMergeAnswerErrors];
+
+export type CreatorMergeAnswerResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: CreatorSuggestionDetail;
+};
+
+export type CreatorMergeAnswerResponse = CreatorMergeAnswerResponses[keyof CreatorMergeAnswerResponses];
+
+export type CreditedNameGetData = {
+    body?: never;
+    path: {
+        name_id: number;
+    };
+    query?: never;
+    url: '/v1/credited-names/{name_id}';
+};
+
+export type CreditedNameGetErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CreditedNameGetError = CreditedNameGetErrors[keyof CreditedNameGetErrors];
+
+export type CreditedNameGetResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: CreditedNameDetail;
+};
+
+export type CreditedNameGetResponse = CreditedNameGetResponses[keyof CreditedNameGetResponses];
+
+export type CreditedNameLookupData = {
+    body?: never;
+    path?: never;
+    query: {
+        name: string;
+    };
+    url: '/v1/credited-names/lookup';
+};
+
+export type CreditedNameLookupErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CreditedNameLookupError = CreditedNameLookupErrors[keyof CreditedNameLookupErrors];
+
+export type CreditedNameLookupResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: CreditedNameDetail;
+};
+
+export type CreditedNameLookupResponse = CreditedNameLookupResponses[keyof CreditedNameLookupResponses];
+
+export type CreditedNameSummaryData = {
+    body?: never;
+    path?: never;
+    query: {
+        name: string;
+    };
+    url: '/v1/credited-names/summary';
+};
+
+export type CreditedNameSummaryErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type CreditedNameSummaryError = CreditedNameSummaryErrors[keyof CreditedNameSummaryErrors];
+
+export type CreditedNameSummaryResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: CreditedNameSummary;
+};
+
+export type CreditedNameSummaryResponse = CreditedNameSummaryResponses[keyof CreditedNameSummaryResponses];
 
 export type BrowserProvidersListData = {
     body?: never;
@@ -23763,184 +24422,6 @@ export type TagAliasCreateResponses = {
 };
 
 export type TagAliasCreateResponse = TagAliasCreateResponses[keyof TagAliasCreateResponses];
-
-export type CreditedNameGetData = {
-    body?: never;
-    path: {
-        name_id: number;
-    };
-    query?: never;
-    url: '/v1/credited-names/{name_id}';
-};
-
-export type CreditedNameGetErrors = {
-    /**
-     * Not Found
-     */
-    404: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type CreditedNameGetError = CreditedNameGetErrors[keyof CreditedNameGetErrors];
-
-export type CreditedNameGetResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: CreditedNameDetail;
-};
-
-export type CreditedNameGetResponse = CreditedNameGetResponses[keyof CreditedNameGetResponses];
-
-export type CreditedNameLookupData = {
-    body?: never;
-    path?: never;
-    query: {
-        name: string;
-    };
-    url: '/v1/credited-names/lookup';
-};
-
-export type CreditedNameLookupErrors = {
-    /**
-     * Not Found
-     */
-    404: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type CreditedNameLookupError = CreditedNameLookupErrors[keyof CreditedNameLookupErrors];
-
-export type CreditedNameLookupResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: CreditedNameDetail;
-};
-
-export type CreditedNameLookupResponse = CreditedNameLookupResponses[keyof CreditedNameLookupResponses];
-
-export type CreditedNameSummaryData = {
-    body?: never;
-    path?: never;
-    query: {
-        name: string;
-    };
-    url: '/v1/credited-names/summary';
-};
-
-export type CreditedNameSummaryErrors = {
-    /**
-     * Not Found
-     */
-    404: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type CreditedNameSummaryError = CreditedNameSummaryErrors[keyof CreditedNameSummaryErrors];
-
-export type CreditedNameSummaryResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: CreditedNameSummary;
-};
-
-export type CreditedNameSummaryResponse = CreditedNameSummaryResponses[keyof CreditedNameSummaryResponses];
-
-export type CreditedNameClaimData = {
-    body?: never;
-    headers?: {
-        /**
-         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
-         */
-        'Idempotency-Key'?: string | null;
-    };
-    path: {
-        name_id: number;
-    };
-    query?: never;
-    url: '/v1/credited-names/{name_id}/claims';
-};
-
-export type CreditedNameClaimErrors = {
-    /**
-     * Bad Request
-     */
-    400: ProblemDetail;
-    /**
-     * Unauthorized
-     */
-    401: ProblemDetail;
-    /**
-     * Forbidden
-     */
-    403: ProblemDetail;
-    /**
-     * Not Found
-     */
-    404: ProblemDetail;
-    /**
-     * Conflict
-     */
-    409: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type CreditedNameClaimError = CreditedNameClaimErrors[keyof CreditedNameClaimErrors];
-
-export type CreditedNameClaimResponses = {
-    /**
-     * Document created, URL follows
-     */
-    201: CreditClaimDetail;
-};
-
-export type CreditedNameClaimResponse = CreditedNameClaimResponses[keyof CreditedNameClaimResponses];
 
 export type MinecraftVersionsListData = {
     body?: never;

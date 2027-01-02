@@ -5,7 +5,7 @@ import CreatorProfile from "@/features/catalogue/creators/CreatorProfile.svelte"
 import * as m from "@/locales/messages.gen";
 
 const url = new URL("https://squid.test/creators/123");
-const profile = { id: "123", hidden: false };
+const profile = { id: "123", hidden: false, claimed: true, was_redirected: false };
 const props = {
   url,
   profile,
@@ -36,10 +36,14 @@ it("shows public profile details and links other credited names to their pages",
       bio: "Redstone builder",
       pronouns: "they/them",
       joined_at: "2024-01-03T00:00:00Z",
-      links: [{ url: "https://builder.example", label: "Build archive" }],
-      identities: [
-        { provider: "java", subject: "visible", display_name: "SpaceBuilder" },
-        { provider: "discord", subject: "private" },
+      handles: [
+        {
+          platform: "website",
+          value: "https://builder.example",
+          url: "https://builder.example",
+          label: "Build archive",
+        },
+        { platform: "java", value: "SpaceBuilder", verified: true },
       ],
     },
   });
@@ -50,7 +54,6 @@ it("shows public profile details and links other credited names to their pages",
     expect.stringContaining("nofollow"),
   );
   expect(about.getByText(/SpaceBuilder/)).toBeVisible();
-  expect(about.queryByText("private")).toBeNull();
   expect(about.getByRole("link", { name: "SB" })).toHaveAttribute("href", "/credits/SB");
   expect(about.queryByRole("link", { name: "Space Builder" })).toBeNull();
   expect(screen.getByText("they/them")).toBeVisible();

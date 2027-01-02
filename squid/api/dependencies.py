@@ -9,6 +9,7 @@ from squid.core.accounts.application import AccountService
 from squid.core.auth.application.web import WebSessionService
 from squid.core.builds.application import BuildQueryService, BuildService
 from squid.core.catalogue.application import CatalogueStatsService
+from squid.core.creators.application.services import CreatorService
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.errors import ServiceUnavailableError
 from squid.core.media.errors import DraftMediaUnavailableError
@@ -83,6 +84,10 @@ def get_tags(application: Application) -> TagService:
     return application.tags
 
 
+def get_creators(application: Application) -> CreatorService:
+    return application.creators
+
+
 def get_accounts(application: Application) -> AccountService:
     return application.accounts
 
@@ -148,6 +153,7 @@ Schematics = NamedDependency[SkipValidation[SchematicService]]
 Search = NamedDependency[SkipValidation[SearchService]]
 Suggestions = NamedDependency[SkipValidation[SuggestionService]]
 Tags = NamedDependency[SkipValidation[TagService]]
+Creators = NamedDependency[SkipValidation[CreatorService]]
 Accounts = NamedDependency[SkipValidation[AccountService]]
 Versions = NamedDependency[SkipValidation[VersionService]]
 Votes = NamedDependency[SkipValidation[VoteService]]

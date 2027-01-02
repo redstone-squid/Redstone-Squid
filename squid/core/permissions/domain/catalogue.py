@@ -307,19 +307,19 @@ VERSION_ENTRY_DELETE = _b.node(
 ACCOUNT_CLAIM_LIST = _b.node(
     "account.claim.list",
     NodeScope.GLOBAL,
-    tr(t"permissions-list-pending-creator = List pending creator alias claims."),
+    tr(t"permissions-list-creator-suggestions = List pending suggestions about creators."),
     tags=(Tag.MODERATION, Tag.READONLY),
 )
 ACCOUNT_CLAIM_APPROVE = _b.node(
     "account.claim.approve",
     NodeScope.GLOBAL,
-    tr(t"permissions-approve-creator-alias = Approve a creator alias claim."),
+    tr(t"permissions-approve-creator-suggestion = Edit unclaimed creators and approve suggestions about them."),
     tags=(Tag.MODERATION,),
 )
 ACCOUNT_CLAIM_REJECT = _b.node(
     "account.claim.reject",
     NodeScope.GLOBAL,
-    tr(t"permissions-reject-creator-alias = Reject a creator alias claim."),
+    tr(t"permissions-reject-creator-suggestion = Reject suggestions about creators."),
     tags=(Tag.MODERATION,),
 )
 ACCOUNT_VERIFY_RELAY = _b.node(

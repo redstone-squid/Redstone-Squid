@@ -1,22 +1,23 @@
 <script lang="ts">
   import Search from "@lucide/svelte/icons/search";
+  import SuggestionRequests from "./SuggestionRequests.svelte";
   import { creditedNameRoute, requestsRoute } from "@/navigation/accounts";
-  import type { CreditedNameCount, CreditClaimDetail } from "@/generated/types.gen";
+  import type { CreatorSuggestionDetail, CreditedNameCount } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
-  import Badge from "@/ui/feedback/Badge.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
 
+  /** The names builds credit the visitor under, and what they have suggested about anyone. */
   type Props = {
-    claims: CreditClaimDetail[];
+    suggestions: CreatorSuggestionDetail[];
     names: CreditedNameCount[];
     more: boolean;
     searchHref: string;
   };
-  let { claims, names, more, searchHref }: Props = $props();
+  let { suggestions, names, more, searchHref }: Props = $props();
 </script>
 
 {#if names.length}
@@ -34,28 +35,20 @@
     </List>
   </Section>
 {/if}
-<Section id="claims" title={m.creatorClaims()} description={m.settingsClaimsDescription()}>
+<Section id="suggestions" title={m.personRequests()}>
   <Layout pattern="stack" gap="md">
-    {#if claims.length}
-      <List label={m.creatorClaims()}>
-        {#each claims as claim (claim.id)}
-          <ListItem title={claim.name} href={creditedNameRoute({ name: claim.name }).href()}>
-            {#snippet meta()}{m.settingsClaimCredits({ count: claim.credits.length })}{/snippet}
-            {#snippet trailing()}<Badge tone="warning" dot>{m.creatorClaimPending()}</Badge
-              >{/snippet}
-          </ListItem>
-        {/each}
-      </List>
+    {#if suggestions.length}
+      <SuggestionRequests {suggestions} />
     {:else}
-      <p>{m.requestsNoPending()} {m.settingsClaimsEmptyHint()}</p>
+      <p>{m.personRequestsNone()}</p>
     {/if}
     <Layout pattern="cluster">
       <Button href={searchHref} icon={Search}>{m.settingsClaimsFind()}</Button>
-      {#if more}<Button href={requestsRoute.href({ query: { tab: "claims", status: "active" } })}
+      {#if more}<Button href={requestsRoute.href({ query: { tab: "people", status: "active" } })}
           >{m.requestsAllActive()}</Button
         >{/if}
-      <Button href={requestsRoute.href({ query: { tab: "claims" } })}
-        >{m.requestsPastClaims()}</Button
+      <Button href={requestsRoute.href({ query: { tab: "people" } })}
+        >{m.personRequestsPast()}</Button
       >
     </Layout>
   </Layout>

@@ -19,7 +19,7 @@ from squid.core.builds.infrastructure.queries import PostgresBuildQueries
 from squid.core.builds.models import Build
 from squid.core.conversations.infrastructure import replied_submission
 from squid.core.creators.domain.profiles import CreatorViewer, avatar_url_for
-from squid.core.creators.infrastructure.attribution import attributed_credits
+from squid.core.creators.infrastructure.attribution import attributed_credits, creator_public_ids
 from squid.core.creators.infrastructure.names import account_names
 from squid.core.creators.models import Creator
 from squid.core.notifications.domain import InboxVisibility, SubscriptionTarget
@@ -315,13 +315,15 @@ class PostgresViewerRepository:
         return user, SessionCounts(unread_count, active, attention, None)
 
     async def build_state(self, account_id: int, build: Build) -> tuple[dict[UUID, int], ViewerBallot | None]:
+        ids, credits = creator_public_ids(), attributed_credits()
         follows = (
-            select(NotificationSubscription.creator_id, NotificationSubscription.id)
-            .join(Account, Account.public_account_id == NotificationSubscription.creator_id)
+            select(Creator.public_id, NotificationSubscription.id)
+            .join(ids, ids.c.public_id == NotificationSubscription.creator_id)
+            .join(Creator, Creator.id == ids.c.creator_id)
             .where(
                 NotificationSubscription.account_id == account_id,
                 NotificationSubscription.enabled,
-                Account.id.in_(build.credited_creator_account_ids),
+                Creator.id.in_(select(credits.c.creator_id).where(credits.c.build_id == build.id)),
             )
         )
         active = (
@@ -335,7 +337,7 @@ class PostgresViewerRepository:
             Vote.account_id == account_id, Vote.vote_session_id == active.scalar_subquery()
         )
         session = self._active_session()
-        subscriptions = {key: value for key, value in await session.execute(follows) if key is not None}
+        subscriptions = {key: value for key, value in await session.execute(follows)}
         row = (await session.execute(ballot)).one_or_none()
         return subscriptions, ViewerBallot(*row) if row else None
 
@@ -353,13 +355,18 @@ class PostgresViewerRepository:
         return await session.scalar(query)
 
     async def creator(self, account_id: int, public_id: UUID) -> CreatorViewer:
+        # Someone may follow the page by the address it had before a merge.
+        ids = creator_public_ids()
+        person = select(ids.c.creator_id).where(ids.c.public_id == public_id).scalar_subquery()
         sub = (
             select(NotificationSubscription.id)
+            .join(ids, ids.c.public_id == NotificationSubscription.creator_id)
             .where(
                 NotificationSubscription.account_id == account_id,
                 NotificationSubscription.enabled,
-                NotificationSubscription.creator_id == public_id,
+                ids.c.creator_id == person,
             )
+            .limit(1)
             .scalar_subquery()
         )
         session = self._active_session()

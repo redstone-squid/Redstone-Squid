@@ -8,7 +8,6 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.bot.moderation import ReviewInbox
-from squid.core.accounts.application import AccountService
 from squid.core.actors import ActingContext, UserActor
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.builds.application import BuildQueryService
@@ -20,6 +19,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.models import Door
+from squid.core.creators.application.services import CreatorService
 from squid.core.pagination import PageSelector, offset_page
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
@@ -111,8 +111,8 @@ def review_inbox() -> ReviewInbox:
     case = ReportCase(ReportGroup(1, None, ReportKind.INVALID, (report,)), doors[0], None, {})
     reports = create_autospec(CatalogueReports, instance=True)
     reports.inbox_case.side_effect = lambda offset: (case if offset == 0 else None, False)
-    accounts = AsyncMock(spec=AccountService)
-    accounts.claim_review_page.return_value = offset_page([], offset=0, page_size=5)
+    creators = AsyncMock(spec=CreatorService)
+    creators.queue.return_value = offset_page([], offset=0, page_size=5)
 
     def names(rows: list[Any]) -> Any:
         async def page(selector: PageSelector, page_size: int, **_: object) -> Any:
@@ -149,7 +149,7 @@ def review_inbox() -> ReviewInbox:
                 viewer_queries=viewer,
                 build_queries=queries,
                 catalogue_reports=reports,
-                accounts=accounts,
+                creators=creators,
                 tag_review=tag_review,
                 tags=tags,
                 permissions=AsyncMock(spec=PermissionService),

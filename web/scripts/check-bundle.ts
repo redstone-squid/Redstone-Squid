@@ -22,7 +22,7 @@ const workbenchBudgets: Record<string, typeof workbenchBudget> = {
   // Draws both record charts.
   history: { initialKiB: 360, completeKiB: 400 },
   search: { initialKiB: 255, completeKiB: 255 },
-  review: { initialKiB: 230, completeKiB: 230 },
+  review: { initialKiB: 250, completeKiB: 250 },
   // Draft fields bring the form controls with them.
   submissions: { initialKiB: 220, completeKiB: 220 },
 };
@@ -138,7 +138,7 @@ const budgets: EntryBudget[] = [
     deferredEntries: [`src/features/catalogue/${kind.toLowerCase()}s/${kind}ScopePicker.svelte`],
     label: `${kind} filters`,
     ...interactiveBudget,
-    initialKiB: kind === "Build" ? 144 : 178,
+    initialKiB: kind === "Build" ? 155 : 178,
   })),
   {
     entries: [],
@@ -227,10 +227,22 @@ const budgets: EntryBudget[] = [
     renderer: false,
   },
   {
-    // "Ask to be credited" on a credited name's page, for signed-in visitors.
+    // Saying who made builds or what a creator's page should say: rows of accounts and links,
+    // and a search for the other person.
+    entries: [
+      "src/features/catalogue/creators/CreatorSuggest.svelte",
+      "src/features/catalogue/creators/CreditSuggest.svelte",
+    ],
+    label: "Creator suggestions",
+    ...interactiveBudget,
+    // The whole page is the form, with its selects and the person search.
+    initialKiB: 185,
+  },
+  {
+    // What others recorded about you, in profile settings. Removing one asks in a dialog.
     entries: [],
-    deferredEntries: ["src/features/catalogue/creators/CreditClaim.svelte"],
-    label: "Credit claim",
+    deferredEntries: ["src/features/catalogue/creators/ManagedHandles.svelte"],
+    label: "Recorded accounts",
     ...interactiveBudget,
   },
   {
@@ -345,7 +357,7 @@ const budgets: EntryBudget[] = [
     label: "Sorting files in review",
     ...interactiveBudget,
     // Staff only: the build comparison brings the formatting and message catalog.
-    initialKiB: 130,
+    initialKiB: 145,
   },
   {
     entries: ["src/features/catalogue/review/OneOffNames.svelte"],

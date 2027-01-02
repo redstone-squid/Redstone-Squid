@@ -1,6 +1,7 @@
 """Query-language completion tests that need no database."""
 
 from collections.abc import Iterator, Sequence
+from uuid import UUID
 
 import pytest
 
@@ -8,7 +9,7 @@ from squid.core.actors import ActingContext, AnonymousActor, current_acting_cont
 from squid.core.cache import TtlCache
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
 from squid.core.search.domain.scope import SearchScope
-from squid.core.suggestions.application.queries import TagEntry
+from squid.core.suggestions.application.queries import PersonEntry, TagEntry
 from squid.core.suggestions.domain import SuggestionRequest
 from squid.core.suggestions.infrastructure.providers.search_query import SearchQueryProvider
 
@@ -42,9 +43,9 @@ class FakeFilterValues:
             TagEntry(2, "z", "Zig Zag", "pattern", aliases=("woven",)),
         ]
 
-    async def creator_profiles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]:
-        profiles = [("9d10eb8e-3bd0-44d6-a207-a6a4dc564e58", "Bob")]
-        return [profile for profile in profiles if profile[1].casefold().startswith(query.casefold())][:limit]
+    async def creator_profiles(self, query: str, *, limit: int) -> Sequence[PersonEntry]:
+        profiles = [PersonEntry(UUID("9d10eb8e-3bd0-44d6-a207-a6a4dc564e58"), "Bob", (), 1, claimed=True)]
+        return [profile for profile in profiles if profile.name.casefold().startswith(query.casefold())][:limit]
 
     async def filter_values(
         self, field_name: str, prefix: str, *, scope: SearchScope = SearchScope.ALL, limit: int

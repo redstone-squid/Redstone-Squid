@@ -1,9 +1,9 @@
 ---
 import { requestsRoute } from "@/navigation/accounts";
-import { accountCreditClaims, submissionsList } from "@/generated/sdk.gen";
+import { accountSuggestions, submissionsList } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import SubmissionList from "@/features/submissions/SubmissionList.svelte";
-import ClaimRequests from "@/features/account/ClaimRequests.svelte";
+import SuggestionRequests from "@/features/catalogue/creators/SuggestionRequests.svelte";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { pageLinks, readPageAddress } from "@/server/pagination";
@@ -17,16 +17,20 @@ import PageHeader from "@/ui/patterns/PageHeader.svelte";
 
 const client = Astro.locals.api;
 const headers = { Cookie: requireSession(Astro) };
-const { tab = "submissions", status, claim } = requestsRoute.read(Astro.url);
+const { tab = "submissions", status, suggestion } = requestsRoute.read(Astro.url);
 const history = status !== "active";
 const address = readPageAddress(Astro.url.searchParams);
 const query = { ...address, history };
 const page =
-  tab === "claims"
+  tab === "people"
     ? {
         tab,
         ...(await load(
-          accountCreditClaims({ client, headers, query: { ...query, claim_id: claim } }),
+          accountSuggestions({
+            client,
+            headers,
+            query: { ...query, suggestion_id: suggestion },
+          }),
         )),
       }
     : { tab, ...(await load(submissionsList({ client, headers, query }))) };
@@ -47,23 +51,27 @@ const href = (active: boolean) =>
           current: tab === "submissions",
         },
         {
-          label: m.reviewTabClaims(),
-          href: requestsRoute.href({ query: { tab: "claims", status } }),
-          current: tab === "claims",
+          label: m.personTab(),
+          href: requestsRoute.href({ query: { tab: "people", status } }),
+          current: tab === "people",
         },
       ]}
     />
     <SegmentedControl
       label={m.reviewFilter()}
       items={[
-        { label: m.requestsCompleted(), href: href(false), current: history && !claim },
+        {
+          label: m.requestsCompleted(),
+          href: href(false),
+          current: history && suggestion === undefined,
+        },
         { label: m.requestsActive(), href: href(true), current: !history },
       ]}
     />
     {page.items.length === 0 ? (
       <EmptyState title={history ? m.requestsEmpty() : m.reviewEmpty()} />
-    ) : page.tab === "claims" ? (
-      <ClaimRequests claims={page.items} />
+    ) : page.tab === "people" ? (
+      <SuggestionRequests suggestions={page.items} />
     ) : (
       <SubmissionList submissions={page.items} label={m.requestsSubmissions()} showStatus />
     )}

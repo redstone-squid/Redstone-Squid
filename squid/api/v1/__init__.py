@@ -9,8 +9,7 @@ from squid.api.v1.builds import router as builds_router
 from squid.api.v1.capabilities import router as capabilities_router
 from squid.api.v1.cli_auth import router as cli_auth_router
 from squid.api.v1.collections import router as collections_router
-from squid.api.v1.creators import claims_router
-from squid.api.v1.creators import router as creator_aliases_router
+from squid.api.v1.creators import creators_router, credited_names_router
 from squid.api.v1.diagnostics import router as diagnostics_router
 from squid.api.v1.minecraft_auth import router as minecraft_auth_router
 from squid.api.v1.minecraft_servers import router as minecraft_servers_router
@@ -47,7 +46,8 @@ router = Router(
     before_request=enforce_route_rate_limits_before_request,
     route_handlers=[
         accounts_router,
-        claims_router,
+        creators_router,
+        credited_names_router,
         auth_router,
         builds_router,
         capabilities_router,
@@ -79,7 +79,6 @@ router = Router(
         submission_intake_router,
         suggest_router,
         tags_router,
-        creator_aliases_router,
         versions_router,
         votes_router,
     ],
@@ -91,7 +90,7 @@ TAGS_METADATA = [
     {"name": "capabilities", "description": "API, protocol, renderer, and upload compatibility."},
     {"name": "authentication", "description": "Discord OAuth2 browser sessions."},
     {"name": "cli-authentication", "description": "Browser-approved CLI devices and short-lived sessions."},
-    {"name": "accounts", "description": "Your own account, public account profiles, and staff moderation."},
+    {"name": "accounts", "description": "Your own account, and staff moderation of others."},
     {"name": "notifications", "description": "Notification preferences, subscriptions, and inbox."},
     {
         "name": "minecraft-authentication",
@@ -106,7 +105,7 @@ TAGS_METADATA = [
     {"name": "records", "description": "Active computed record results."},
     {"name": "tags", "description": "Published build and record tags."},
     {"name": "versions", "description": "Recognized Minecraft versions and their corrections."},
-    {"name": "creators", "description": "Creator names credited on builds."},
+    {"name": "creators", "description": "Public people, the names builds credit, and suggestions about either."},
     {"name": "schematics", "description": "Schematic analysis metadata and content."},
     {"name": "vote sessions", "description": "Aggregate ballot-safe vote state."},
     {"name": "diagnostics", "description": "Stored error reports, resolvable by the reference a user was shown."},

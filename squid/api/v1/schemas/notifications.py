@@ -275,8 +275,8 @@ class CreatorBuildNotification(BaseModel):
     account_ids: list[UUID]
 
 
-class ClaimResolvedNotification(BaseModel):
-    kind: Literal[NotificationKind.CLAIM_RESOLVED]
+class SuggestionResolvedNotification(BaseModel):
+    kind: Literal[NotificationKind.SUGGESTION_RESOLVED]
     name: str
     approved: int
     total: int
@@ -332,7 +332,7 @@ type NotificationPayload = Annotated[
     BuildOutcomeNotification
     | SearchMatchNotification
     | CreatorBuildNotification
-    | ClaimResolvedNotification
+    | SuggestionResolvedNotification
     | DraftSharedNotification
     | StaffSubmissionNotification
     | RecordGainedNotification
@@ -374,13 +374,13 @@ class InboxNotificationDetail(BaseModel):
                 payload = CreatorBuildNotification(
                     kind=message.kind, build=build, account_ids=list(message.account_ids)
                 )
-            case NotificationKind.CLAIM_RESOLVED:
-                assert message.claim is not None
-                payload = ClaimResolvedNotification(
+            case NotificationKind.SUGGESTION_RESOLVED:
+                assert message.suggestion is not None
+                payload = SuggestionResolvedNotification(
                     kind=message.kind,
-                    name=message.claim.name,
-                    approved=message.claim.approved,
-                    total=message.claim.total,
+                    name=message.suggestion.name,
+                    approved=message.suggestion.approved,
+                    total=message.suggestion.total,
                 )
             case NotificationKind.DRAFT_SHARED:
                 assert message.draft is not None

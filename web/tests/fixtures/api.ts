@@ -14,7 +14,7 @@ import type {
   BuildDetail,
   CompatibilityReportRequest,
   CompatibilityReportResult,
-  CreditClaimReview,
+  CreatorSuggestionDetail,
   DraftSummaryResponse,
   InboxNotificationDetail,
   QueueLinks,
@@ -791,8 +791,57 @@ const baselineOption = {
 };
 const titleBaselines = new Map<string, number[] | null>();
 const timeZones = new Map<string, string | null>();
-/** Sessions that have claimed CircuitSage's unowned credit. */
-const claimed = new Set<string>();
+const profileId = "00000000-0000-4000-8000-000000000007";
+const hiddenProfileId = "00000000-0000-4000-8000-000000000008";
+const unclaimedProfileId = "00000000-0000-4000-8000-000000000010";
+const mergedProfileId = "00000000-0000-4000-8000-000000000009";
+const creditId = "00000000-0000-4000-8000-000000000017";
+
+/** A member asking to be credited for CircuitSage's unowned build. */
+const creditSuggestion = (
+  suggestion: Partial<CreatorSuggestionDetail> = {},
+): CreatorSuggestionDetail => ({
+  id: 1,
+  status: "pending",
+  created_at: frozenDate,
+  resolved_at: null,
+  undone_at: null,
+  subject: "CircuitSage",
+  creator: {
+    id: profileId,
+    name: "Space Builder",
+    avatar_url: null,
+    claimed: true,
+    provisional: false,
+    build_count: 8,
+  },
+  merge: null,
+  display_name: null,
+  handles: [],
+  removed_handles: [],
+  credits: [
+    {
+      credit_id: creditId,
+      build_id: builds[1].id,
+      credited_as: "CircuitSage",
+      catalogue_name: builds[1].catalogue_name,
+      given_name: null,
+      owner: null,
+    },
+  ],
+  approved_credit_ids: [],
+  source: "",
+  build_id: null,
+  suggested_by: { account_id: profileId, name: "squidder" },
+  resolved_by: null,
+  evidence: [],
+  from_link: false,
+  decide_after: null,
+  ...suggestion,
+});
+
+/** Sessions that have asked for CircuitSage's unowned credit. */
+const suggested = new Set<string>();
 /** Each session's subscription to the fixture creator. */
 /** Each session's read and dismissed notifications, by ID, and whether it turned its inbox on. */
 const notificationsRead = new Map<string, Set<number>>();
@@ -899,7 +948,7 @@ function session(request: Request): SessionSnapshot {
               reports: 1,
               versions: 1,
               tags: 1,
-              claims: 1,
+              people: 1,
               sizes: 1,
             }
           : null,
@@ -979,10 +1028,6 @@ async function routeRequest(request: Request): Promise<Response> {
   const polled = await routePolls(request, url, signedIn, problem);
   if (polled !== undefined) return polled;
 
-  const profileId = "00000000-0000-4000-8000-000000000007";
-  const hiddenProfileId = "00000000-0000-4000-8000-000000000008";
-  const mergedProfileId = "00000000-0000-4000-8000-000000000009";
-  const creditId = "00000000-0000-4000-8000-000000000017";
   const stats = {
     build_count: 1,
     builds_by_year: [{ year: 2026, count: 1 }],
@@ -999,7 +1044,7 @@ async function routeRequest(request: Request): Promise<Response> {
     const viewer =
       session(request).user === null
         ? null
-        : { pending_credit_ids: user !== undefined && claimed.has(user) ? [creditId] : [] };
+        : { pending_credit_ids: user !== undefined && suggested.has(user) ? [creditId] : [] };
     if (name === "space builder")
       return json({
         id: 9,
@@ -1064,20 +1109,29 @@ async function routeRequest(request: Request): Promise<Response> {
         viewer,
       });
   }
-  if (url.pathname === `/v1/accounts/${profileId}`) {
+  if (url.pathname === `/v1/creators/${profileId}`) {
     const user = cookie(request, "__Host-squid_session");
     const subscription = user === undefined ? undefined : creatorFollow(user, profileId);
     return json({
       id: profileId,
       hidden: false,
+      claimed: true,
+      was_redirected: false,
       name: "Space Builder",
       display_name: "Space Builder",
       pronouns: "they/them",
       bio: "Flush doors and tiny extenders.",
       joined_at: "2024-03-02T10:00:00Z",
       avatar_url: null,
-      links: [{ label: "Videos", url: "https://videos.example/space" }],
-      identities: [{ provider: "java", subject: "uuid", display_name: "SpaceBuilder" }],
+      handles: [
+        {
+          platform: "website",
+          value: "https://videos.example/space",
+          url: "https://videos.example/space",
+          label: "Videos",
+        },
+        { platform: "java", value: "SpaceBuilder", verified: true },
+      ],
       aliases: [
         { name: "Space Builder", build_count: 1 },
         { name: "SB", build_count: 1 },
@@ -1089,11 +1143,39 @@ async function routeRequest(request: Request): Promise<Response> {
           : { subscription_id: subscription ?? null, is_self: false },
     });
   }
-  if (url.pathname === `/v1/accounts/${hiddenProfileId}`)
+  if (url.pathname === `/v1/creators/${unclaimedProfileId}`)
+    return json({
+      id: unclaimedProfileId,
+      hidden: false,
+      claimed: false,
+      was_redirected: false,
+      name: "RedFox",
+      display_name: "RedFox",
+      handles: [
+        {
+          id: 1,
+          platform: "youtube",
+          value: "@redfox",
+          url: "https://www.youtube.com/@redfox",
+        },
+        { id: 2, platform: "discord", value: "redfox" },
+      ],
+      aliases: [{ name: "RedFox", build_count: 1 }],
+      viewer: null,
+    });
+  if (url.pathname === `/v1/creators/${unclaimedProfileId}/handles`)
+    return json([
+      { id: 1, platform: "youtube", value: "@redfox", url: null, is_public: true },
+      { id: 3, platform: "discord", value: "redfox_old", url: null, is_public: false },
+    ]);
+  if (url.pathname === `/v1/creators/${unclaimedProfileId}/stats`) return json(stats);
+  if (url.pathname === `/v1/creators/${unclaimedProfileId}/history`)
+    return reviewPage(url, [creditSuggestion({ status: "approved", resolved_at: frozenDate })]);
+  if (url.pathname === `/v1/creators/${hiddenProfileId}`)
     return json({ id: hiddenProfileId, hidden: true });
-  if (url.pathname === `/v1/accounts/${mergedProfileId}`)
+  if (url.pathname === `/v1/creators/${mergedProfileId}`)
     return json({ id: mergedProfileId, hidden: false, canonical_id: profileId });
-  if (url.pathname === `/v1/accounts/${profileId}/creator-stats`)
+  if (url.pathname === `/v1/creators/${profileId}/stats`)
     return json({
       build_count: 8,
       builds_by_year: [
@@ -1365,65 +1447,34 @@ async function routeRequest(request: Request): Promise<Response> {
       next: null,
     });
   if (url.pathname === "/v1/accounts/me/credited-names") return json([]);
-  if (url.pathname === "/v1/accounts/me/claims") {
-    if (url.searchParams.get("history") === "true")
-      return reviewPage(
-        url,
-        [
-          {
-            id: 7,
-            name: "CircuitSage",
-            created_at: new Date(Date.parse(frozenDate) - 86_400_000).toISOString(),
-            resolved_at: frozenDate,
-            status: "approved",
-            credits: [
-              { credit_id: creditId, build_id: 1 },
-              { credit_id: "00000000-0000-4000-8000-000000000018", build_id: 2 },
-            ],
-            approved_credit_ids: [creditId],
-          },
-        ].filter(
-          (claim) =>
-            !url.searchParams.has("claim_id") ||
-            Number(url.searchParams.get("claim_id")) === claim.id,
-        ),
-      );
-    return reviewPage(
-      url,
-      claimed.has(cookie(request, "__Host-squid_session") ?? "")
+  if (url.pathname === "/v1/accounts/me/merge-suggestions") return json([]);
+  if (url.pathname === "/v1/accounts/me/suggestions") {
+    const id = url.searchParams.get("suggestion_id");
+    const rows =
+      url.searchParams.get("history") === "true"
         ? [
-            {
-              id: 1,
-              name: "CircuitSage",
-              created_at: frozenDate,
-              resolved_at: null,
-              status: "pending",
-              credits: [{ credit_id: creditId, build_id: 2 }],
-              approved_credit_ids: [],
-            },
-          ]
-        : [],
-    );
+            creditSuggestion({
+              id: 7,
+              status: "approved",
+              created_at: new Date(Date.parse(frozenDate) - 86_400_000).toISOString(),
+              resolved_at: frozenDate,
+              approved_credit_ids: [creditId],
+            }),
+          ].filter((row) => id === null || Number(id) === row.id)
+        : suggested.has(cookie(request, "__Host-squid_session") ?? "")
+          ? [creditSuggestion()]
+          : [];
+    return reviewPage(url, rows);
   }
   if (
-    url.pathname === "/v1/credited-names/7/claims" &&
+    url.pathname === "/v1/creators/suggestions" &&
     request.method === "POST" &&
     csrfMatches(request)
   ) {
     const user = cookie(request, "__Host-squid_session");
-    // A claim covers the whole name; asking twice has nothing left to claim.
-    if (user !== undefined && !claimed.has(user)) {
-      claimed.add(user);
-      return json(
-        {
-          id: 1,
-          name: "CircuitSage",
-          status: "pending",
-          credits: [{ credit_id: creditId, build_id: 2 }],
-          approved_credit_ids: [],
-        },
-        201,
-      );
+    if (user !== undefined && !suggested.has(user)) {
+      suggested.add(user);
+      return json(creditSuggestion(), 201);
     }
     return problem(request, 422, "VALIDATION_ERROR");
   }
@@ -1541,7 +1592,7 @@ async function routeRequest(request: Request): Promise<Response> {
     const reads = session(request).permissions.includes("catalogue.report.list");
     return json([
       ...(reads
-        ? ["submissions", "attention", "corrections", "versions", "tags", "claims"].map((key) => ({
+        ? ["submissions", "attention", "corrections", "versions", "tags", "people"].map((key) => ({
             key,
             pending_path: `/v1/${key}`,
             history_path: key === "attention" ? null : `/v1/review-queues/${key}/history`,
@@ -2091,7 +2142,7 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
       ? json({ receipt: "00000000-0000-4000-8000-000000000071" })
       : problem(request, 403, "FORBIDDEN");
   switch (url.pathname) {
-    case "/v1/review-queues/claims/history": {
+    case "/v1/review-queues/people/history": {
       return page([
         {
           id: 7,
@@ -2379,28 +2430,19 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
         },
       ] satisfies ReviewedNameView[]);
     }
-    case "/v1/claims": {
+    case "/v1/creators/suggestions": {
       return page([
-        {
+        creditSuggestion({
           id: 9,
-          name: "RedFox",
+          subject: "RedFox",
           created_at: week,
-          claimant: actor,
-          claimant_identities: [
-            { provider: "discord", subject: "1", display_name: "squidder", verified_at: week },
-            { provider: "java", subject: "2", display_name: "RedFox", verified_at: week },
+          evidence: [
+            { platform: "discord", value: "squidder", verified: true },
+            { platform: "java", value: "RedFox", verified: true },
           ],
-          credits: [
-            {
-              credit_id: "00000000-0000-4000-8000-000000000051",
-              build_id: 1,
-              catalogue_name: detail.catalogue_name,
-              given_name: null,
-              owner: null,
-            },
-          ],
-        },
-      ] satisfies CreditClaimReview[]);
+          source: "My channel links to this account.",
+        }),
+      ]);
     }
     default: {
       return undefined;

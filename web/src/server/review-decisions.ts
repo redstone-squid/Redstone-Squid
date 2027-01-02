@@ -7,8 +7,9 @@ import {
   catalogueReportResolve,
   catalogueReportResolveRecord,
   catalogueReportTakeDown,
-  creditClaimApprove,
-  creditClaimReject,
+  creatorMergeUndo,
+  creatorSuggestionApprove,
+  creatorSuggestionReject,
   communityTagRevise,
   tagProposalReject,
   tagReviewReassign,
@@ -37,8 +38,9 @@ const DONE = {
   "tag-map": { tab: "tags", notice: m.reviewTagMapped },
   "measurement-reject": { tab: "tags", notice: m.reviewTagDropped },
   "tag-drop": { tab: "tags", notice: m.reviewTagDropped },
-  "claim-approve": { tab: "claims", notice: m.reviewClaimApproved },
-  "claim-reject": { tab: "claims", notice: m.reviewClaimRejected },
+  "person-approve": { tab: "people", notice: m.personApproved },
+  "person-reject": { tab: "people", notice: m.personRejected },
+  "merge-undo": { tab: "people", notice: m.personMergeUndone },
 } satisfies Record<string, { tab: ReviewTab; notice: () => string }>;
 type Decision = keyof typeof DONE;
 const isDecision = (value: string): value is Decision => Object.hasOwn(DONE, value);
@@ -215,23 +217,36 @@ async function decide(
             );
       return result.failed.length;
     }
-    case "claim-approve": {
+    case "person-approve": {
+      const handles = form.data
+        .keys()
+        .toArray()
+        .flatMap((key) => {
+          const position = /^handle-(\d+)$/.exec(key)?.[1];
+          const visibility = form.text(key);
+          return position !== undefined && (visibility === "public" || visibility === "staff")
+            ? [[position, visibility] as const]
+            : [];
+        });
       await load(
-        creditClaimApprove({
+        creatorSuggestionApprove({
           client,
           headers: writes,
-          path: { claim_id: form.id("claim_id") },
+          path: { suggestion_id: form.id("suggestion_id") },
           body: {
-            credit_ids: form.data.getAll("credit_id").map(String),
+            handles: Object.fromEntries(handles),
+            credit_ids: form.texts("credit_id"),
             reassign: form.checked("reassign"),
           },
         }),
       );
       return 0;
     }
-    case "claim-reject": {
+    case "person-reject":
+    case "merge-undo": {
+      const write = action === "person-reject" ? creatorSuggestionReject : creatorMergeUndo;
       await load(
-        creditClaimReject({ client, headers: writes, path: { claim_id: form.id("claim_id") } }),
+        write({ client, headers: writes, path: { suggestion_id: form.id("suggestion_id") } }),
       );
       return 0;
     }

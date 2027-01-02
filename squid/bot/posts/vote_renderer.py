@@ -109,11 +109,11 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
     async def _nominations(self, target: BuildEditVoteTarget) -> list[tuple[str, str]]:
         """The credits a proposed edit would link to an account, each with that account's public name."""
         credits = next((after for field, _, after in target.changes if field == "credits"), [])
-        accounts = self.bot.current_application().accounts
+        creators = self.bot.current_application().creators
         nominations: list[tuple[str, str]] = []
         for credit in read_credits(cast(JSONValue, credits)):
             if (public_id := credit.proposed_creator_id) is not None:
-                profile = await accounts.get_public_profile(public_id)
+                profile = await creators.get_public_profile(public_id)
                 nominations.append((credit.name, (profile and profile.name) or str(public_id)))
         return nominations
 

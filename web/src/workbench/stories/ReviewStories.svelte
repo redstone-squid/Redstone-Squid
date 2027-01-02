@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as m from "@/locales/messages-review.gen";
-  import ClaimList from "@/features/catalogue/review/ClaimList.svelte";
+  import PeopleList from "@/features/catalogue/review/PeopleList.svelte";
+  import { suggestionFixtures } from "@/workbench/account-fixtures";
   import CommunityTagReview from "@/features/catalogue/review/CommunityTagReview.svelte";
   import CorrectionReview from "@/features/catalogue/review/CorrectionReview.svelte";
   import ReportList from "@/features/catalogue/review/ReportList.svelte";
@@ -148,10 +149,15 @@
   <CommunityTagReview management={queues.management} canRevise canReassign />
 </Story>
 
-<Story name="ClaimList" source="features/catalogue/review/ClaimList.svelte" inert>
-  <ClaimList claims={queues.claims} label={m.reviewTabClaims()} canApprove canReject />
+<Story name="PeopleList" source="features/catalogue/review/PeopleList.svelte" inert>
+  <PeopleList
+    suggestions={[suggestionFixtures().pending, suggestionFixtures().merge]}
+    label={m.personTab()}
+    canApprove
+    canReject
+  />
 </Story>
 
 <Story name="ReviewHistory" source="features/catalogue/review/ReviewHistory.svelte">
-  <ReviewHistory items={queues.history} tab="claims" label={m.reviewHistory()} />
+  <ReviewHistory items={queues.history} tab="people" label={m.reviewHistory()} />
 </Story>

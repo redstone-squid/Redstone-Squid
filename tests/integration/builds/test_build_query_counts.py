@@ -122,7 +122,7 @@ async def test_private_provider_identity_does_not_reveal_credit_ownership_on_a_p
     async with migrated_session_factory() as session:
         public_id = (await creator_of(session, account_id)).public_id
         await session.commit()
-    profile = await transact(repository, lambda uow: uow.accounts.get_creator_profile_record(public_id))
+    profile = await transact(repository, lambda uow: uow.creators.profile(public_id))
     assert profile is not None
     assert [alias.name for alias in profile.aliases] == ["Private Discord name"]
     async with migrated_session_factory() as session:
@@ -130,6 +130,6 @@ async def test_private_provider_identity_does_not_reveal_credit_ownership_on_a_p
             update(AccountIdentity).where(AccountIdentity.account_id == account_id).values(is_public=False)
         )
         await session.commit()
-    profile = await transact(repository, lambda uow: uow.accounts.get_creator_profile_record(public_id))
+    profile = await transact(repository, lambda uow: uow.creators.profile(public_id))
     assert profile is not None
     assert profile.aliases == ()

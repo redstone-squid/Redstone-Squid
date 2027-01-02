@@ -10,6 +10,7 @@ import CreatorProfile from "@/features/catalogue/creators/CreatorProfile.svelte"
 import CollectionAction from "@/layouts/CollectionAction.astro";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
+import Notice from "@/ui/feedback/Notice.svelte";
 import ConfirmForm from "@/ui/patterns/ConfirmForm.svelte";
 import { loadAccountPage } from "@/server/creators";
 
@@ -22,6 +23,7 @@ const page = await loadAccountPage(Astro, id, buildsQuery(state));
 if (page instanceof Response) return page;
 if (page.builds?.lastPage != null) Astro.response.status = 404;
 const { view = "cards" } = creatorRoute.read(Astro.url);
+const { done } = creatorRoute.read(Astro.url);
 const nav = creatorRoute({ id }).at(Astro.url);
 const clearing = page.moderation?.confirming === true;
 const avatar = page.stats && previewUrl({ url: page.profile.avatar_url ?? "" });
@@ -46,6 +48,7 @@ const avatar = page.stats && previewUrl({ url: page.profile.avatar_url ?? "" });
     signInHref={page.signInHref}
     {clearing}
     accessHref={page.accessHref}
+    manageHref={page.manageHref}
     publicCollections={page.collections}
   >
     <CollectionAction
@@ -55,6 +58,11 @@ const avatar = page.stats && previewUrl({ url: page.profile.avatar_url ?? "" });
         query: { creator: page.profile.id, return: localizePath(page.canonicalPath) },
       })}
     />
+    {done && (
+      <Notice slot="notice" outcome tone="success" role="status">
+        {done === "saved" ? m.personSaved() : m.personSuggested()}
+      </Notice>
+    )}
     {page.moderation && (
       <ConfirmForm
         slot="clear"

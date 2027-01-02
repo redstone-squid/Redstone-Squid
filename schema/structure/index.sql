@@ -32,7 +32,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TRIGGER_FUNCTIONS/enqueue_build_change.sql
 \ir public/TRIGGER_FUNCTIONS/enqueue_build_source_preview_sync.sql
 \ir public/TRIGGER_FUNCTIONS/enqueue_dependent_record_search.sql
-\ir public/TRIGGER_FUNCTIONS/enqueue_identity_credited_builds.sql
+\ir public/TRIGGER_FUNCTIONS/enqueue_handle_credited_builds.sql
 \ir public/TRIGGER_FUNCTIONS/enqueue_metadata_search_projection.sql
 \ir public/FUNCTIONS/enqueue_record_search.sql
 \ir public/TRIGGER_FUNCTIONS/enqueue_record_tag_change.sql
@@ -119,8 +119,10 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/conversation_threads.sql
 \ir public/TABLES/conversations.sql
 \ir public/SEQUENCES/conversations_id_seq.sql
-\ir public/TABLES/creator_alias_claims.sql
-\ir public/SEQUENCES/creator_alias_claims_id_seq.sql
+\ir public/TABLES/creator_handles.sql
+\ir public/SEQUENCES/creator_handles_id_seq.sql
+\ir public/TABLES/creator_suggestions.sql
+\ir public/SEQUENCES/creator_suggestions_id_seq.sql
 \ir public/TABLES/creators.sql
 \ir public/SEQUENCES/creators_id_seq.sql
 \ir public/TABLES/credited_names.sql
@@ -222,6 +224,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/record_version_aliases.sql
 \ir public/TABLES/records.sql
 \ir public/SEQUENCES/records_id_seq.sql
+\ir public/TABLES/removed_creator_handles.sql
 \ir public/TABLES/rules_revisions.sql
 \ir public/SEQUENCES/rules_revisions_id_seq.sql
 \ir public/TABLES/runtime_setting_changes.sql

@@ -86,6 +86,7 @@ function seed(): Account {
       links: [{ label: "YouTube", url: "https://youtube.com/@spacebuilder" }],
       hidden: false,
       avatar: null,
+      handles: [],
     },
     sessions: [
       {

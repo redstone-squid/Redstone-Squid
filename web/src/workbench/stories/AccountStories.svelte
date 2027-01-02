@@ -1,22 +1,23 @@
 <script lang="ts">
   import * as m from "@/locales/messages-account.gen";
-  import ClaimRequests from "@/features/account/ClaimRequests.svelte";
+  import SuggestionRequests from "@/features/catalogue/creators/SuggestionRequests.svelte";
   import NotificationList from "@/features/notifications/NotificationList.svelte";
-  import CreditClaims from "@/features/settings/CreditClaims.svelte";
+  import MergeOffers from "@/features/catalogue/creators/MergeOffers.svelte";
+  import OwnSuggestions from "@/features/catalogue/creators/OwnSuggestions.svelte";
   import FollowList from "@/features/settings/FollowList.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
   import SettingForm from "@/features/settings/SettingForm.svelte";
   import SettingSwitch from "@/features/settings/SettingSwitch.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import {
-    claimFixtures,
+    suggestionFixtures,
     followFixtures,
     notificationFixtures,
   } from "@/workbench/account-fixtures";
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
 
-  const claims = claimFixtures();
+  const suggestions = suggestionFixtures();
 </script>
 
 <Story name="NotificationList" source="features/notifications/NotificationList.svelte" inert>
@@ -73,15 +74,19 @@
   </SettingForm>
 </Story>
 
-<Story name="CreditClaims" source="features/settings/CreditClaims.svelte">
-  <CreditClaims
-    claims={[claims.pending]}
+<Story name="OwnSuggestions" source="features/catalogue/creators/OwnSuggestions.svelte">
+  <OwnSuggestions
+    suggestions={[suggestions.pending]}
     names={[{ name: "CircuitSage", build_count: 3 }]}
     more={false}
-    searchHref="#creditclaims"
+    searchHref="#ownsuggestions"
   />
 </Story>
 
-<Story name="ClaimRequests" source="features/account/ClaimRequests.svelte">
-  <ClaimRequests claims={[claims.pending, claims.approved]} />
+<Story name="MergeOffers" source="features/catalogue/creators/MergeOffers.svelte" inert>
+  <MergeOffers offers={[suggestions.merge]} />
+</Story>
+
+<Story name="SuggestionRequests" source="features/catalogue/creators/SuggestionRequests.svelte">
+  <SuggestionRequests suggestions={[suggestions.pending, suggestions.approved]} />
 </Story>

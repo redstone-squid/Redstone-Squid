@@ -44,6 +44,7 @@ from squid.core.collections.favourites import FavouriteService
 from squid.core.collections.saved_filters import SavedFilterService
 from squid.core.collections.service import CollectionService
 from squid.core.conversations.application import Conversations
+from squid.core.creators.application.services import CreatorService
 from squid.core.creators.domain.profiles import PublicCreatorProfile
 from squid.core.creators.models import Creator, CreditedNameEntry
 from squid.core.diagnostics.application import ErrorReportService
@@ -178,17 +179,22 @@ TEST_CONFIG = ApiProcessConfig.from_values(
 )
 
 
-class MockAccountManager(AccountService):
+class MockCreators(CreatorService):
     def __init__(self) -> None:
         """Answer from nothing; no repository is attached."""
 
     @override
-    async def get_credited_name(self, alias: int | str) -> CreditedNameEntry | None:
+    async def get_credited_name(self, name: int | str) -> CreditedNameEntry | None:
         return None
 
     @override
     async def get_public_profile(self, public_id: UUID) -> PublicCreatorProfile | None:
         return None
+
+
+class MockAccountManager(AccountService):
+    def __init__(self) -> None:
+        """Answer from nothing; no repository is attached."""
 
     @override
     async def get_profile(self, account_id: int) -> Creator:
@@ -879,6 +885,7 @@ def build_application(
     cli_authorization: CliAuthorizationService | None = None,
     idempotency: IdempotencyService | None = None,
     accounts: AccountService | None = None,
+    creators: CreatorService | None = None,
     error_reports: ErrorReportService | None = None,
     door_record_queries: DoorRecordQueryService | None = None,
     versions: VersionService | None = None,
@@ -918,6 +925,7 @@ def build_application(
         messages=AsyncMock(),
         build_compatibility=unconfigured(BuildCompatibilityService),
         accounts=accounts or MockAccountManager(),
+        creators=creators or MockCreators(),
         build_queries=MockBuildQueries(),
         # Empty stored rules exercise the permission catalogue defaults.
         permissions=PermissionService(uow_factory=permission_uow_factory(EmptyPermissionStore())),
@@ -986,6 +994,7 @@ def build_app(
     cli_authorization: CliAuthorizationService | None = None,
     idempotency: IdempotencyService | None = None,
     accounts: AccountService | None = None,
+    creators: CreatorService | None = None,
     error_reports: ErrorReportService | None = None,
     door_record_queries: DoorRecordQueryService | None = None,
     versions: VersionService | None = None,
@@ -1005,6 +1014,7 @@ def build_app(
         cli_authorization=cli_authorization,
         idempotency=idempotency,
         accounts=accounts,
+        creators=creators,
         error_reports=error_reports,
         door_record_queries=door_record_queries,
         versions=versions,

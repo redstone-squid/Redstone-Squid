@@ -5,7 +5,7 @@ export const queueLabels = {
   submissions: m.reviewTabSubmissions,
   reports: m.reportsTitle,
   versions: m.reviewTabVersions,
-  claims: m.reviewTabClaims,
+  people: m.personTab,
   files: m.reviewTabFiles,
   questions: m.reviewTabQuestions,
   names: m.reviewTabNames,

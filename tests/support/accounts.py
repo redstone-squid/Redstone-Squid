@@ -1,6 +1,6 @@
 """In-memory account state for tests that run the real `AccountService`.
 
-Seed accounts, aliases and profiles here, then hand `InMemoryAccountService(repository)` to the
+Seed accounts and profiles here, then hand `InMemoryAccountService(repository)` to the
 code under test. Reads follow the database repository's rules closely enough for screens and routes.
 Linking and merging return scripted results instead of performing their database mutations, and
 verification lockouts use the wall clock while everything else uses `NOW`.
@@ -13,10 +13,9 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.accounts.application import AccountService
-from squid.core.accounts.application.ports import ClaimReview, VerificationLinkResult
+from squid.core.accounts.application.ports import VerificationLinkResult
 from squid.core.accounts.domain import (
     AccountMerge,
-    ClaimStatus,
     CreditRetention,
     IdentityProvider,
     IdentityRefresh,
@@ -25,12 +24,10 @@ from squid.core.accounts.domain import (
     PrivacyNoticeReceipt,
 )
 from squid.core.accounts.errors import AccountIdentityNotFoundError, AccountNotFoundError, LastIdentityError
-from squid.core.accounts.models import Account, AccountIdentity, AliasClaim, CataloguePreference, MergeTicket
+from squid.core.accounts.models import Account, AccountIdentity, CataloguePreference, MergeTicket
 from squid.core.actors import Actor
-from squid.core.creators.domain.names import CreditedNameCount, CreditedNameOwnership, fold_creator_name
-from squid.core.creators.domain.profiles import CreatorProfileRecord, ProfileUpdate
-from squid.core.creators.models import Creator, CreditedNameEntry
-from squid.core.pagination import Page, PageSelector, offset_page
+from squid.core.creators.domain.profiles import ProfileUpdate
+from squid.core.creators.models import Creator
 from tests.support.acting import FollowsOpener
 from tests.support.database import TEST_WORKER
 from tests.support.identity_uow import AccountScope
@@ -43,10 +40,6 @@ class FakeAccountRepository:
 
     def __init__(self, *, next_id: int = 1) -> None:
         self.accounts: dict[int, Account] = {}
-        self.aliases: dict[int, CreditedNameEntry] = {}
-        self.alias_owners: dict[int, int] = {}
-        """The account owning the credits under each seeded name, by alias ID."""
-        self.claims: dict[int, AliasClaim] = {}
         self.link_result = VerificationLinkResult()
         self.created_code: tuple[UUID, str, str] | None = None
         self.taken_codes: set[str] = set()
@@ -82,15 +75,6 @@ class FakeAccountRepository:
         if java_uuid is not None:
             identities.append(replace(AccountIdentity.java(java_uuid, username="Player", verified_at=NOW), id=2))
         return self._store(identities, consent, account_id)
-
-    def seed_alias(self, name: str, *, account: Account | None = None) -> CreditedNameEntry:
-        """Store a credited name, with `account` owning its credits when one is given."""
-        alias = CreditedNameEntry(id=len(self.aliases) + 1, name=name)
-        self.aliases[alias.id] = alias
-        if account is not None:
-            assert account.id is not None
-            self.alias_owners[alias.id] = account.id
-        return alias
 
     def _store(
         self, identities: Sequence[AccountIdentity], consent: PrivacyNoticeReceipt | None, account_id: int | None = None
@@ -251,10 +235,6 @@ class FakeAccountRepository:
         self.profiles[account_id] = cleared
         return cleared
 
-    async def credit_owners(self, build_id: int) -> dict[int, UUID]:
-        del build_id
-        return {}
-
     async def account_id_for_public_id(self, public_id: UUID) -> int | None:
         return (await self.account_ids_for_public_ids((public_id,))).get(public_id)
 
@@ -274,24 +254,6 @@ class FakeAccountRepository:
             for account_id, account in self.accounts.items()
             if account_id in account_ids
         }
-
-    async def get_creator_profile_record(self, public_id: UUID) -> CreatorProfileRecord | None:
-        account = next(
-            (candidate for candidate in self.accounts.values() if candidate.public_account_id == public_id),
-            None,
-        )
-        # ORM identity columns may still be None before flush.
-        if account is None or account.id is None:  # pyright: ignore[reportUnnecessaryComparison]
-            return None
-        return CreatorProfileRecord(
-            public_id=public_id,
-            account_id=account.id,
-            profile=self.profiles.get(account.id, Creator(account_id=account.id)),
-            identities=account.identities,
-            aliases=await self.credited_aliases(account.id),
-            joined_at=account.created_at,
-            canonical_public_id=public_id,
-        )
 
     async def lock_for_edit(self, account_id: int) -> Account:
         account = await self.get(account_id)
@@ -356,78 +318,6 @@ class FakeAccountRepository:
     async def delete(self, account_id: int, credits: CreditRetention) -> None:
         self.deletions.append((account_id, credits))
 
-    async def get_alias(self, name_id: int) -> CreditedNameEntry | None:
-        alias = next((alias for alias in self.aliases.values() if alias.id == name_id), None)
-        return None if alias is None else await self.get_alias_by_name(alias.name)
-
-    async def credit_ownership(self, name_id: int, *, viewer_account_id: int | None) -> CreditedNameOwnership:
-        """Report pending claims only: the fake stores no build credits to own or leave unlinked."""
-        pending = frozenset(
-            UUID(key)
-            for claim in self.claims.values()
-            if claim.name_id == name_id
-            and claim.account_id == viewer_account_id
-            and claim.status is ClaimStatus.PENDING
-            for key in claim.selected_credits
-        )
-        return CreditedNameOwnership((), (), 0, pending)
-
-    async def get_alias_by_name(self, name: str) -> CreditedNameEntry | None:
-        return next(
-            (alias for alias in self.aliases.values() if fold_creator_name(alias.name) == fold_creator_name(name)),
-            None,
-        )
-
-    async def credited_aliases(self, account_id: int) -> tuple[CreditedNameCount, ...]:
-        return tuple(CreditedNameCount(name) for name in self._alias_names(account_id))
-
-    def _alias_names(self, account_id: int) -> tuple[str, ...]:
-        held = (self.aliases[name_id].name for name_id, owner in self.alias_owners.items() if owner == account_id)
-        return tuple(sorted(held, key=fold_creator_name))
-
-    async def request_claim(self, *, name: str, account_id: int) -> AliasClaim:
-        alias = await self.get_alias_by_name(name)
-        assert alias is not None
-        claim = AliasClaim(
-            id=len(self.claims) + 1,
-            name_id=alias.id,
-            alias_name=alias.name,
-            account_id=account_id,
-            status=ClaimStatus.PENDING,
-            created_at=NOW,
-        )
-        self.claims[claim.id] = claim
-        return claim
-
-    async def claim_page(
-        self,
-        *,
-        account_id: int | None,
-        selector: PageSelector,
-        page_size: int,
-        history: bool = False,
-        claim_id: int | None = None,
-    ) -> Page[AliasClaim]:
-        claims = [
-            c
-            for c in self.claims.values()
-            if (account_id is None or c.account_id == account_id)
-            and (claim_id is None or c.id == claim_id)
-            and (c.status is not ClaimStatus.PENDING) == history
-        ]
-        claims.sort(
-            key=lambda claim: (claim.resolved_at or claim.created_at, claim.id),
-            reverse=history or account_id is not None,
-        )
-        return offset_page(claims, offset=selector.offset, page_size=page_size)
-
-    async def review_claims(self, claims: Sequence[AliasClaim]) -> tuple[ClaimReview, ...]:
-        raise NotImplementedError("Claim reviews read builds and owners from the database.")
-
-    async def pending_claims(self, *, with_claimants: bool = False) -> Sequence[AliasClaim]:
-        self.claimants_requested = with_claimants
-        return tuple(claim for claim in self.claims.values() if claim.status is ClaimStatus.PENDING)
-
     async def refresh_java_identity(self, *, account_id: int, java_uuid: UUID, username: str) -> IdentityRefresh:
         self.refreshed = (account_id, java_uuid, username)
         return IdentityRefresh(
@@ -436,30 +326,6 @@ class FakeAccountRepository:
             current_name=username,
             previous_name="Player",
         )
-
-    async def resolve_claim(
-        self,
-        *,
-        claim_id: int,
-        status: ClaimStatus,
-        resolved_by_account_id: int,
-        reassign: bool = False,
-        credit_ids: Collection[UUID] | None = None,
-    ) -> AliasClaim:
-        self.reassign_requested = reassign
-        claim = self.claims[claim_id]
-        resolved = AliasClaim(
-            id=claim.id,
-            name_id=claim.name_id,
-            alias_name=claim.alias_name,
-            account_id=claim.account_id,
-            status=status,
-            created_at=claim.created_at,
-            resolved_at=NOW,
-            resolved_by_account_id=resolved_by_account_id,
-        )
-        self.claims[claim_id] = resolved
-        return resolved
 
     async def replace_verification_code(self, *, minecraft_uuid: UUID, code: str, username: str) -> bool:
         if code in self.taken_codes:

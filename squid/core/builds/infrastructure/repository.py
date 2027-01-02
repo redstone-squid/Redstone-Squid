@@ -53,6 +53,7 @@ from squid.core.builds.models import (
     FlyingMachine,
 )
 from squid.core.creators.domain.names import fold_creator_name
+from squid.core.creators.infrastructure.attribution import creator_public_ids
 from squid.core.creators.models import Creator, CreditedNameEntry
 from squid.core.errors import InvalidStateError, PersistenceError
 from squid.core.events.infrastructure.repository import publish_domain_event
@@ -396,15 +397,16 @@ class PostgresBuildRepository:
         """Map the public IDs of the creators `credits` nominate to creator IDs.
 
         Raises:
-            InvalidBuildError: If a nominated creator does not exist, was merged or hides their page.
+            InvalidBuildError: If a nominated creator does not exist or hides their page.
         """
         proposed = {credit.proposed_creator_id for credit in credits if credit.proposed_creator_id is not None}
         if not proposed:
             return {}
+        ids = creator_public_ids()
         rows = await self._active_session().execute(
-            select(Creator.public_id, Creator.id).where(
-                Creator.public_id.in_(proposed), Creator.merged_into_id.is_(None), ~Creator.hidden
-            )
+            select(ids.c.public_id, Creator.id)
+            .join(Creator, Creator.id == ids.c.creator_id)
+            .where(ids.c.public_id.in_(proposed), ~Creator.hidden)
         )
         creators = {public_id: creator_id for public_id, creator_id in rows}
         if creators.keys() != proposed:

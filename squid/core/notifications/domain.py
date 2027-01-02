@@ -67,7 +67,7 @@ class NotificationKind(StrEnum):
     BUILD_DENIED = "build_denied"
     SEARCH_MATCH = "search_match"
     CREATOR_BUILD_CONFIRMED = "creator_build_confirmed"
-    CLAIM_RESOLVED = "claim_resolved"
+    SUGGESTION_RESOLVED = "suggestion_resolved"
     DRAFT_SHARED = "draft_shared"
     RECORD_GAINED = "record_gained"
     RECORD_ALIAS_CHANGED = "record_alias_changed"
@@ -115,7 +115,7 @@ class NotificationSource:
             NotificationKind.BUILD_DENIED: "owner",
             NotificationKind.CREATOR_BUILD_CONFIRMED: "creator",
             NotificationKind.SEARCH_MATCH: "search",
-            NotificationKind.CLAIM_RESOLVED: "claim",
+            NotificationKind.SUGGESTION_RESOLVED: "suggestion",
             NotificationKind.DRAFT_SHARED: "draft-editor",
             NotificationKind.RECORD_ALIAS_CHANGED: "record-alias",
             NotificationKind.RECORD_RETIRED: "record-retired",
@@ -224,7 +224,9 @@ class _StoredRecord(BaseModel):
 
 
 @dataclass(frozen=True, slots=True)
-class NotifiedClaim:
+class NotifiedSuggestion:
+    """A settled suggestion about a creator, and how many of the things it asked for were approved."""
+
     id: int
     name: str
     approved: int
@@ -240,7 +242,7 @@ class ReleaseTransition:
 
 
 class _StoredPayload(BaseModel):
-    claim: NotifiedClaim | None = None
+    suggestion: NotifiedSuggestion | None = None
     submission_id: UUID | None = None
     transition: ReleaseTransition | None = None
     model_config = ConfigDict(extra="ignore", strict=False)
@@ -269,7 +271,7 @@ class NotificationMessage:
     records: tuple[NotifiedRecord, ...] = ()
     account_ids: tuple[UUID, ...] = ()
     draft: NotifiedDraft | None = None
-    claim: NotifiedClaim | None = None
+    suggestion: NotifiedSuggestion | None = None
     entry: NotifiedEntry | None = None
 
     submission_id: UUID | None = None
@@ -290,7 +292,7 @@ class NotificationMessage:
             NotificationKind.RECORD_ALIAS_CHANGED,
             NotificationKind.RECORD_RETIRED,
             NotificationKind.DRAFT_SHARED,
-            NotificationKind.CLAIM_RESOLVED,
+            NotificationKind.SUGGESTION_RESOLVED,
         }
         lists_records = kind in {
             NotificationKind.RECORD_ALIAS_CHANGED,
@@ -300,7 +302,7 @@ class NotificationMessage:
         if (
             names_build != (stored.build_id is not None)
             or (stored.build_snapshot is not None and stored.build_snapshot.id != stored.build_id)
-            or (kind is NotificationKind.CLAIM_RESOLVED) != (stored.claim is not None)
+            or (kind is NotificationKind.SUGGESTION_RESOLVED) != (stored.suggestion is not None)
             or names_draft != (stored.draft_id is not None)
             or (kind is NotificationKind.RECORD_ALIAS_CHANGED) != (stored.transition is not None)
             or lists_records != bool(stored.records)
@@ -332,7 +334,7 @@ class NotificationMessage:
         return cls(
             kind,
             build=build,
-            claim=stored.claim,
+            suggestion=stored.suggestion,
             draft=None if stored.draft_id is None else NotifiedDraft(stored.draft_id, stored.draft_title),
             records=records,
             account_ids=tuple(stored.account_ids),
@@ -344,8 +346,8 @@ class NotificationMessage:
     @property
     def href(self) -> str | None:
         """The site path this message leads to: its draft, its build, or its only record."""
-        if self.claim is not None:
-            return f"/me/requests?tab=claims&claim={self.claim.id}"
+        if self.suggestion is not None:
+            return f"/me/requests?tab=people&suggestion={self.suggestion.id}"
         if self.draft is not None:
             return f"/drafts/{self.draft.id}"
         if self.submission_id is not None:

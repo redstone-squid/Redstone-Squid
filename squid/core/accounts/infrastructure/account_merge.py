@@ -1,7 +1,7 @@
 """Move an absorbed account's data to the surviving account in one transaction.
 
 Each feature resolves its own collisions: duplicate ballots, subscriptions,
-permission grants, and pending alias claims do not all follow the same policy.
+and permission grants do not all follow the same policy.
 After those changes, the absorbed account is deleted and its public creator ID
 leads to the survivor. The survivor's page and consent receipt remain its own;
 the absorbed creator's page is emptied.
@@ -11,14 +11,12 @@ This module locks the account rows in ID order before calling the feature merge
 functions, so concurrent merges use the same lock order.
 """
 
-from sqlalchemy import Delete, and_, column, delete, select, table, text, update
+from sqlalchemy import column, select, table, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
 
-from squid.core.accounts.domain import AccountMerge, ClaimStatus
+from squid.core.accounts.domain import AccountMerge
 from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.models import Account as AccountModel
-from squid.core.accounts.models import AliasClaim as CreatorAliasClaimModel
 from squid.core.creators.models import Creator
 from squid.core.notifications.infrastructure.account_merge import merge_account_notifications
 from squid.core.permissions.infrastructure.account_merge import merge_permissions
@@ -39,40 +37,20 @@ IDENTITY_PROFILE_REFERENCES = (
     AccountReference("account_identities", "account_id"),
 )
 
-CLAIM_REVIEW_REFERENCES = (AccountReference("creator_alias_claims", "resolved_by_account_id"),)
+SUGGESTION_REFERENCES = tuple(
+    AccountReference("creator_suggestions", f"{role}_by_account_id") for role in ("suggested", "resolved", "undone")
+)
 
 CREATOR_REFERENCES = (
     AccountReference("build_credits", "creator_id"),
     AccountReference("build_credits", "proposed_creator_id"),
     AccountReference("collection_entries", "creator_id"),
+    AccountReference("creator_handles", "creator_id"),
+    AccountReference("creator_suggestions", "creator_id"),
+    AccountReference("creator_suggestions", "merge_creator_id"),
     AccountReference("creators", "merged_into_id"),
+    AccountReference("creators", "canonical_id"),
 )
-
-
-def _collapse_alias_claims_statement(context: AccountMergeContext) -> Delete:
-    absorbed = aliased(CreatorAliasClaimModel, name="absorbed_claim")
-    survivor = aliased(CreatorAliasClaimModel, name="survivor_claim")
-    duplicate_ids = (
-        select(absorbed.id)
-        .join(
-            survivor,
-            and_(
-                survivor.account_id == context.survivor,
-                survivor.name_id == absorbed.name_id,
-                survivor.selected_credits == absorbed.selected_credits,
-                survivor.status == ClaimStatus.PENDING,
-            ),
-        )
-        .where(absorbed.account_id == context.absorbed, absorbed.status == ClaimStatus.PENDING)
-    )
-    return delete(CreatorAliasClaimModel).where(CreatorAliasClaimModel.id.in_(duplicate_ids))
-
-
-async def _merge_claims(session: AsyncSession, context: AccountMergeContext) -> None:
-    """Move claims and collapse duplicate pending ones."""
-    await move_account_references(session, CLAIM_REVIEW_REFERENCES, context)
-    await session.execute(_collapse_alias_claims_statement(context))
-    await move_account_references(session, (AccountReference("creator_alias_claims", "account_id"),), context)
 
 
 async def _merge_creators(session: AsyncSession, context: AccountMergeContext) -> None:
@@ -85,6 +63,14 @@ async def _merge_creators(session: AsyncSession, context: AccountMergeContext) -
         )
     }
     survivor, absorbed = (creators[account_id] for account_id in accounts)
+    await session.execute(
+        text("""
+            DELETE FROM creator_handles AS moved USING creator_handles AS kept
+            WHERE moved.creator_id = :absorbed AND kept.creator_id = :survivor
+                AND kept.platform = moved.platform AND kept.key = moved.key
+        """),
+        {"absorbed": absorbed.id, "survivor": survivor.id},
+    )
     for reference in CREATOR_REFERENCES:
         rows = table(reference.table_name, column(reference.column_name))
         creator_id = rows.c[reference.column_name]
@@ -92,10 +78,9 @@ async def _merge_creators(session: AsyncSession, context: AccountMergeContext) -
             update(rows).where(creator_id == absorbed.id).values({reference.column_name: survivor.id})
         )
     absorbed.account_id = None
-    absorbed.merged_into_id = survivor.id
+    absorbed.merged_into_id = absorbed.canonical_id = survivor.id
     # Only the public ID outlives the account.
     absorbed.display_name = absorbed.bio = absorbed.pronouns = absorbed.avatar_identity_id = None
-    absorbed.links = ()
     absorbed.hidden = False
     await session.flush()
 
@@ -162,7 +147,7 @@ async def merge_accounts(session: AsyncSession, context: AccountMergeContext) ->
     )
     await merge_submissions(session, context)
     await move_account_references(session, IDENTITY_PROFILE_REFERENCES, context)
-    await _merge_claims(session, context)
+    await move_account_references(session, SUGGESTION_REFERENCES, context)
     await _merge_creators(session, context)
     await merge_voting(session, context)
     await merge_account_notifications(session, survivor=context.survivor, absorbed=context.absorbed)

@@ -8,7 +8,8 @@ from whenever import Instant
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import AccountIdentity
 from squid.core.creators.domain.names import CreditedNameCount
-from squid.core.creators.domain.profiles import CreatorProfileRecord, ProfileLink, PublicCreatorProfile
+from squid.core.creators.domain.platforms import Platform
+from squid.core.creators.domain.profiles import CreatorProfileRecord, PublicCreatorProfile
 from squid.core.creators.models import Creator
 
 PUBLIC_ID = UUID("11111111-1111-4111-8111-111111111111")
@@ -28,7 +29,6 @@ JAVA = AccountIdentity(
 def record(profile: Creator, *identities: AccountIdentity) -> CreatorProfileRecord:
     return CreatorProfileRecord(
         public_id=PUBLIC_ID,
-        account_id=7,
         profile=profile,
         identities=identities or (DISCORD, JAVA),
         aliases=(CreditedNameCount("Notch", build_count=3),),
@@ -40,7 +40,7 @@ class TestHiddenIdentities:
     def test_hidden_identity_is_stripped(self) -> None:
         hidden_discord = replace(DISCORD, is_public=False)
         public = PublicCreatorProfile.from_record(record(Creator(account_id=7), hidden_discord, JAVA))
-        assert [identity.provider for identity in public.identities] == [IdentityProvider.JAVA]
+        assert [handle.platform for handle in public.handles] == [Platform.JAVA]
 
 
 class TestHiddenProfile:
@@ -50,7 +50,6 @@ class TestHiddenProfile:
             display_name="Notch",
             bio="secret",
             pronouns="they/them",
-            links=(ProfileLink("Site", "https://example.com"),),
             avatar_identity_id=2,
             hidden=True,
         )
@@ -60,9 +59,8 @@ class TestHiddenProfile:
         assert public.display_name is None
         assert public.bio is None
         assert public.pronouns is None
-        assert public.links == ()
         assert public.avatar_url is None
-        assert public.identities == ()
+        assert public.handles == ()
         assert public.joined_at is None
 
 

@@ -12,7 +12,6 @@ import discord
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.accounts.builds import BuildsPanel
-from squid.bot.accounts.claims import ClaimReviewComponent
 from squid.bot.accounts.link_confirmation import LINK_CONFIRMATION_TIMEOUT_SECONDS, request_link_confirmation
 from squid.bot.accounts.panels import (
     AccountEditor,
@@ -21,6 +20,7 @@ from squid.bot.accounts.panels import (
     LinkedAccounts,
     ProfilePanel,
 )
+from squid.bot.accounts.people import PeopleReview
 from squid.bot.accounts.presentation import link_message, refresh_message
 from squid.bot.app import RedstoneSquid
 from squid.bot.frame import Confirmation, ScreenFrame
@@ -89,10 +89,8 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                 ACCOUNT_CLAIM_LIST in self.grants
                 and widgets.Tab(
                     "review",
-                    tr(t"account-workspace-review-claims = Review claims"),
-                    ClaimReviewComponent(
-                        self.client, actor=self.actor, grants=self.grants, confirmation=self.confirmation
-                    ),
+                    tr(t"account-workspace-review-people = Review people"),
+                    PeopleReview(self.client, actor=self.actor, grants=self.grants, confirmation=self.confirmation),
                 ),
             ),
             key="account-tabs",

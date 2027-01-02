@@ -2,9 +2,9 @@ import { integer, oneOf, text } from "./query";
 import { defineDynamicRoute, defineRoute } from "./route";
 
 export const requestsRoute = defineRoute("/me/requests", {
-  tab: oneOf(["submissions", "claims"]),
+  tab: oneOf(["submissions", "people"]),
   status: oneOf(["active"]),
-  claim: integer,
+  suggestion: integer,
   page: integer,
 });
 
@@ -13,12 +13,26 @@ const creatorListing = { view: oneOf(["table"]), page: integer };
 export const creatorRoute = defineDynamicRoute("/creators/:id", {
   ...creatorListing,
   confirm: oneOf(["clear"]),
+  done: oneOf(["suggested", "saved"]),
 });
+
+/** The form to change a page nobody has claimed. `kind` is absent for its name and accounts. */
+export const creatorSuggestRoute = defineDynamicRoute("/creators/:id/suggest", {
+  kind: oneOf(["merge", "me"]),
+  /** The handle whose removal the page is asking about, without JavaScript. */
+  confirm: integer,
+});
+
+export const creatorHistoryRoute = defineDynamicRoute("/creators/:id/history", { page: integer });
 
 export const creditedNameRoute = defineDynamicRoute("/credits/:name", {
   ...creatorListing,
-  claim: oneOf(["1"]),
   owner: text,
+});
+
+/** The form to say whose builds a name credits. `kind` is absent for the visitor's own. */
+export const creditSuggestRoute = defineDynamicRoute("/credits/:name/suggest", {
+  kind: oneOf(["listed", "new"]),
 });
 
 /** The owner filter for builds no public profile owns. */

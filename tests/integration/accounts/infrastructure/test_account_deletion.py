@@ -65,7 +65,7 @@ async def test_deletion_keeps_credited_names_but_nothing_that_identifies_the_acc
     async with build_edit_session(sessions) as session:
         session.add_all(DiscordLocalePreference(discord_id=id_, locale="zh-CN") for id_ in (1001, 9999))
         await session.flush()
-        await delete_account(session, account.id, CreditRetention.KEEP_NAME)
+        await delete_account(session, account.id, CreditRetention.KEEP_NAME, pepper="test-pepper")
 
     async with sessions() as session:
         tombstone = await session.get(Account, account.id)
@@ -135,7 +135,7 @@ async def test_removing_credits_closes_the_gaps_they_leave(
         )
 
     async with build_edit_session(sessions) as session:
-        await delete_account(session, account.id, CreditRetention.REMOVE)
+        await delete_account(session, account.id, CreditRetention.REMOVE, pepper="test-pepper")
 
     async with sessions() as session:
         remaining = (
@@ -193,7 +193,7 @@ async def test_a_pending_submission_blocks_deletion_and_erases_nothing(
 
     with pytest.raises(AccountDeletionBlockedError) as blocked:
         async with build_edit_session(sessions) as session:
-            await delete_account(session, account.id, CreditRetention.KEEP_NAME)
+            await delete_account(session, account.id, CreditRetention.KEEP_NAME, pepper="test-pepper")
     assert blocked.value.public_context == {"pending_submissions": 1, "open_votes": 0}
 
     async with sessions() as session:

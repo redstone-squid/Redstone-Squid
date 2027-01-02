@@ -2,8 +2,8 @@ import { mount, unmount } from "svelte";
 import { unwrap } from "@/api-client/api-error";
 import { BrowserApi } from "@/api-client/mutation";
 import {
-  accountCreatorStats,
-  accountPublicGet,
+  creatorStats,
+  creatorGet,
   buildsSummaryGet,
   creditedNameSummary,
   recordsSummaryGet,
@@ -57,8 +57,8 @@ async function load(
     }
     case "creator": {
       const [profile, stats] = await Promise.all([
-        accountPublicGet({ client, path: { account_id: value } }).then(unwrap),
-        accountCreatorStats({ client, path: { account_id: value } }).then(unwrap),
+        creatorGet({ client, path: { creator_id: value } }).then(unwrap),
+        creatorStats({ client, path: { creator_id: value } }).then(unwrap),
       ]);
       if (profile.hidden) return null;
       const name = profile.name;

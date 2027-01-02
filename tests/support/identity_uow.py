@@ -6,8 +6,10 @@ repository. WebScope also publishes account changes when it commits.
 
 from copy import deepcopy
 from typing import override
+from unittest.mock import AsyncMock
 
 from squid.core.actors import ActingContext
+from squid.core.creators.application.ports import CreatorRepository
 from squid.core.permissions.application.ports import PermissionRepository, PermissionSubject, SubjectRecords
 from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import PublishingFakeUnitOfWork
@@ -27,6 +29,13 @@ class AccountScope[AccountsT](PublishingFakeUnitOfWork[AccountsT]):
     @property
     def accounts(self) -> AccountsT:
         return self.state
+
+    @property
+    def creators(self) -> CreatorRepository:
+        """Creators with no credited names or handles."""
+        creators = AsyncMock(spec=CreatorRepository)
+        creators.credited_names.return_value = creators.handles.return_value = ()
+        return creators
 
 
 class CliScope[RepositoryT, AccountsT](PublishingFakeUnitOfWork[RepositoryT]):

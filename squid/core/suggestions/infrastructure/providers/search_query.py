@@ -20,7 +20,7 @@ from squid.core.search.domain.fields import FieldDefinition, tag_name_fields
 from squid.core.search.domain.scope import SearchScope
 from squid.core.suggestions.application import Candidate, rank
 from squid.core.suggestions.application.ports import SearchFields
-from squid.core.suggestions.application.queries import SuggestionRepository, TagEntry
+from squid.core.suggestions.application.queries import PersonEntry, SuggestionRepository, TagEntry
 from squid.core.suggestions.application.registry import SuggestionSource
 from squid.core.suggestions.domain import (
     MAX_QUERY_SUGGESTIONS,
@@ -51,7 +51,7 @@ class FilterValueReader(Protocol):
         self, field_name: str, prefix: str, *, scope: SearchScope = SearchScope.ALL, limit: int
     ) -> Sequence[str]: ...
 
-    async def creator_profiles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]: ...
+    async def creator_profiles(self, query: str, *, limit: int) -> Sequence[PersonEntry]: ...
 
 
 class SearchQueryProvider:
@@ -119,12 +119,12 @@ class SearchQueryProvider:
             # A creator profile matches every name its account is credited under, so it comes first.
             profiles = tuple(
                 Suggestion(
-                    value=render_value(public_id, quoted=context.quoted),
-                    label=name,
+                    value=render_value(str(person.public_id), quoted=context.quoted),
+                    label=person.name,
                     description="all builds by this creator",
                     kind="creator_profile",
                 )
-                for public_id, name in await self._filters.creator_profiles(context.prefix, limit=limit)
+                for person in await self._filters.creator_profiles(context.prefix, limit=limit)
             )
             if len(profiles) >= limit:
                 return profiles[:limit]

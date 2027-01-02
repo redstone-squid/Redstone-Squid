@@ -20,7 +20,7 @@ def test_source_groups_match_their_deployment() -> None:
         "approved_showcase_tags",
         "approved_source_versions",
     }
-    assert form_ids | {"notification_subscriptions", "alias_claims_pending", "starboard_settings"} <= api_ids
+    assert form_ids | {"notification_subscriptions", "people", "starboard_settings"} <= api_ids
     guild_sources = {"starboard_names", "permission_roles", "permission_role_ids"}
     assert bot_ids == api_ids | guild_sources
     assert guild_sources.isdisjoint(api_ids)
@@ -31,7 +31,7 @@ def test_source_groups_match_their_deployment() -> None:
 def test_sources_holding_unreviewed_data_are_gated() -> None:
     api = build_registry(Mock(), API_SOURCES)
     assert api.resolve("builds").visibility is Visibility.PUBLIC
-    for source_id in ("accounts", "builds_pending", "tags_pending", "alias_claims_pending"):
+    for source_id in ("accounts", "builds_pending", "tags_pending"):
         source = api.resolve(source_id)
         assert source.visibility is Visibility.REQUIRES_NODE
         assert source.required_nodes

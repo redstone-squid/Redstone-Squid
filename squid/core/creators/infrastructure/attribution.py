@@ -44,6 +44,6 @@ def creator_public_ids() -> Subquery:
 
     Columns: `creator_id`, `public_id`.
     """
-    own = select(Creator.id.label("creator_id"), Creator.public_id).where(Creator.merged_into_id.is_(None))
-    merged = select(Creator.merged_into_id, Creator.public_id).where(Creator.merged_into_id.is_not(None))
+    own = select(Creator.id.label("creator_id"), Creator.public_id).where(Creator.canonical_id.is_(None))
+    merged = select(Creator.canonical_id, Creator.public_id).where(Creator.canonical_id.is_not(None))
     return union_all(own, merged).subquery("creator_public_ids")

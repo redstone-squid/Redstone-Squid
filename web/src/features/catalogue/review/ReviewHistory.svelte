@@ -7,6 +7,7 @@
   import { statusLabel } from "@/locales/review";
   import type { HistoryActor, ReviewRecord } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
+  import Button from "@/ui/actions/Button.svelte";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
@@ -19,7 +20,15 @@
     tab,
     label,
     proposals = false,
-  }: { items: ReviewRecord[]; tab: ReviewTab; label: string; proposals?: boolean } = $props();
+    canUndo = false,
+  }: {
+    items: ReviewRecord[];
+    tab: ReviewTab;
+    label: string;
+    proposals?: boolean;
+    /** Whether the viewer may separate two merged people again. */
+    canUndo?: boolean;
+  } = $props();
   const outcomes = new Map<string, () => string>([
     ["actioned", m.reviewActioned],
     ["dismissed", m.reviewDismissed],
@@ -35,6 +44,7 @@
     ["measurements", m.reviewMeasured],
     ["batch", m.issueSaved],
     ["undo", m.reviewResolvedUndo],
+    ["undone", m.personUndone],
   ]);
   const kinds = new Map<string, () => string>([
     ["incorrect_data", m.reportsIncorrectData],
@@ -95,17 +105,10 @@
     >
       {#snippet meta()}
         <Layout pattern="cluster" gap="xs">
-          {#if tab === "claims" && item.outcome === "approved"}
-            <Badge
-              >{m.settingsClaimApprovedSome({
-                approved: item.accepted?.length ?? 0,
-                count: (item.accepted?.length ?? 0) + (item.declined?.length ?? 0),
-              })}</Badge
-            >
-          {:else}
-            <Badge>{outcome}</Badge>
-          {/if}
-          {#if item.kind}<Badge>{kinds.get(item.kind)?.() ?? item.kind}</Badge>{/if}
+          <Badge>{outcome}</Badge>
+          {#if item.kind != null && tab !== "people"}<Badge
+              >{kinds.get(item.kind)?.() ?? item.kind}</Badge
+            >{/if}
           {#if item.revision}<Badge>{m.reviewTagRevision({ revision: item.revision })}</Badge>{/if}
           {#if item.reviewer?.name != null}{@render reviewedBy({
               ...item.reviewer,
@@ -116,9 +119,11 @@
       {#if item.target}<Text
           >{tab === "versions"
             ? m.reviewSettlement({ result: kinds.get(item.target)?.() ?? item.target })
-            : item.outcome === "merged"
-              ? m.reviewTagMergedInto({ tag: item.target })
-              : m.reviewTagMappedNamed({ tag: item.target })}</Text
+            : tab === "people"
+              ? m.personAsksMerge({ name: item.target })
+              : item.outcome === "merged"
+                ? m.reviewTagMergedInto({ tag: item.target })
+                : m.reviewTagMappedNamed({ tag: item.target })}</Text
         >{/if}
       {#if item.note}<Text>{item.note}</Text>{/if}
       {#if item.build_id != null && item.submission_id == null}<Link href={buildHref(item.build_id)}
@@ -136,6 +141,14 @@
         item.declined ?? [],
         tab === "tags" ? m.reviewFailed() : m.creatorClaimRejected(),
       )}
+      {#if canUndo && item.kind === "merge" && item.outcome === "approved"}
+        <form method="post" action={reviewRoute.href({ query: { tab } })}>
+          <input type="hidden" name="suggestion_id" value={item.id} />
+          <Button type="submit" size="xs" name="action" value="merge-undo"
+            >{m.personUndoMerge()}</Button
+          >
+        </form>
+      {/if}
       {#if item.batch}<Text size="sm" tone="muted"
           >{m.reviewBatch({ batch: item.batch.slice(0, 8) })}</Text
         >{/if}

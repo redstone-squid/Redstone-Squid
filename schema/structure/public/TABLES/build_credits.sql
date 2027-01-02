@@ -26,7 +26,7 @@ CREATE TABLE public.build_credits (
 
 COMMENT ON TABLE public.build_credits IS 'A build contribution and the observed identity used to attribute it.';
 
-COMMENT ON COLUMN public.build_credits.creator_id IS 'The creator staff gave this credit to. Without one, `credit_creators` matches linked identities.';
+COMMENT ON COLUMN public.build_credits.creator_id IS 'The creator staff gave this credit to. Without one, `credit_creators` matches linked identities and handles.';
 
 ALTER TABLE ONLY public.build_credits
     ADD CONSTRAINT build_credits_pkey PRIMARY KEY (id);

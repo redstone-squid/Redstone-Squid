@@ -7,7 +7,6 @@ from typing import Protocol, override
 
 import anyio
 
-from squid.core.accounts.application import AccountService
 from squid.core.actors import Actor
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.builds.application import BuildCompatibilityService, BuildQueryService
@@ -16,6 +15,7 @@ from squid.core.builds.application.queries import PublicBuildSummary, private_bu
 from squid.core.builds.application.tag_review import TagReview
 from squid.core.builds.domain.door_needs import MissingDoorFact
 from squid.core.builds.history import HistoryActor
+from squid.core.creators.application.services import CreatorService
 from squid.core.errors import NotFoundError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
@@ -169,7 +169,7 @@ class QueueSources(Protocol):
     @property
     def submission_drafts(self) -> SubmissionDraftService: ...
     @property
-    def accounts(self) -> AccountService: ...
+    def creators(self) -> CreatorService: ...
 
 
 class RecalculationQueue(ReviewQueue):
@@ -268,12 +268,14 @@ class SubmissionQueue(ReviewQueue):
         )
 
 
-class CreditClaimQueue(ReviewQueue):
+class PeopleQueue(ReviewQueue):
     @override
     async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
-        claims = await sources.accounts.claim_review_page(selector=selector, page_size=page_size)
-        items = (ReviewItem(str(row.claim.id), "claim", str(row.claim.id), row.claimant.name) for row in claims.items)
-        return claims.with_items(items)
+        page = await sources.creators.queue(selector=selector, page_size=page_size)
+        return page.with_items(
+            ReviewItem(str(row.suggestion.id), "creator_suggestion", str(row.suggestion.id), row.subject)
+            for row in page.items
+        )
 
 
 class CatalogueIssues(ReviewQueue):
@@ -309,7 +311,7 @@ REVIEW_QUEUES = (
     CatalogueReportQueue(
         "reports", "/v1/review-queues/reports", REPORT_LIST, REPORT_SUBMIT, "/v1/review-queues/reports"
     ),
-    CreditClaimQueue("claims", "/v1/claims?sort=oldest", ACCOUNT_CLAIM_LIST),
+    PeopleQueue("people", "/v1/creators/suggestions?sort=oldest", ACCOUNT_CLAIM_LIST),
     DoorSizeQueue("sizes", "/v1/review-queues/sizes/items", BUILD_SUBMISSION_EDIT, backlog=True),
 )
 

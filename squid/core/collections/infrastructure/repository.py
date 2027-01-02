@@ -7,10 +7,11 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
-from squid.core.accounts.models import Account, AccountIdentity
+from squid.core.accounts.models import Account
 from squid.core.builds.application.queries import BuildQueries, PublicBuildSummary
 from squid.core.builds.domain.models import BuildStatus
 from squid.core.builds.models import Build
@@ -26,9 +27,8 @@ from squid.core.collections.service import (
     CollectionTarget,
     CreatorTarget,
 )
-from squid.core.creators.domain.profiles import avatar_url_for
 from squid.core.creators.infrastructure.attribution import creator_public_ids
-from squid.core.creators.infrastructure.names import account_names
+from squid.core.creators.infrastructure.names import creator_cards
 from squid.core.creators.models import Creator
 from squid.core.errors import ConflictError, ErrorCode, NotFoundError
 from squid.core.i18n import tr
@@ -46,38 +46,6 @@ from squid.core.records.infrastructure.reads import (
 )
 from squid.core.tags.domain.models import TagModerationStatus
 from squid.core.tags.models import TagDefinition
-
-
-async def public_people(
-    session: AsyncSession, condition: ColumnElement[bool]
-) -> list[tuple[Creator, CollectionPerson]]:
-    """The visible creators matching `condition`, each with their card."""
-    rows = (
-        await session.execute(
-            select(Creator, AccountIdentity)
-            .outerjoin(
-                AccountIdentity,
-                and_(
-                    AccountIdentity.id == Creator.avatar_identity_id,
-                    AccountIdentity.account_id == Creator.account_id,
-                    AccountIdentity.is_public,
-                ),
-            )
-            .where(condition, ~Creator.hidden)
-        )
-    ).all()
-    names = await account_names(session, {creator.account_id for creator, _ in rows if creator.account_id is not None})
-    return [
-        (
-            creator,
-            CollectionPerson(
-                creator.public_id,
-                names.get(creator.account_id) if creator.account_id is not None else creator.display_name,
-                avatar_url_for(identity) if identity else None,
-            ),
-        )
-        for creator, identity in rows
-    ]
 
 
 class PostgresCollectionRepository:
@@ -145,8 +113,8 @@ class PostgresCollectionRepository:
         session = self._active_session()
         owner_ids = {row.owner_account_id for row in rows}
         people = {
-            creator.account_id: person
-            for creator, person in await public_people(session, Creator.account_id.in_(owner_ids))
+            card.creator.account_id: CollectionPerson.from_card(card)
+            for card in (await creator_cards(session, Creator.account_id.in_(owner_ids))).values()
         }
         e = CollectionEntry
         available_build = (
@@ -162,7 +130,13 @@ class PostgresCollectionRepository:
             .exists()
         )
         available_record = select(RecordTitle.id).where(RecordTitle.record_id == e.record_id).exists()
-        available_creator = select(Creator.id).where(Creator.id == e.creator_id, ~Creator.hidden).exists()
+        named = aliased(Creator)
+        available_creator = (
+            select(Creator.id)
+            .join(named, Creator.id == func.coalesce(named.canonical_id, named.id))
+            .where(named.id == e.creator_id, ~Creator.hidden, ~Creator.provisional)
+            .exists()
+        )
         visible = or_(available_build, available_tag, available_record, available_creator)
         ids = [row.id for row in rows]
         owned = [row.id for row in rows if row.owner_account_id == viewer]
@@ -180,7 +154,10 @@ class PostgresCollectionRepository:
             predicate = getattr(e, f"{target.kind}_id") == target.id
             if isinstance(target, CreatorTarget):
                 public_ids = creator_public_ids()
-                predicate = e.creator_id.in_(select(public_ids.c.creator_id).where(public_ids.c.public_id == target.id))
+                person = select(public_ids.c.creator_id).where(public_ids.c.public_id == target.id).scalar_subquery()
+                predicate = e.creator_id.in_(
+                    select(Creator.id).where(or_(Creator.id == person, Creator.canonical_id == person))
+                )
             for collection_id, entry_id in await session.execute(
                 select(e.collection_id, e.id).where(e.collection_id.in_(ids), predicate).order_by(e.position)
             ):
@@ -231,13 +208,13 @@ class PostgresCollectionRepository:
         entries = await self.entries(row.id)
         items = tuple(item for item in await self.resolve(entries) if owned or item.target is not None)
         builds = [item.card for item in items if isinstance(item.card, PublicBuildSummary)]
-        owner = await public_people(session, Creator.account_id == row.owner_account_id)
+        owner = await creator_cards(session, Creator.account_id == row.owner_account_id)
         return CollectionDetail(
             row.id,
             row.title,
             row.visibility,
             row.revision,
-            owner[0][1] if owner else None,
+            next(map(CollectionPerson.from_card, owner.values()), None),
             row.description,
             row.updated_at.to_stdlib(),
             len(items),
@@ -335,7 +312,18 @@ class PostgresCollectionRepository:
             else {}
         )
         creator_ids = {row.creator_id for row in entries if row.creator_id is not None}
-        people = {creator.id: person for creator, person in await public_people(session, Creator.id.in_(creator_ids))}
+        canonical = {
+            creator_id: person
+            for creator_id, person in await session.execute(
+                select(Creator.id, func.coalesce(Creator.canonical_id, Creator.id)).where(Creator.id.in_(creator_ids))
+            )
+        }
+        cards = await creator_cards(session, Creator.id.in_(canonical.values()))
+        people = {
+            creator_id: CollectionPerson.from_card(cards[person])
+            for creator_id, person in canonical.items()
+            if person in cards
+        }
         items = []
         for row in entries:
             target: CollectionTarget | None = None

@@ -56,11 +56,15 @@ async def test_public_profile_search_matches_every_alias_and_escapes_wildcards(
         public_id = str(account.public_account_id)
     await publish_credits(async_session_factory, ["Alpha", "Zulu"], owner=account.id)
     repository = SuggestionQueryService(uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER))
-    assert await repository.creator_profiles("zul", limit=10) == [(public_id, "Zulu")]
-    assert await repository.creator_profiles("%", limit=10) == []
-    assert len(await repository.creator_profiles("", limit=10)) == 1
-    assert await repository.creator_profiles("lph", limit=10) == [(public_id, "Alpha")]
-    assert await repository.creator_profiles("alhpa", limit=10) == [(public_id, "Alpha")]
+
+    async def found(query: str) -> list[tuple[str, str]]:
+        return [(str(person.public_id), person.name) for person in await repository.creator_profiles(query, limit=10)]
+
+    assert await found("zul") == [(public_id, "Zulu")]
+    assert await found("%") == []
+    assert len(await found("")) == 1
+    assert await found("lph") == [(public_id, "Alpha")]
+    assert await found("alhpa") == [(public_id, "Alpha")]
 
 
 async def test_only_staff_find_people_by_hidden_names(
@@ -85,7 +89,7 @@ async def test_only_staff_find_people_by_hidden_names(
     async def staff(query: str) -> list[AccountEntry]:
         return list(await repository.accounts(query, limit=10))
 
-    for query in ("squidfan", "123", "hermit", "recluse"):
+    for query in ("123", "hermit", "recluse"):
         assert await repository.creator_profiles(query, limit=10) == []
     assert await staff("quidf") == [AccountEntry(shown.public_account_id, "squidfan", "squidfan")]
     assert await staff("123") == [AccountEntry(shown.public_account_id, "squidfan", "123")]

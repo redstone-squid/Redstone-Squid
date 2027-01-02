@@ -1,15 +1,16 @@
 """Account representations."""
 
+from typing import Self, override
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 from whenever import Instant
 
+from squid.api.v1.schemas.creators import OtherHandle
 from squid.core.accounts.application.edits import AccountEditorSnapshot
 from squid.core.accounts.domain import IdentityProvider, IdentityRefresh, LinkReservation
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.creators.domain.profiles import ProfileLink, ProfileUpdate, avatar_url_for
-from squid.core.creators.models import Creator
 from squid.core.sentinel import UNSET
 
 
@@ -87,9 +88,12 @@ class ProfileDetail(BaseModel):
     """
 
     avatar: AvatarDetail | None
+    handles: list[OtherHandle]
+    """Accounts and links others added to the page, which the caller can show, hide or remove."""
 
     @classmethod
-    def from_domain(cls, profile: Creator, identities: tuple[AccountIdentity, ...]) -> ProfileDetail:
+    def from_snapshot(cls, snapshot: AccountEditorSnapshot) -> Self:
+        profile, identities = snapshot.profile, snapshot.account.identities
         source = next(
             (identity for identity in identities if identity.id == profile.avatar_identity_id),
             None,
@@ -104,9 +108,10 @@ class ProfileDetail(BaseModel):
             display_name=profile.display_name,
             bio=profile.bio,
             pronouns=profile.pronouns,
-            links=[ProfileLinkDetail.from_domain(link) for link in profile.links],
+            links=[ProfileLinkDetail.from_domain(link) for link in snapshot.links],
             hidden=profile.hidden,
             avatar=avatar,
+            handles=[OtherHandle.from_row(row) for row in snapshot.handles],
         )
 
 
@@ -114,8 +119,9 @@ class ProfileEditorDetail(ProfileDetail):
     revision: int
 
     @classmethod
-    def from_snapshot(cls, snapshot: AccountEditorSnapshot) -> ProfileEditorDetail:
-        profile = ProfileDetail.from_domain(snapshot.profile, snapshot.account.identities)
+    @override
+    def from_snapshot(cls, snapshot: AccountEditorSnapshot) -> Self:
+        profile = ProfileDetail.from_snapshot(snapshot)
         return cls(**profile.model_dump(), revision=snapshot.account.revision)
 
 
@@ -137,11 +143,8 @@ class AccountDetail(BaseModel):
     profile: ProfileDetail
 
     @classmethod
-    def from_domain(
-        cls,
-        account: Account,
-        profile: Creator,
-    ) -> AccountDetail:
+    def from_snapshot(cls, snapshot: AccountEditorSnapshot) -> AccountDetail:
+        account = snapshot.account
         assert account.public_account_id is not None
         return cls(
             id=account.public_account_id,
@@ -149,7 +152,7 @@ class AccountDetail(BaseModel):
             created_at=account.created_at,
             discord_build_indexing_enabled=account.discord_build_indexing_enabled,
             identities=[IdentityDetail.from_domain(identity, account) for identity in account.identities],
-            profile=ProfileDetail.from_domain(profile, account.identities),
+            profile=ProfileDetail.from_snapshot(snapshot),
         )
 
 

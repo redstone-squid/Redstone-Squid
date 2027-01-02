@@ -8,8 +8,8 @@ from typing import Any, Literal, Self, override
 import squid_ui as ui
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as widgets
-from squid.bot.accounts.claims import ClaimReviewComponent
 from squid.bot.accounts.identity import ensure_account
+from squid.bot.accounts.people import PeopleReview
 from squid.bot.actors import invocation_context
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
@@ -146,9 +146,7 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
             for queue in Queue
         }
         self.reports = ReportInbox(self.client, self.context, self.grants, self.site)
-        self.claims = ClaimReviewComponent(
-            self.client, actor=self.actor, grants=self.grants, confirmation=self.confirmation
-        )
+        self.people = PeopleReview(self.client, actor=self.actor, grants=self.grants, confirmation=self.confirmation)
         names = partial(
             TagNameReview, self.client, actor=self.actor, grants=self.grants, confirmation=self.confirmation
         )
@@ -239,9 +237,9 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
             ),
             ACCOUNT_CLAIM_LIST in self.grants
             and widgets.Tab(
-                "claims",
-                self._label(tr(t"review-tab-claims = Credit claims"), self.counts.get("claims", 0)),
-                self.claims,
+                "people",
+                self._label(tr(t"review-tab-people = People"), self.counts.get("people", 0)),
+                self.people,
             ),
         )
 
@@ -259,7 +257,7 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
         self.counts = await pending_counts(self.client.application_for(actor), actor, backlog=False)
         self.submissions.refresh()
         self.reports.cases.refresh()
-        for browser in (*self.queues.values(), self.claims.browser.session):
+        for browser in (*self.queues.values(), self.people.browser.session):
             browser.refresh()
         for names in (self.names, self.one_offs):
             names.browser.session.refresh()
@@ -383,7 +381,7 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
 
 _WAITING = {
     "submissions": ("submissions", "attention", "corrections"),
-    "reports": ("reports", "versions", "claims"),
+    "reports": ("reports", "versions", "people"),
 }
 
 

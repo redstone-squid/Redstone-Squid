@@ -71,7 +71,7 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
     async def open(cls, request: AppRequest, public_id: UUID) -> Self:
         """Open a creator's portfolio. A hidden one opens only for its owner."""
         app = request.client.current_application()
-        profile = await app.accounts.get_public_profile(public_id)
+        profile = await app.creators.get_public_profile(public_id)
         if profile is not None:
             public_id = profile.canonical_public_id or profile.public_id
         if profile is None or (profile.hidden and not await _is_own(request, public_id)):
@@ -92,7 +92,7 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
     @classmethod
     async def credited(cls, request: AppRequest, name_id: int) -> Self:
         app = request.client.current_application()
-        alias = await app.accounts.get_credited_name(name_id)
+        alias = await app.creators.get_credited_name(name_id)
         if alias is None:
             raise ScreenUnavailable(
                 tr(t"bot-verify-that-creator-page-could-not-be-found = That creator page could not be found.")
@@ -105,7 +105,7 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
     @classmethod
     async def open_name(cls, request: AppRequest, name: str) -> None:
         """Open a credited name's portfolio, or search the catalogue when no stored credit has that name."""
-        if alias := await request.client.current_application().accounts.get_credited_name(name):
+        if alias := await request.client.current_application().creators.get_credited_name(name):
             await cls.credited(request, name_id=alias.id)
             return
         query = f"creator:{render_value(name, quoted=True)}"

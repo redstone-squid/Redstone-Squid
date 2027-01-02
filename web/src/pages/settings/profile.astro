@@ -1,15 +1,21 @@
 ---
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
-import { creatorRoute } from "@/navigation/accounts";
+import { creatorRoute, settingRoute } from "@/navigation/accounts";
 import { searchRoute } from "@/features/catalogue/search/search-route";
-import CreditClaims from "@/features/settings/CreditClaims.svelte";
+import ManagedHandles from "@/features/catalogue/creators/ManagedHandles.svelte";
+import MergeOffers from "@/features/catalogue/creators/MergeOffers.svelte";
+import OwnSuggestions from "@/features/catalogue/creators/OwnSuggestions.svelte";
 import ProfileForm, { type ProfileValues } from "@/features/settings/ProfileForm.svelte";
 import SettingSwitch from "@/features/settings/SettingSwitch.svelte";
 import {
   accountCreditedNames,
-  accountCreditClaims,
   accountGet,
+  accountMergeSuggestions,
   accountProfileUpdate,
+  accountSuggestions,
+  creatorHandleForget,
+  creatorHandleVisibility,
+  creatorMergeAnswer,
 } from "@/generated/sdk.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
 import * as m from "@/locales/messages.gen";
@@ -22,6 +28,9 @@ import Section from "@/ui/patterns/Section.svelte";
 
 const cookie = requireSession(Astro);
 const client = Astro.locals.api;
+
+const route = settingRoute({ section: "profile" });
+const own = Astro.locals.session?.user?.id ?? "";
 
 /** The links as typed: rows pair up by position, and blank rows are dropped. */
 function submittedLinks(form: SettingsForm) {
@@ -55,17 +64,46 @@ const result = await handleSettingsPost(Astro, "profile", {
     await load(accountProfileUpdate({ client, headers: form.headers, body: { hidden } }));
     return { done: hidden ? "hidden" : "visible", fragment: "visibility" };
   },
+  "handle-visibility": async (form) => {
+    await load(
+      creatorHandleVisibility({
+        client,
+        headers: form.headers,
+        path: { creator_id: own, handle_id: form.id("handle") },
+        body: { public: form.text("public") === "true" },
+      }),
+    );
+    return { done: "saved", fragment: "other-accounts" };
+  },
+  "handle-forget": async (form) => {
+    const path = { creator_id: own, handle_id: form.id("handle") };
+    await load(creatorHandleForget({ client, headers: form.headers, path }));
+    return { done: "saved", fragment: "other-accounts" };
+  },
+  "merge-answer": async (form) => {
+    await load(
+      creatorMergeAnswer({
+        client,
+        headers: form.headers,
+        path: { suggestion_id: form.id("suggestion") },
+        body: { same_person: form.text("same_person") === "true" },
+      }),
+    );
+    return { done: "answered", fragment: "profile" };
+  },
 });
 if (result instanceof Response) return result;
 
-const [response, names, claims] = await Promise.all([
+const [response, names, suggestions, offers] = await Promise.all([
   accountGet({ client, headers: { Cookie: cookie } }),
   load(accountCreditedNames({ client, headers: { Cookie: cookie } })),
-  load(accountCreditClaims({ client, headers: { Cookie: cookie }, query: { page_size: 5 } })),
+  load(accountSuggestions({ client, headers: { Cookie: cookie }, query: { page_size: 5 } })),
+  load(accountMergeSuggestions({ client, headers: { Cookie: cookie } })),
 ]);
 const account = unwrap(response);
 const etag = response.response?.headers.get("ETag") ?? "";
 const { profile } = account;
+const others = profile.handles;
 const { failure } = result;
 const profileFailure = failure?.intent === "profile" ? failure : null;
 // A profile changed elsewhere meanwhile shows its current values; other failures keep what
@@ -95,9 +133,11 @@ const name = Astro.locals.session?.user?.name ?? "";
     saved: m.settingsProfileSaved,
     hidden: m.settingsProfileHidden,
     visible: m.settingsProfileVisible,
+    answered: m.personOfferAnswered,
   }}
-  error={failure?.intent === "hidden" ? failure.message : null}
+  error={failure !== null && failure.intent !== "profile" ? failure.message : null}
 >
+  <MergeOffers {offers} />
   <Section id="profile" title={m.settingsProfilePublic()} panel>
     <Button
       slot="actions"
@@ -130,10 +170,22 @@ const name = Astro.locals.session?.user?.name ?? "";
       checked={profile.hidden}
     />
   </Section>
-  <CreditClaims
+  {others.length > 0 && (
+    <Section id="other-accounts" title={m.personOtherHandles()} panel>
+      <ManagedHandles
+        client:idle
+        handles={others}
+        label={m.personOtherHandles()}
+        action={route.href()}
+        actionField="intent"
+        confirming={Number(settingRoute.read(Astro.url).confirm)}
+      />
+    </Section>
+  )}
+  <OwnSuggestions
     {names}
-    more={claims.next !== null}
-    claims={claims.items}
+    more={suggestions.next !== null}
+    suggestions={suggestions.items}
     searchHref={searchRoute.href()}
   />
 </SettingsLayout>

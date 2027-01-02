@@ -393,7 +393,7 @@ async def test_merge_requires_the_workspace_decision() -> None:
 async def test_profile_editor_commit_persists_and_returns_to_account_panel() -> None:
     account = await _editor(DISCORD)
     panel = ProfilePanel(account)
-    draft = ProfileEditor(account.profile, save=account.save_profile, close=panel._close_editor)
+    draft = ProfileEditor(account.profile, (), save=account.save_profile, close=panel._close_editor)
     component = draft.editor
     panel._profile_editor = draft
     editor = cast(widgets.Editor, component.machine)

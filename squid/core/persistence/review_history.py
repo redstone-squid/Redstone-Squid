@@ -6,12 +6,13 @@ from typing import Any
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from squid.core.accounts.models import AliasClaim
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history_models import BuildHistoryEntry, BuildHistorySnapshot
 from squid.core.builds.models import Build, BuildVersionReport
+from squid.core.creators.application.ports import SuggestionReview
 from squid.core.creators.infrastructure.names import history_actors
-from squid.core.creators.models import CreditedNameEntry
+from squid.core.creators.infrastructure.repository import PostgresCreatorRepository
+from squid.core.creators.models import CreatorSuggestion
 from squid.core.errors import NotFoundError
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
@@ -39,13 +40,9 @@ class PostgresReviewArchive:
         session = self._active_session()
         query: Select[*tuple[Any, ...]]
         match queue:
-            case "claims":
-                query = (
-                    select(AliasClaim, CreditedNameEntry.name)
-                    .join(CreditedNameEntry, CreditedNameEntry.id == AliasClaim.name_id)
-                    .where(AliasClaim.resolved_at.is_not(None))
-                )
-                order = KeysetOrder(queue, AliasClaim.resolved_at, AliasClaim.id, descending=True)
+            case "people":
+                query = select(CreatorSuggestion).where(CreatorSuggestion.resolved_at.is_not(None))
+                order = KeysetOrder(queue, CreatorSuggestion.resolved_at, CreatorSuggestion.id, descending=True)
             case "reports":
                 query = select(CatalogueReport).where(CatalogueReport.resolved_at.is_not(None))
                 if not all_builds:
@@ -87,8 +84,7 @@ class PostgresReviewArchive:
         people: set[int] = set()
         for row, *_ in rows:
             match row:
-                case AliasClaim():
-                    people.add(row.account_id)
+                case CreatorSuggestion():
                     reviewer = row.resolved_by_account_id
                 case BuildHistoryEntry():
                     reviewer = row.actor_account_id
@@ -97,6 +93,12 @@ class PostgresReviewArchive:
             if reviewer is not None:
                 people.add(reviewer)
         actors = await history_actors(session, people)
+        suggestions: dict[int, SuggestionReview] = {}
+        if queue == "people":
+            creators = PostgresCreatorRepository(self._active_session, pepper="")
+            suggestions = {
+                review.suggestion.id: review for review in await creators.review([row for (row,) in rows], private=True)
+            }
         visible: set[int] = set()
         if queue == "tags" and not all_builds:
             ids = {key for (action,) in rows for key in (*action.mapped, *action.failed)}
@@ -108,18 +110,24 @@ class PostgresReviewArchive:
 
         def describe(row: Any, *details: Any) -> ReviewRecord:
             match row:
-                case AliasClaim():
+                case CreatorSuggestion():
                     assert row.resolved_at is not None
+                    review = suggestions[row.id]
+                    author = review.suggested_by
+                    credits = row.selected_credits.items()
                     approved = set(row.approved_credit_ids)
                     return ReviewRecord(
                         id=row.id,
-                        outcome=row.status.value,
-                        subject=details[0],
+                        outcome="undone" if row.undone_at is not None else row.status.value,
+                        kind=None if row.merge_creator_id is None else "merge",
+                        subject=review.subject,
+                        target=None if review.merge is None else review.merge.name,
+                        note=row.source or None,
                         occurred_at=row.resolved_at.to_stdlib(),
-                        participant=actors[row.account_id].name,
+                        participant=None if author is None else author.name,
                         reviewer=actors.get(row.resolved_by_account_id or 0),
-                        accepted=tuple(c["build_id"] for key, c in row.selected_credits.items() if key in approved),
-                        declined=tuple(c["build_id"] for key, c in row.selected_credits.items() if key not in approved),
+                        accepted=tuple(credit["build_id"] for key, credit in credits if key in approved),
+                        declined=tuple(credit["build_id"] for key, credit in credits if key not in approved),
                     )
                 case CatalogueReport():
                     assert row.resolved_at is not None

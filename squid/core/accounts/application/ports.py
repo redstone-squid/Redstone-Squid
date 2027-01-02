@@ -9,48 +9,16 @@ from whenever import Instant
 
 from squid.core.accounts.domain import (
     AccountMerge,
-    ClaimStatus,
     CreditRetention,
     IdentityProvider,
     IdentityRefresh,
     LinkReservation,
     PrivacyNoticeReceipt,
 )
-from squid.core.accounts.models import Account, AccountIdentity, AliasClaim, CataloguePreference, MergeTicket
-from squid.core.builds.application.ports import BuildEditingUnitOfWork
-from squid.core.builds.history import HistoryActor
-from squid.core.catalogue.domain.titles import CatalogueName
-from squid.core.creators.domain.names import CreditedNameCount, CreditedNameOwnership
-from squid.core.creators.domain.profiles import CreatorProfileRecord, ProfileUpdate
-from squid.core.creators.models import Creator, CreditedNameEntry
-from squid.core.pagination import Page, PageSelector
-from squid.core.permissions.application.ports import PermissionUnitOfWork
-
-
-@dataclass(frozen=True, slots=True)
-class ReviewedCredit:
-    """A claimed credit as staff decide it: its build's names and the credit's current owner.
-
-    The build is null when it no longer exists, and `owner` when nobody owns the credit.
-    """
-
-    credit_id: UUID
-    build_id: int
-    catalogue_name: CatalogueName | None
-    given_name: str | None
-    owner: HistoryActor | None
-
-
-@dataclass(frozen=True, slots=True)
-class ClaimReview:
-    """A pending claim with what staff need to decide it, in the claim's credit order.
-
-    `claim.claimant` is loaded with its identities.
-    """
-
-    claim: AliasClaim
-    claimant: HistoryActor
-    credits: tuple[ReviewedCredit, ...]
+from squid.core.accounts.models import Account, AccountIdentity, CataloguePreference, MergeTicket
+from squid.core.creators.application.ports import CreatorUnitOfWork
+from squid.core.creators.domain.profiles import ProfileUpdate
+from squid.core.creators.models import Creator
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,12 +129,6 @@ class AccountRepository(Protocol):
 
     async def delete(self, account_id: int, credits: CreditRetention) -> None: ...
 
-    async def get_alias(self, name_id: int) -> CreditedNameEntry | None: ...
-
-    async def get_alias_by_name(self, name: str) -> CreditedNameEntry | None: ...
-
-    async def credit_ownership(self, name_id: int, *, viewer_account_id: int | None) -> CreditedNameOwnership: ...
-
     async def account_id_for_public_id(self, public_id: UUID) -> int | None: ...
 
     async def account_ids_for_public_ids(self, public_ids: Collection[UUID]) -> dict[UUID, int]:
@@ -180,42 +142,6 @@ class AccountRepository(Protocol):
     async def staff_names_for(self, account_ids: Collection[int]) -> dict[int, str]:
         """Name accounts for staff, hidden profiles and private identities included."""
         ...
-
-    async def get_creator_profile_record(self, public_id: UUID) -> CreatorProfileRecord | None: ...
-
-    async def credited_aliases(self, account_id: int) -> tuple[CreditedNameCount, ...]:
-        """Name every alias published builds credit to the account, with build counts, by name."""
-        ...
-
-    async def credit_owners(self, build_id: int) -> dict[int, UUID]: ...
-
-    async def request_claim(self, *, name: str, account_id: int) -> AliasClaim: ...
-
-    async def claim_page(
-        self,
-        *,
-        account_id: int | None,
-        selector: PageSelector,
-        page_size: int,
-        history: bool = False,
-        claim_id: int | None = None,
-    ) -> Page[AliasClaim]: ...
-
-    async def review_claims(self, claims: Sequence[AliasClaim]) -> tuple[ClaimReview, ...]:
-        """Describe claims loaded with their claimants for staff, in a fixed number of queries."""
-        ...
-
-    async def pending_claims(self, *, with_claimants: bool = False) -> Sequence[AliasClaim]: ...
-
-    async def resolve_claim(
-        self,
-        *,
-        claim_id: int,
-        status: ClaimStatus,
-        resolved_by_account_id: int,
-        reassign: bool = False,
-        credit_ids: Collection[UUID] | None = None,
-    ) -> AliasClaim: ...
 
     async def consume_code_and_link_account(
         self,
@@ -245,6 +171,6 @@ class AccountRepository(Protocol):
     async def clear_verification_failures(self, provider: IdentityProvider, subject: str) -> None: ...
 
 
-class AccountUnitOfWork(BuildEditingUnitOfWork, PermissionUnitOfWork, Protocol):
+class AccountUnitOfWork(CreatorUnitOfWork, Protocol):
     @property
     def accounts(self) -> AccountRepository: ...

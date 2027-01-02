@@ -23,8 +23,7 @@
    * activity and its owners filter the builds instead (`owner`).
    *
    * Credits owned by hidden profiles count as having no public profile, so no filter groups
-   * the builds one hidden person owns. `claim` is the action asking to be credited, given room
-   * below the title while `claiming` asks in the page.
+   * the builds one hidden person owns. `suggest` is the action to say who made the others.
    */
   type Props = {
     url: URL;
@@ -36,8 +35,7 @@
     view: BuildView;
     pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
     lastPage?: { page: number; href: string } | null;
-    claim?: Snippet;
-    claiming: boolean;
+    suggest?: Snippet;
     /** The builds' filter bar, `BuildFilters`. */
     filters?: Snippet;
     /** Astro's slot typing includes the named island child. */
@@ -53,8 +51,7 @@
     view,
     pagination,
     lastPage = null,
-    claim,
-    claiming,
+    suggest,
     filters,
   }: Props = $props();
 
@@ -77,14 +74,13 @@
 {/snippet}
 
 {#snippet actions()}
-  {#if !claiming}{@render claim?.()}{/if}
+  {@render suggest?.()}
 {/snippet}
 
 {#snippet notice()}
-  <Notice tone="info" role="status" title={m.creditedNamePending()}>
-    {m.creditedNamePendingDetail()}
-    <Link href={settingRoute({ section: "profile" }).href({ fragment: "claims" })}
-      >{m.creatorClaims()}</Link
+  <Notice tone="info" role="status" title={m.personPending()}>
+    <Link href={settingRoute({ section: "profile" }).href({ fragment: "suggestions" })}
+      >{m.personRequests()}</Link
     >
   </Notice>
 {/snippet}
@@ -162,7 +158,6 @@
     {actions}
     notice={pending.size > 0 ? notice : undefined}
   />
-  {#if claiming && claim}<div id="claim">{@render claim()}</div>{/if}
   {#if summary.stats.records.length > 0}
     <CreatorRecords stats={summary.stats} />
   {/if}

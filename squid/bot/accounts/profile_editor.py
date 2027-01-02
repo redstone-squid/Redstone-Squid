@@ -21,6 +21,7 @@ from squid.core.creators.domain.profiles import (
 )
 from squid.core.creators.models import Creator
 from squid.core.errors import ValidationError
+from squid.core.sentinel import UNSET
 from squid_i18n import md_tr
 from squid_ui.ext.discord import PressEvent, Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -34,6 +35,7 @@ class ProfileEditor(ui.Component[ComponentsV2Target, Request]):
     """Own a profile draft and its local history until save or cancel."""
 
     profile: Creator
+    links: tuple[ProfileLink, ...]
     _: KW_ONLY
     save: Callable[[ProfileUpdate], Awaitable[None]]
     close: Callable[[], None]
@@ -138,7 +140,7 @@ class ProfileEditor(ui.Component[ComponentsV2Target, Request]):
                 "pronouns": self.profile.pronouns,
                 "bio": self.profile.bio,
             },
-            "links": tuple({"label": link.label, "url": link.url} for link in self.profile.links),
+            "links": tuple({"label": link.label, "url": link.url} for link in self.links),
         }
         self.history.clear()
         driver = editor.build_component(initial=initial, on_commit=self._profile_committed)
@@ -179,8 +181,9 @@ class ProfileEditor(ui.Component[ComponentsV2Target, Request]):
         return ()
 
     def _profile_preview(self, values: widgets.EditorValues) -> ui.LayoutNode[ComponentsV2Target, Request]:
-        draft = self._raw_profile_update(values).apply(self.profile)
-        fields = own_profile_fields(draft)
+        update = self._raw_profile_update(values)
+        draft = update.apply(self.profile)
+        fields = own_profile_fields(draft, () if update.links is UNSET else update.links)
         return ui.section(
             draft.bio and ui.paragraph(draft.bio).truncate(),
             ui.fields(*fields) if fields else None,

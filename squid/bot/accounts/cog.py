@@ -15,7 +15,7 @@ from squid.bot.actors import user_install_only
 from squid.bot.routes import ScreenUnavailable
 from squid.bot.ui import text_node
 from squid.bot.utils.autocomplete import suggests
-from squid.core.accounts.domain import IdentityProvider
+from squid.core.creators.domain.platforms import Platform
 from squid.core.i18n import tr
 from squid_i18n import md_tr
 from squid_ui.content.text import Text
@@ -77,11 +77,11 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="verify"):
             member = members.get(user_id)
             label = member.display_name if member is not None else name
             return await self._discord_page(request, user_id, label, audience=audience)
-        alias = await self.bot.current_application().accounts.get_credited_name(name)
+        alias = await self.bot.current_application().creators.get_credited_name(name)
         if alias is None:
             return _personal(_missing_creator_page(name))
         await request.defer("private" if audience == "personal" else "public")
-        ownership = await self.bot.current_application().accounts.credit_ownership(alias.id)
+        ownership = await self.bot.current_application().creators.credit_ownership(alias.id)
         return await request.respond(CreditedNamePage(alias.id, alias.name, ownership.owners), audience=audience)
 
     @sd.context_menu(
@@ -100,22 +100,16 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="verify"):
     async def _discord_page(
         self, request: Request[Self, BotT], user_id: int, label: str, *, audience: Audience
     ) -> CommandResult:
-        account = await self.bot.current_application().accounts.get_account_by_identity(
-            IdentityProvider.DISCORD, str(user_id)
-        )
-        # ORM identity columns may still be None before flush.
-        if account is None or account.public_account_id is None:  # pyright: ignore[reportUnnecessaryComparison]
+        public_id = await self.bot.current_application().creators.with_id(Platform.DISCORD, str(user_id))
+        if public_id is None:
             return _personal(_missing_creator_page(label))
-        identity = account.identity_for(IdentityProvider.DISCORD, str(user_id))
-        if identity is None or not identity.is_public:
-            return _personal(_missing_creator_page(label))
-        return await self._public_page(request, account.public_account_id, label, audience=audience)
+        return await self._public_page(request, public_id, label, audience=audience)
 
     async def _public_page(
         self, request: Request[Self, BotT], public_id: UUID, fallback_name: ui.TextLike, *, audience: Audience
     ) -> CommandResult:
         try:
-            page = await CreatorPage.load(self.bot.current_application().accounts, public_id, fallback_name)
+            page = await CreatorPage.load(self.bot.current_application().creators, public_id, fallback_name)
         except ScreenUnavailable as error:
             return _personal(error.message)
         return await request.respond(page, audience=audience)

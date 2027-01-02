@@ -1313,7 +1313,7 @@ class BuildCredit(Base):
     creator_id: Mapped[int | None] = mapped_column(
         ForeignKey("creators.id", ondelete="SET NULL"), default=None, index=True
     )
-    """The creator staff gave this credit to. Without one, `credit_creators` matches linked identities."""
+    """The creator staff gave this credit to. Without one, `credit_creators` matches linked identities and handles."""
     creator_source: Mapped[str] = mapped_column(Text, default="automatic", server_default=text("'automatic'"))
     proposed_creator_id: Mapped[int | None] = mapped_column(
         ForeignKey("creators.id", ondelete="SET NULL"), default=None, index=True

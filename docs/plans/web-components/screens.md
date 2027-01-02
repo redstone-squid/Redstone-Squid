@@ -163,7 +163,7 @@ Patterns and restrictions mean different things, so each has its own pages. A pa
 - A community tag's row links to its builds: it decides no record, so it has no page. `/tags/[slug]` redirects to P12 or P20, or to P21 filtered to a community tag.
 - *Data:* `tags?authority=user` (items 21, 65).
 
-Creator pages are about people: `/creators/[id]` takes a public account ID. A name printed on builds is not a person, since nobody may own it yet or several people may share it, so it has its own page at `/credits/[name]`. "Account" appears only in sign-in and settings.
+Creator pages are about people: `/creators/[id]` takes a public creator ID, with or without an account. A name printed on builds is not a person, since nobody may own it yet or several people may share it, so it has its own page at `/credits/[name]`. "Account" appears only in sign-in and settings.
 
 **P13. Creator `/creators/[id]?view=&page=`**
 - *Goal:* see what a person has built and what records they hold, and follow them.
@@ -180,7 +180,7 @@ Creator pages are about people: `/creators/[id]` takes a public account ID. A na
 - *Actions:* follow or unfollow (primary; anonymous visitors get a sign-in link), or "Edit profile" for the owner, linking to A2. Staff: "Clear profile" (X5). Each is a POST form to this page, so none needs JavaScript.
 - *Data:* `accounts/{id}`, `accounts/{id}/creator-stats`, `builds?account_id=` (items 24, 25, 59), items 83 (past records) and 84 (collaborators).
 
-**P17. Credited name `/credits/[name]?owner=&view=&page=&claim=`**
+**P17. Credited name `/credits/[name]?owner=&view=&page=`**
 - *Goal:* see which builds carry a name and whose they are, and ask for credit if some are yours.
 - A name is a label, not a person: each credit under it is owned on its own, so a name may belong to nobody, to one creator, or to several. The page looks the same whoever owns the credits. Another spelling redirects to the credited one. Names are not followed.
 - *Layout:*
@@ -188,9 +188,9 @@ Creator pages are about people: `/creators/[id]` takes a public account ID. A na
   2. Records held under the name, as on P13, only when there are any. An unclaimed name's records have no other page.
   3. Builds, with the owners above them. With no visible owner, a line says none of the builds are linked to a public profile. When one owner has every credit, one line names them: "*Owner* is linked to every build credited as *name*". Otherwise a filter row: "All", one segment per visible owner with their build count, most builds first and none summarised, then "No public profile". An owner segment filters to that owner's credits under the name (`owner=` a public ID, or `none`) and, once selected, links to their P13. Cards with a table toggle and numbered pages follow.
   No activity, collaborators, counts strip or per-year chart: those describe a person, and the owner's P13 is one step away.
-- *Hidden profiles:* their credits count under "No public profile", so no segment shows which builds one hidden person owns. They are not offered for claiming.
-- *Actions:* "Ask to be credited" (primary while credits remain that nobody owns or the viewer has asked for; anonymous visitors go to sign-in and come back to the confirmation). It opens `claim=1`, which explains that a moderator decides which of the unlinked builds are the viewer's, and later builds under the name aren't included, with "Send request" and "Cancel". Afterwards the header says the request awaits review and links to Credits.
-- *Data:* `credited-names/summary` (`owners`, `unlinked_credits`, `viewer.pending_credit_ids`), `builds?creator_name_id=` with `account_id=` or `unattributed=true` (items 87, 101), claims (items 24–26).
+- *Hidden profiles:* their credits count under "No public profile", so no segment shows which builds one hidden person owns. They are not offered in suggestions.
+- *Actions:* "Who is this?", while credits remain that nobody owns and the viewer has not asked about. `/credits/[name]/suggest` takes "Me", "Someone listed here" or "Someone new", and which builds.
+- *Data:* `credited-names/summary` (`owners`, `unlinked_credits`, `viewer.pending_credit_ids`), `builds?creator_name_id=` with `account_id=` or `unattributed=true` (items 87, 101), suggestions (item 26).
 
 **P18. Collection `/collections/[id]?edit=`**
 - *Goal:* read a list someone curated and open what is in it. For the owner, shape the list.
@@ -251,9 +251,9 @@ Settings is a set of short pages under `/settings`; [settings.md](settings.md) o
   - Up to 10 label/URL links. With JS, rows are added and removed in place; without it, the form always ends in one blank row.
   - An avatar picked from the linked identities.
   - "Hide my profile", explaining that credits keep the printed name but stop linking to the account.
-  - A "View public page" link, current credited names, pending claims and a link to past claims (A5). Claims are made on P17.
+  - A "View public page" link, current credited names, their suggestions about people with a link to past ones (A5), pages that may also be them, and handles others recorded about them.
 - *States:* a 412 (the profile changed in Discord meanwhile) reloads the current values with a notice.
-- *Data:* `GET /v1/accounts/me`, `PATCH /v1/accounts/me/profile` with the account ETag, `GET /v1/accounts/me/credited-names`, `GET /v1/accounts/me/claims` (items 26, 51).
+- *Data:* `GET /v1/accounts/me`, `PATCH /v1/accounts/me/profile` with the account ETag, `GET /v1/accounts/me/credited-names`, `GET /v1/accounts/me/suggestions`, `GET /v1/accounts/me/merge-suggestions` (items 26, 51).
 
 **A3. Connections `/settings/connections`**
 - *Goal:* manage which Discord and Minecraft accounts are this account.
@@ -277,9 +277,9 @@ Settings is a set of short pages under `/settings`; [settings.md](settings.md) o
 - *Data:* `GET/DELETE /v1/cli/auth/devices`, `GET/DELETE /v1/minecraft/auth/grants` (item 57), item 71.
 
 **A5. My requests `/me/requests`**
-- Submissions and Credit claims each open on completed requests. In progress (`view=active`) shows pending work and requests for changes. Both lists are private and paged.
-- Submission rows open S3. Claim rows show which credits were granted. Notifications link to `?tab=claims&claim=<id>`.
-- *Data:* `GET /v1/submissions` and `GET /v1/accounts/me/claims` with `history=true` for completed requests.
+- Submissions and People each open on completed requests. In progress (`view=active`) shows pending work and requests for changes. Both lists are private and paged.
+- Submission rows open S3. Suggestion rows show what was approved. Notifications link to `?tab=people&suggestion=<id>`.
+- *Data:* `GET /v1/submissions` and `GET /v1/accounts/me/suggestions` with `history=true` for completed requests.
 
 **A6. Notifications `/notifications?unread=`**
 - *Goal:* catch up on what happened.
@@ -394,7 +394,7 @@ A submission has two addresses: `/drafts/[draftId]` while it can be edited, and 
 
 ## Moderation (permission-gated)
 
-**M1. Review queue `/review?tab=builds|cases|attention|issues|corrections|reports|versions|tags|claims`**
+**M1. Review queue `/review?tab=builds|cases|attention|issues|corrections|reports|versions|tags|people`**
 - *Layout:* tabs count pending work in each readable queue. Without `tab`, the first queue with work opens. The tab, view and page live in the URL. [Review history](../review-history.md) describes the read-only views available even when a queue is empty.
 - *Tabs:*
   - **Builds:** title linking to S3, new or edit, category, submitter, opening date, the tally, and whether I voted, with a "Not voted by me" filter (items 39, 77, 98).
@@ -404,9 +404,9 @@ A submission has two addresses: `/drafts/[draftId]` while it can be edited, and 
   - **Corrections:** matched build or "Unmatched", field comparison, expiry or applied revision (item 99). Staff apply pending proposals in Discord.
   - **Reports:** a card per build and kind with what members said; mark fixed, dismiss, or take down with a reason for its maintainers.
   - **Version results:** builds with disputed results, opening P5 to settle them (item 99).
-  - **Tags** (X3) and **Claims** (X4) are decided in place.
-- *Actions:* decisions are plain POST forms that redirect back to their tab with a notice. Rejecting a tag or claim and taking a build down sit behind a disclosure.
-- *Data:* `/v1/review-queues`, `/v1/vote-sessions`, `/v1/submissions/inbox`, `/v1/submissions/revisions`, `/v1/review-queues/reports`, `/v1/review-queues/versions/items`, `/v1/tags/proposals`, `/v1/claims` (item 100).
+  - **Tags** (X3) and **People** (X4) are decided in place.
+- *Actions:* decisions are plain POST forms that redirect back to their tab with a notice. Rejecting a tag and taking a build down sit behind a disclosure.
+- *Data:* `/v1/review-queues`, `/v1/vote-sessions`, `/v1/submissions/inbox`, `/v1/submissions/revisions`, `/v1/review-queues/reports`, `/v1/review-queues/versions/items`, `/v1/tags/proposals`, `/v1/creators/suggestions` (item 100).
 
 **M2. Review panel (on S3)**
 - *Needs:* a weighted tally against the thresholds plus raw counts per option, the options with their multipliers ("Approve ×2"), my vote and weight, and clear vote. Approve and Reject appear only with `can_approve`/`can_reject`. Reject requires feedback, which the submitter sees.
@@ -443,8 +443,8 @@ Before launch: X2, plus X3 and X4 (M1 tabs) and X5 (on P13). Later, since Discor
 **X3. Tag proposals (M1 tab)**
 - Name, value type, proposer and date, pending by default. Approve, reject (with a confirm), and archive an approved tag, each sending the revision shown. Restriction aliases are a staff action on P20. Items 23, 79.
 
-**X4. Alias claims (M1 tab)**
-- Claimant, name, credit count and date. A row expands into the claimed credits (build, role, current owner) with checkboxes, and the claimant's linked identities as evidence. Approve the selected credits ("Replace current owner" sends `reassign`, after a confirm), or reject. Items 26, 80.
+**X4. People (M1 tab)**
+- Who the suggestion is about, its author with their linked identities, and how they know. Staff choose who sees each handle, or leave it out, and which credits to give ("Replace current owner" sends `reassign`). History has Undo for merges. Item 26.
 
 **X5. Profile moderation (on P13)**
 - A staff "Clear profile" action with `If-Match`. Its button opens `?confirm=clear`, where a danger notice lists what is cleared above the POST form. Staff find people with the site search. "Manage access" opens the person's access page (X6).

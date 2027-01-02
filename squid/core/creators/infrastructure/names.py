@@ -1,70 +1,107 @@
-"""Load what to call accounts, for every screen that names the people behind builds, votes and claims."""
+"""Load what to call people, for every screen that names those behind builds, votes and suggestions."""
 
 from collections import defaultdict
 from collections.abc import Collection
+from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from squid.core.accounts.domain.models import IdentityDetails
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history import HistoryActor
 from squid.core.builds.models import Build
 from squid.core.creators.domain.names import CreditedNameCount
-from squid.core.creators.domain.profiles import account_name
+from squid.core.creators.domain.platforms import Platform
+from squid.core.creators.domain.profiles import account_name, creator_avatar_url
 from squid.core.creators.infrastructure.attribution import attributed_credits, credit_creators
-from squid.core.creators.models import Creator
+from squid.core.creators.models import Creator, CreatorHandle
+
+
+@dataclass(frozen=True, slots=True)
+class CreatorCard:
+    """A creator as lists show them."""
+
+    creator: Creator
+    name: str | None
+    avatar_url: str | None
+
+
+async def creator_cards(
+    session: AsyncSession, condition: ColumnElement[bool], *, private: bool = False
+) -> dict[int, CreatorCard]:
+    """Name the unmerged creators matching `condition` by `account_name`, each with their avatar.
+
+    Public cards leave out hidden and proposed creators, and ignore Discord usernames, private identities,
+    staff-only handles and the credits they attribute. `private` uses everything, for the person themselves
+    and for moderators.
+    """
+    query = select(Creator).where(condition, Creator.merged_into_id.is_(None))
+    if not private:
+        query = query.where(~Creator.hidden, ~Creator.provisional)
+    creators = {creator.id: creator for creator in await session.scalars(query)}
+    if not creators:
+        return {}
+    unnamed = [creator.id for creator in creators.values() if not creator.display_name]
+    aliases: defaultdict[int, list[CreditedNameCount]] = defaultdict(list)
+    if unnamed:
+        credits = credit_creators() if private else attributed_credits()
+        rows = await session.execute(
+            select(credits.c.creator_id, credits.c.name, func.count(func.distinct(credits.c.build_id)))
+            .join(Build, Build.id == credits.c.build_id)
+            .where(credits.c.creator_id.in_(unnamed), Build.submission_status == BuildStatus.APPROVED)
+            .group_by(credits.c.creator_id, credits.c.name)
+        )
+        for creator_id, name, count in rows:
+            aliases[creator_id].append(CreditedNameCount(name, count))
+    identities: defaultdict[int, list[AccountIdentity]] = defaultdict(list)
+    accounts = {creator.account_id: creator.id for creator in creators.values() if creator.account_id is not None}
+    if accounts:
+        linked = select(AccountIdentity).where(AccountIdentity.account_id.in_(accounts)).order_by(AccountIdentity.id)
+        for identity in await session.scalars(linked if private else linked.where(AccountIdentity.is_public)):
+            identities[accounts[identity.account_id]].append(identity)
+    handles: defaultdict[int, list[CreatorHandle]] = defaultdict(list)
+    holder = func.coalesce(Creator.canonical_id, Creator.id)
+    found = (
+        select(holder, CreatorHandle)
+        .join(Creator, Creator.id == CreatorHandle.creator_id)
+        .where(Creator.id.in_(creators) | Creator.canonical_id.in_(creators))
+        .order_by(CreatorHandle.position, CreatorHandle.id)
+    )
+    for creator_id, handle in await session.execute(found if private else found.where(CreatorHandle.is_public)):
+        handles[creator_id].append(handle)
+    return {
+        creator.id: CreatorCard(
+            creator,
+            account_name(
+                creator.display_name,
+                aliases[creator.id],
+                (
+                    *(
+                        (Platform(row.provider), name)
+                        for row in identities[creator.id]
+                        if (name := row.private_name if private else row.display_name)
+                    ),
+                    *((row.platform, name) for row in handles[creator.id] if (name := row.username)),
+                ),
+            ),
+            creator_avatar_url(creator, identities[creator.id], handles[creator.id]),
+        )
+        for creator in creators.values()
+    }
 
 
 async def account_names(
     session: AsyncSession, account_ids: Collection[int], *, private: bool = False
 ) -> dict[int, str]:
-    """Name each account by `account_name`, leaving out those with nothing to show.
-
-    Public names leave out hidden profiles and ignore Discord usernames, private identities and
-    the credits they attribute. `private` uses everything, for the account itself and for moderators. Deleted
-    accounts never have a name.
-    """
+    """Name each account as `creator_cards` does, leaving out those with nothing to show. Deleted accounts have no name."""
     if not account_ids:
         return {}
-    accounts = (
-        select(Account.id, Creator.display_name)
-        .join(Creator, Creator.account_id == Account.id)
-        .where(Account.id.in_(account_ids), Account.deleted_at.is_(None))
-    )
-    if not private:
-        accounts = accounts.where(~Creator.hidden)
-    display_names: dict[int, str | None] = {account_id: name for account_id, name in await session.execute(accounts)}
-    unnamed = [account_id for account_id, name in display_names.items() if not name]
-    aliases: defaultdict[int, list[CreditedNameCount]] = defaultdict(list)
-    identities: defaultdict[int, list[IdentityDetails]] = defaultdict(list)
-    if unnamed:
-        credits = credit_creators() if private else attributed_credits()
-        rows = await session.execute(
-            select(credits.c.account_id, credits.c.name, func.count(func.distinct(credits.c.build_id)))
-            .join(Build, Build.id == credits.c.build_id)
-            .where(credits.c.account_id.in_(unnamed), Build.submission_status == BuildStatus.APPROVED)
-            .group_by(credits.c.account_id, credits.c.name)
-        )
-        for account_id, name, count in rows:
-            aliases[account_id].append(CreditedNameCount(name, count))
-        named = select(AccountIdentity).where(
-            AccountIdentity.account_id.in_(unnamed),
-            func.coalesce(AccountIdentity.display_name, AccountIdentity.username).is_not(None)
-            if private
-            else AccountIdentity.is_public & AccountIdentity.display_name.is_not(None),
-        )
-        for identity in await session.scalars(named.order_by(AccountIdentity.id)):
-            identities[identity.account_id].append(
-                IdentityDetails(
-                    identity.provider, identity.subject, identity.private_name if private else identity.display_name
-                )
-            )
+    cards = await creator_cards(session, Creator.account_id.in_(account_ids), private=private)
     return {
-        account_id: name
-        for account_id, display_name in display_names.items()
-        if (name := account_name(display_name, aliases[account_id], identities[account_id])) is not None
+        card.creator.account_id: card.name
+        for card in cards.values()
+        if card.creator.account_id is not None and card.name is not None
     }
 
 

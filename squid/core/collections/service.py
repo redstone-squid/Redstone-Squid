@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, fields
 from datetime import datetime
-from typing import Annotated, Literal, Protocol
+from typing import Annotated, Literal, Protocol, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -13,6 +13,7 @@ from squid.core.builds.application.queries import PublicBuildMention, PublicBuil
 from squid.core.builds.domain.models import PublicBuildPreview
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.collections.models import Collection, CollectionEntry, CollectionVisibility
+from squid.core.creators.infrastructure.names import CreatorCard
 from squid.core.errors import ConflictError, ErrorCode, NotFoundError, StaleRevisionError, ValidationError
 from squid.core.i18n import tr
 from squid.core.pagination import Page, PageSelector
@@ -93,6 +94,10 @@ class CollectionPerson:
     id: UUID
     name: str | None
     avatar_url: str | None
+
+    @classmethod
+    def from_card(cls, card: CreatorCard) -> Self:
+        return cls(card.creator.public_id, card.name, card.avatar_url)
 
 
 @dataclass(frozen=True)

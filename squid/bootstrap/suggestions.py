@@ -34,7 +34,7 @@ API_SOURCES: SourceGroups = (
     lambda _: permission_sources(),
     lambda _: starboard_settings(),
     lambda services: notification_sources(services.notifications),
-    lambda services: record_sources(services.suggestion_queries, services.accounts),
+    lambda services: record_sources(services.suggestion_queries),
     lambda services: version_sources(services.suggestion_queries, services.infra.suggestion_cache),
 )
 BOT_SOURCES: SourceGroups = (

@@ -1,5 +1,4 @@
 import type {
-  CreditClaimReview,
   RecalculationProposalResponse,
   ReportGroupView,
   ReviewedNameView,
@@ -42,13 +41,6 @@ export function reviewFixtures() {
     build: standard,
     ...overrides,
   });
-  const credit = (id: number, owner: typeof member | null) => ({
-    credit_id: `c${String(id)}`,
-    build_id: id,
-    catalogue_name: (id === 1 ? standard : crowded).catalogue_name,
-    given_name: null,
-    owner,
-  });
   const correction = {
     id: "correction",
     run_id: "run",
@@ -73,24 +65,6 @@ export function reviewFixtures() {
   ];
   const report = { category: null, created_at, reporter: member.name };
   return {
-    claims: [
-      {
-        id: 9,
-        name: "RedFox",
-        created_at,
-        claimant: member,
-        claimant_identities: [
-          {
-            provider: "discord",
-            subject: "1",
-            display_name: "circuitsage",
-            verified_at: created_at,
-          },
-          { provider: "java", subject: "2", display_name: "RedFox", verified_at: created_at },
-        ],
-        credits: [credit(1, null), credit(2, moderator)],
-      },
-    ] satisfies CreditClaimReview[],
     correction: { proposal: correction, rows },
     sizes: [
       item("sizes", {

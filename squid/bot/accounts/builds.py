@@ -17,11 +17,11 @@ from squid.bot.lookup import pick
 from squid.bot.routes import AppRequest
 from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 from squid.bot.ui import tr
-from squid.core.accounts.models import AliasClaim
 from squid.core.actors import Actor
 from squid.core.auth.application.viewer import SessionCounts
 from squid.core.builds.domain.credits import CreditRole
 from squid.core.concurrency import task_group
+from squid.core.creators.application.ports import SuggestionReview
 from squid.core.creators.domain.names import CreditedNameCount
 from squid.core.pagination import ChronologicalSort, Page, PageSelector
 from squid.core.submissions.application.reviews import (
@@ -48,7 +48,7 @@ class _Builds:
     in_review: Page[SubmissionSummary]
     published: Page[PortfolioBuild]
     names: tuple[CreditedNameCount, ...]
-    claims: Page[AliasClaim]
+    claims: Page[SuggestionReview]
 
 
 class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
@@ -66,8 +66,8 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
             session = tasks.start_soon(viewer.session)
             in_review = tasks.start_soon(partial(viewer.submissions, _NEWEST, _SHOWN, filters=ACTIVE_SUBMISSIONS))
             published = tasks.start_soon(viewer.portfolio, _NEWEST, _SHOWN)
-            names = tasks.start_soon(app.accounts.credited_names)
-            claims = tasks.start_soon(partial(app.accounts.credit_claim_page, selector=_NEWEST, page_size=_SHOWN))
+            names = tasks.start_soon(app.creators.credited_names)
+            claims = tasks.start_soon(partial(app.creators.own_suggestions, selector=_NEWEST, page_size=_SHOWN))
         return _Builds(
             session.return_value[1],
             in_review.return_value,
@@ -188,20 +188,18 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
         await self._submit_claim(event, item.value)
 
     async def _submit_claim(self, event: ActionEvent, name: str) -> None:
-        claim = await self.client.application_for(await self.actor()).accounts.request_alias_claim(name)
+        claim = await self.client.application_for(await self.actor()).creators.claim_name(name)
         await self.builds.reload()
-        claim_id = claim.id
-        alias_name = claim.alias_name
+        claim_id = claim.suggestion.id
         await event.notice(
-            md_tr(
-                t"account-claim-pending-review = Claim #{claim_id!s} for **{alias_name}** is awaiting staff approval.",
-            )
+            md_tr(t"account-claim-pending = Claim #{claim_id!s} for **{name}** is awaiting staff approval.")
         )
 
 
-def _claim_line(claim: AliasClaim) -> Text:
-    name = claim.alias_name
-    filed = timestamp_text(claim.created_at.to_stdlib(), style="R")
+def _claim_line(claim: SuggestionReview) -> Text:
+    """Name what was asked for: the credited names, or the person a suggestion is about."""
+    name = ", ".join(claim.suggestion.names) or claim.subject or f"#{claim.suggestion.id}"
+    filed = timestamp_text(claim.suggestion.created_at.to_stdlib(), style="R")
     return md_tr(t"account-pending-claim-line = **{name}** · Awaiting review · filed {filed}")
 
 

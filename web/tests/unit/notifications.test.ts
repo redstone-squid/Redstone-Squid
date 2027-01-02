@@ -35,16 +35,16 @@ const row = (id: number, payload: Payload, read = false): InboxNotificationDetai
   href: `/builds/${id}`,
   payload,
 });
-const claim = (approved: number): Payload => ({
-  kind: "claim_resolved",
+const suggestion = (approved: number): Payload => ({
+  kind: "suggestion_resolved",
   name: "Sam",
   approved,
   total: 3,
 });
 
 it.each<[string, Payload, string, string | undefined]>([
-  ["part of a claim", claim(2), "Credit claim for Sam", "2 of 3 credits approved"],
-  ["a refused claim", claim(0), "Credit claim for Sam", "Rejected"],
+  ["part of a suggestion", suggestion(2), "Your suggestion about Sam", "2 of 3 changes approved"],
+  ["a refused suggestion", suggestion(0), "Your suggestion about Sam", "Rejected"],
   [
     "why a build was declined",
     { kind: "build_denied", build, entry: { ...entry, event: "rejected", body: "No video" } },
@@ -89,8 +89,8 @@ it.each<[string, Payload, string, string | undefined]>([
 });
 
 it("marks an unread notification read on the way to what it is about", () => {
-  expect(notificationHref(row(7, claim(1)))).toBe("/notifications/7?to=%2Fbuilds%2F7");
-  expect(notificationHref(row(7, claim(1), true))).toBe("/builds/7");
+  expect(notificationHref(row(7, suggestion(1)))).toBe("/notifications/7?to=%2Fbuilds%2F7");
+  expect(notificationHref(row(7, suggestion(1), true))).toBe("/builds/7");
 });
 
 it("applies row actions in place, and puts a row back when its dismissal fails", async () => {
@@ -110,7 +110,7 @@ it("applies row actions in place, and puts a row back when its dismissal fails",
   window.addEventListener(UNREAD_EVENT, count);
   const onemptied = vi.fn();
   render(NotificationList, {
-    items: [row(1, claim(2)), row(2, claim(0), true)],
+    items: [row(1, suggestion(2)), row(2, suggestion(0), true)],
     label: "Inbox",
     empty: "Nothing here",
     unread: 5,

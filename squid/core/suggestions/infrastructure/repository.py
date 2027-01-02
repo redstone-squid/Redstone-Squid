@@ -5,6 +5,7 @@ together with every alias a user might type, rather than the normalized entities
 services return.
 """
 
+from collections import defaultdict
 from collections.abc import Callable, Collection, Sequence
 from uuid import UUID
 
@@ -31,10 +32,15 @@ from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.catalogue.domain.titles import FormattedTitle
-from squid.core.creators.domain.names import fold_creator_name
+from squid.core.creators.domain.handles import Handle
+from squid.core.creators.domain.names import CreditedNameCount, fold_creator_name
+from squid.core.creators.domain.platforms import Platform
+from squid.core.creators.domain.profiles import PublicHandle
 from squid.core.creators.infrastructure.attribution import attributed_credits, credit_creators
-from squid.core.creators.infrastructure.names import account_names
-from squid.core.creators.models import Creator, CreditedNameEntry
+from squid.core.creators.infrastructure.names import account_names, creator_cards
+from squid.core.creators.infrastructure.repository import PostgresCreatorRepository
+from squid.core.creators.models import Creator, CreatorHandle, CreditedNameEntry
+from squid.core.errors import ValidationError
 from squid.core.records.infrastructure.reads import Record, RecordTitle
 from squid.core.search.domain.scope import SearchScope
 from squid.core.search.domain.text import close_distance
@@ -42,63 +48,77 @@ from squid.core.search.infrastructure.compiler import restriction_names
 from squid.core.search.infrastructure.repository import visible_documents
 from squid.core.search.infrastructure.vocabulary import title_matches
 from squid.core.search.models import SearchDocument, SearchDocumentContent, SearchValue
-from squid.core.suggestions.application.queries import AccountEntry, DocumentEntry, TagEntry
+from squid.core.suggestions.application.queries import AccountEntry, DocumentEntry, PersonEntry, TagEntry
 from squid.core.tags.domain import TagValueType
 from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition
 from squid.core.versions.models import Version
 
 
-def _account_names(*, private: bool) -> Subquery:
-    """Every name an account is known by, with the folded form queries compare.
+def _person_names(*, private: bool) -> Subquery:
+    """Every name a creator is known by, with the folded form queries compare.
 
-    Public names leave out hidden profiles, private identities and Discord usernames.
+    Public names leave out hidden and proposed creators, private identities, staff-only handles and
+    Discord usernames.
     """
     owners = credit_creators() if private else attributed_credits()
+    person = func.coalesce(Creator.canonical_id, Creator.id).label("creator_id")
     credits = (
-        select(owners.c.account_id, owners.c.name, CreditedNameEntry.normalized_name.label("folded"))
+        select(owners.c.creator_id, owners.c.name, CreditedNameEntry.normalized_name.label("folded"))
         .join(BuildCredit, (BuildCredit.build_id == owners.c.build_id) & (BuildCredit.position == owners.c.position))
         .join(CreditedNameEntry, CreditedNameEntry.id == BuildCredit.name_id)
         .join(Build, Build.id == BuildCredit.build_id)
         .where(Build.submission_status == BuildStatus.APPROVED)
     )
-    profiles = select(Creator.account_id, Creator.display_name, func.lower(Creator.display_name)).where(
+    pages = select(person, Creator.display_name, func.lower(Creator.display_name)).where(
         Creator.display_name.is_not(None)
     )
     identities = (
-        select(AccountIdentity.account_id, AccountIdentity.display_name, func.lower(AccountIdentity.display_name))
+        select(Creator.id, AccountIdentity.display_name, func.lower(AccountIdentity.display_name))
         .join(Creator, Creator.account_id == AccountIdentity.account_id)
         .where(AccountIdentity.display_name.is_not(None))
     )
+    handle = func.ltrim(CreatorHandle.value, "@")
+    handles = (
+        select(person, handle, func.lower(handle))
+        .join(Creator, Creator.id == CreatorHandle.creator_id)
+        .where(CreatorHandle.platform != Platform.WEBSITE)
+    )
     if private:
-        usernames = select(
-            AccountIdentity.account_id, AccountIdentity.username, func.lower(AccountIdentity.username)
-        ).where(AccountIdentity.username.is_not(None))
-        return union_all(credits, profiles, identities, usernames).subquery()
+        usernames = (
+            select(Creator.id, AccountIdentity.username, func.lower(AccountIdentity.username))
+            .join(Creator, Creator.account_id == AccountIdentity.account_id)
+            .where(AccountIdentity.username.is_not(None))
+        )
+        return union_all(credits, pages, identities, handles, usernames).subquery()
     return union_all(
         credits,
-        profiles.where(~Creator.hidden),
-        identities.where(AccountIdentity.is_public, ~Creator.hidden),
+        pages,
+        identities.where(AccountIdentity.is_public),
+        handles.where(CreatorHandle.is_public),
     ).subquery()
 
 
 def _closest_names(
-    names: Subquery, condition: ColumnElement[bool], order: ColumnElement[int], *, limit: int
-) -> Select[int, UUID, str]:
-    """Select each matching account once, by the name that sorts first in `order`."""
+    names: Subquery, condition: ColumnElement[bool], order: ColumnElement[int], *, who: ColumnElement[bool], limit: int
+) -> Select[int, UUID, int | None, str]:
+    """Select each matching creator once, by the name that sorts first in `order`."""
     best = (
-        select(names.c.account_id, names.c.name, order.label("position"))
-        .ext(distinct_on(names.c.account_id))
+        select(names.c.creator_id, names.c.name, order.label("position"))
+        .ext(distinct_on(names.c.creator_id))
         .where(condition)
-        .order_by(names.c.account_id, order, names.c.name)
+        .order_by(names.c.creator_id, order, names.c.name)
         .subquery()
     )
     return (
-        select(Account.id, Account.public_account_id, type_coerce(best.c.name, String()))
-        .join(best, best.c.account_id == Account.id)
-        .where(Account.deleted_at.is_(None))
-        .order_by(best.c.position, func.lower(best.c.name), Account.public_account_id)
+        select(Creator.id, Creator.public_id, Creator.account_id, type_coerce(best.c.name, String()))
+        .join(best, best.c.creator_id == Creator.id)
+        .where(who)
+        .order_by(best.c.position, func.lower(best.c.name), Creator.public_id)
         .limit(limit)
     )
+
+
+_LISTED = ~Creator.hidden & ~Creator.provisional
 
 
 class PostgresSuggestionRepository:
@@ -281,35 +301,131 @@ class PostgresSuggestionRepository:
             .order_by(Account.id)
             .limit(limit)
         )
-        found = (await session.execute(by_id)).all() or await self._accounts_named(
-            _account_names(private=True), text, limit=limit
-        )
+        found = [(account_id, public_id, matched) for account_id, public_id, matched in await session.execute(by_id)]
+        if not found:
+            people = await self._people_named(
+                _person_names(private=True), text, who=Creator.account_id.is_not(None), limit=limit
+            )
+            found = [(account, public_id, name) for _, public_id, account, name in people if account is not None]
         labels = await account_names(session, [account_id for account_id, _, _ in found], private=True)
         return [
             AccountEntry(public_id=public_id, name=labels.get(account_id) or str(public_id), matched=matched)
             for account_id, public_id, matched in found
         ]
 
-    async def creator_profiles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]:
-        """Find public accounts by ID, credited name, profile name or visible identity."""
+    async def creator_profiles(self, query: str, *, limit: int) -> Sequence[PersonEntry]:
+        """Find public creators by public ID, any public name, or a pasted address or platform ID."""
+        session = self._active_session()
+        matched: dict[int, str | None]
+        exact = await self._creator_with(query)
+        if exact is not None:
+            matched = {exact: None}
+        else:
+            people = await self._people_named(_person_names(private=False), query, who=_LISTED, limit=limit)
+            matched = {creator_id: name for creator_id, _, _, name in people}
+        if not matched:
+            return []
+        cards = await creator_cards(session, Creator.id.in_(matched))
+        handles: defaultdict[int, list[PublicHandle]] = defaultdict(list)
+        person = func.coalesce(Creator.canonical_id, Creator.id)
+        for creator_id, row in await session.execute(
+            select(person, CreatorHandle)
+            .join(Creator, Creator.id == CreatorHandle.creator_id)
+            .where(person.in_(matched), CreatorHandle.is_public)
+            .order_by(CreatorHandle.position, CreatorHandle.id)
+        ):
+            handles[creator_id].append(PublicHandle.from_row(row))
+        accounts = {card.creator.account_id: card.creator.id for card in cards.values() if card.creator.account_id}
+        for identity in await session.scalars(
+            select(AccountIdentity)
+            .where(
+                AccountIdentity.account_id.in_(accounts),
+                AccountIdentity.is_public,
+                AccountIdentity.display_name.is_not(None),
+            )
+            .order_by(AccountIdentity.id)
+        ):
+            handles[accounts[identity.account_id]].insert(0, PublicHandle.from_identity(identity))
+        credits = attributed_credits()
+        builds = {
+            creator_id: count
+            for creator_id, count in await session.execute(
+                select(credits.c.creator_id, func.count(func.distinct(credits.c.build_id)))
+                .join(Build, Build.id == credits.c.build_id)
+                .where(credits.c.creator_id.in_(matched), Build.submission_status == BuildStatus.APPROVED)
+                .group_by(credits.c.creator_id)
+            )
+        }
+        return [
+            PersonEntry(
+                cards[creator_id].creator.public_id,
+                name or cards[creator_id].name or str(cards[creator_id].creator.public_id),
+                tuple(handles[creator_id]),
+                builds.get(creator_id, 0),
+                claimed=cards[creator_id].creator.account_id is not None,
+            )
+            for creator_id, name in matched.items()
+            if creator_id in cards
+        ]
+
+    async def _creator_with(self, query: str) -> int | None:
+        """The listed creator with this public ID, or this address or platform ID among their public handles."""
+        session = self._active_session()
+        text = query.strip()
         try:
-            public_id = UUID(query.strip())
+            public_id = UUID(text)
         except ValueError:
             pass
         else:
-            account = await self._active_session().scalar(
-                select(Creator.public_id).where(
-                    Creator.public_id == public_id, Creator.merged_into_id.is_(None), ~Creator.hidden
-                )
+            found = await session.scalar(
+                select(Creator.id).where(Creator.public_id == public_id, Creator.merged_into_id.is_(None), _LISTED)
             )
-            return [(str(account), str(account))] if account else []
-        found = await self._accounts_named(_account_names(private=False), query, limit=limit)
-        return [(str(public_id), name) for _, public_id, name in found]
+            if found is not None:
+                return found
+        platform = Platform.DISCORD if text.isascii() and text.isdecimal() and len(text) >= 17 else None
+        try:
+            handle = Handle.parse(text, platform)
+        except ValidationError:
+            return None
+        if handle.stable_id is not None:
+            creators = PostgresCreatorRepository(self._active_session, pepper="")
+            creator = await creators.with_id(handle.platform, handle.stable_id)
+            return None if creator is None else creator.id
+        return await session.scalar(
+            select(func.coalesce(Creator.canonical_id, Creator.id))
+            .join(CreatorHandle, CreatorHandle.creator_id == Creator.id)
+            .where(CreatorHandle.platform == handle.platform, CreatorHandle.key == handle.key, CreatorHandle.is_public)
+            .order_by(CreatorHandle.id)
+            .limit(1)
+        )
 
-    async def _accounts_named(self, names: Subquery, query: str, *, limit: int) -> Sequence[Row[int, UUID, str]]:
-        """Return accounts with a name containing the query, closest first, or else a misspelled one.
+    async def unattributed_names(self, query: str, *, limit: int) -> Sequence[CreditedNameCount]:
+        """Names on approved builds with credits nobody public owns, and how many builds those are on."""
+        owned = attributed_credits()
+        builds = func.count(func.distinct(BuildCredit.build_id))
+        statement = (
+            select(CreditedNameEntry.name, builds)
+            .join(BuildCredit, BuildCredit.name_id == CreditedNameEntry.id)
+            .join(Build, Build.id == BuildCredit.build_id)
+            .where(
+                CreditedNameEntry.normalized_name.startswith(fold_creator_name(query), autoescape=True),
+                Build.submission_status == BuildStatus.APPROVED,
+                ~select(owned.c.build_id)
+                .where(owned.c.build_id == BuildCredit.build_id, owned.c.position == BuildCredit.position)
+                .exists(),
+            )
+            .group_by(CreditedNameEntry.id)
+            .order_by(CreditedNameEntry.normalized_name)
+            .limit(limit)
+        )
+        return [CreditedNameCount(name, count) for name, count in await self._active_session().execute(statement)]
 
-        Each account comes once, with its closest name. An empty query matches every name.
+    async def _people_named(
+        self, names: Subquery, query: str, *, who: ColumnElement[bool], limit: int
+    ) -> Sequence[Row[int, UUID, int | None, str]]:
+        """Return creators with a name containing the query, closest first, or else a misspelled one.
+
+        Each creator comes once, with its closest name. An empty query matches every name.
         """
         session = self._active_session()
         text = fold_creator_name(query)
@@ -321,7 +437,9 @@ class PostgresSuggestionRepository:
             else_=3,
         )
         rows = (
-            await session.execute(_closest_names(names, folded.contains(text, autoescape=True), order, limit=limit))
+            await session.execute(
+                _closest_names(names, folded.contains(text, autoescape=True), order, who=who, limit=limit)
+            )
         ).all()
         budget = close_distance(text)
         if rows or not budget:
@@ -337,7 +455,7 @@ class PostgresSuggestionRepository:
         if not distances:
             return []
         order = case(distances, value=folded)
-        return (await session.execute(_closest_names(names, folded.in_(distances), order, limit=limit))).all()
+        return (await session.execute(_closest_names(names, folded.in_(distances), order, who=who, limit=limit))).all()
 
     async def filter_values(
         self, field_name: str, prefix: str, *, scope: SearchScope = SearchScope.ALL, limit: int

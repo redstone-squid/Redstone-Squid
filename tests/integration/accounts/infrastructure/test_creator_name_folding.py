@@ -68,6 +68,6 @@ async def test_names_that_only_casefold_unifies_are_one_creator(
 
     # Lookup must use the same folding as insertion and uniqueness checks.
     for spelling in ("ΣΣ", "Σς", "σσ"):
-        alias = await transact(repository, lambda uow, spelling=spelling: uow.accounts.get_alias_by_name(spelling))
+        alias = await transact(repository, lambda uow, spelling=spelling: uow.creators.get_name(spelling))
         assert alias is not None, f"{spelling!r} did not resolve"
         assert alias.name == "ΣΣ"

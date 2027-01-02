@@ -1,5 +1,10 @@
 <script lang="ts">
-  import { collectionRoute, settingRoute } from "@/navigation/accounts";
+  import {
+    collectionRoute,
+    creatorHistoryRoute,
+    creatorSuggestRoute,
+    settingRoute,
+  } from "@/navigation/accounts";
   import Bell from "@lucide/svelte/icons/bell";
   import Blocks from "@lucide/svelte/icons/blocks";
   import Trophy from "@lucide/svelte/icons/trophy";
@@ -10,8 +15,7 @@
   import type {
     CollectionSummary,
     CreatorStats,
-    IdentityProvider,
-    PublicAccountDetail,
+    PublicCreatorDetail,
     PublicBuildSummary,
   } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
@@ -31,12 +35,13 @@
   import Disclosure from "@/ui/data/Disclosure.svelte";
   import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
   import CreatorBuilds from "./CreatorBuilds.svelte";
+  import HandleList from "./HandleList.svelte";
   import CreatorRecords from "./CreatorRecords.svelte";
   import type { BuildsState, BuildView } from "@/features/catalogue/builds/builds-route";
   import { creatorHref, creditedNameHref, linkPreview } from "@/features/catalogue/links";
 
   /**
-   * An account's profile: who they are, counts that jump to the sections, a sidebar of
+   * A creator's page: who they are, counts that jump to the sections, a sidebar of
    * activity and collaborators, the records held, and one page of builds. A hidden profile
    * exposes nothing but its ID, so it renders only the notice saying so.
    *
@@ -47,7 +52,7 @@
    */
   type Props = {
     url: URL;
-    profile: PublicAccountDetail;
+    profile: PublicCreatorDetail;
     stats: CreatorStats | null;
     builds: { items: PublicBuildSummary[]; total: number } | null;
     /** The kind, filters and order the builds are listed by. */
@@ -57,8 +62,12 @@
     lastPage?: { page: number; href: string } | null;
     signInHref: string;
     clear?: Snippet;
+    /** What a suggestion just sent did. */
+    notice?: Snippet;
     clearing?: boolean;
     accessHref?: string | null;
+    /** Where staff change a hidden page nobody has claimed. */
+    manageHref?: string | null;
     publicCollections?: CollectionSummary[] | null;
     /** The Add to collection picker, beside the follow button. */
     collections?: Snippet;
@@ -79,8 +88,10 @@
     lastPage = null,
     signInHref,
     clear,
+    notice,
     clearing = false,
     accessHref = null,
+    manageHref = null,
     publicCollections = null,
     collections,
     filters,
@@ -89,12 +100,12 @@
   const name = $derived(profile.name ?? m.creatorUnnamed());
   const viewer = $derived(profile.viewer ?? null);
   const aliases = $derived((profile.aliases ?? []).filter((alias) => alias.name !== name));
-  const links = $derived(profile.links ?? []);
-  const identities = $derived(
-    (profile.identities ?? []).filter((identity) => identity.display_name != null),
-  );
+  const handles = $derived(profile.handles ?? []);
   const hasAbout = $derived(
-    (profile.bio ?? "") !== "" || links.length > 0 || identities.length > 0 || aliases.length > 0,
+    profile.claimed !== true ||
+      (profile.bio ?? "") !== "" ||
+      handles.length > 0 ||
+      aliases.length > 0,
   );
   const meta = $derived([
     ...(profile.pronouns == null ? [] : [profile.pronouns]),
@@ -130,11 +141,6 @@
     ];
   });
   const collaborators = $derived(stats?.collaborators ?? []);
-  const providerLabels = {
-    discord: m.creatorIdentityDiscord,
-    java: m.creatorIdentityJava,
-    bedrock: m.creatorIdentityBedrock,
-  } satisfies Record<IdentityProvider, () => string>;
 </script>
 
 {#snippet avatar()}
@@ -173,7 +179,21 @@
       </form>
     {/if}
     {@render collections?.()}
+    {#if profile.claimed !== true}
+      <Button href={creatorSuggestRoute({ id: profile.id }).href()} icon={Pencil}
+        >{m.personSuggest()}</Button
+      >
+      {#if viewer !== null}
+        <Button
+          href={creatorSuggestRoute({ id: profile.id }).href({ query: { kind: "me" } })}
+          variant="quiet">{m.personThisIsMe()}</Button
+        >
+      {/if}
+    {/if}
     {#if !clearing}{@render clear?.()}{/if}
+  {/if}
+  {#if manageHref !== null}
+    <Button href={manageHref} variant="quiet">{m.personSuggest()}</Button>
   {/if}
   {#if accessHref !== null}
     <Button href={accessHref} variant="quiet">{m.creatorManageAccess()}</Button>
@@ -186,33 +206,10 @@
       {#if (profile.bio ?? "") !== ""}
         <Text class="wrap-break-word whitespace-pre-line">{profile.bio}</Text>
       {/if}
-      {#if links.length > 0}
-        <Layout as="ul" pattern="stack" gap="xs">
-          {#each links as link (link.url)}
-            <li>
-              <Link
-                href={link.url}
-                variant="standalone"
-                rel="nofollow ugc noreferrer"
-                externalLabel={m.catalogueExternal()}>{link.label}</Link
-              >
-            </li>
-          {/each}
-        </Layout>
-      {/if}
-      {#if identities.length > 0}
+      {#if handles.length > 0}
         <Layout pattern="stack" gap="xs">
-          <Heading level={3} size="sm">{m.creatorIdentities()}</Heading>
-          <Layout as="ul" pattern="stack" gap="2xs">
-            {#each identities as identity (`${identity.provider}:${identity.subject}`)}
-              <li>
-                <Text size="sm"
-                  ><span class="text-fg-muted">{providerLabels[identity.provider]()}</span>
-                  {identity.display_name}</Text
-                >
-              </li>
-            {/each}
-          </Layout>
+          <Heading level={3} size="sm">{m.personElsewhere()}</Heading>
+          <HandleList {handles} />
         </Layout>
       {/if}
       {#if aliases.length > 0}
@@ -230,6 +227,12 @@
             {/each}
           </Layout>
         </Layout>
+      {/if}
+      {#if profile.claimed !== true}
+        <Text size="sm" tone="muted">
+          {m.personUnclaimed()}
+          <Link href={creatorHistoryRoute({ id: profile.id }).href()}>{m.personHistory()}</Link>
+        </Text>
       {/if}
     </Layout>
   </Section>
@@ -323,7 +326,7 @@
       media={avatar}
       meta={meta.length > 0 ? details : undefined}
       {actions}
-      notice={clearing ? clear : undefined}
+      notice={clearing ? clear : notice}
       related={{
         label: m.creatorRelated(),
         items: [

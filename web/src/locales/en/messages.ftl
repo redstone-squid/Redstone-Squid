@@ -98,7 +98,6 @@ builds-past-end-detail = These builds end at page { NUMBER($last) }.
 builds-last-page = Go to page { NUMBER($last) }
 builds-tags = Tags
 build-holds-record = Holds a record
-creator-claims = Your credit claims
 creator-claim-approved = Approved
 creator-claim-rejected = Rejected
 creator-claim-pending = Awaiting review
@@ -1370,14 +1369,7 @@ settings-profile-hide = Hide my profile
 settings-profile-hide-hint = Your creator page shows nothing about you. Builds still show the names they credit, but no longer link to you.
 settings-profile-hidden = Your profile is hidden.
 settings-profile-visible = Your profile is public again.
-settings-claims-description = Moderators check each claim before the builds move to your profile.
-settings-claims-empty-hint = If builds credit you under a name that isn’t linked to your account, find that name and choose “Ask to be credited”.
 settings-claims-find = Find your name
-settings-claim-credits = { $count ->
-    [one] 1 credit
-   *[other] { NUMBER($count) } credits
-}
-settings-claim-approved-some = { NUMBER($approved) } of { NUMBER($count) } credits approved
 settings-baseline-default-description = Follow the catalogue, which currently uses { $name }.
 settings-baseline-none-description = Show every restriction in titles.
 settings-baseline-search = Find a restriction
@@ -1675,14 +1667,12 @@ review-count = { NUMBER($count) }
 review-tab-submissions = Submissions
 review-tab-versions = Version disputes
 review-tab-tags = Tag proposals
-review-tab-claims = Credit claims
 review-versions-description = Builds whose members disagree on whether they work in a Minecraft version.
 door-need-tile = the size of one tile
 door-need-opening = a usable opening formula
 door-need-volume = volume
 door-need-limits = size limits
 review-tags-description = Review unmatched names and measurement requests, or manage existing community tags.
-review-claims-description = Check that the identities match before approving.
 review-filter = Filter builds
 review-empty = Nothing is waiting here.
 review-waiting = { $days ->
@@ -1732,23 +1722,10 @@ review-tag-failed = { $count ->
     [one] 1 build couldn't change, such as for an edition conflict. Edit it by hand.
    *[other] { NUMBER($count) } builds couldn't change, such as for an edition conflict. Edit them by hand.
 }
-review-claim-title = { $claimant } claims { $name }
-review-claim-credits = { $count ->
-    [one] 1 credit
-   *[other] { NUMBER($count) } credits
-}
-review-claim-identities = Linked identities
-review-claim-identity = { $provider }: { $name }
-review-claim-no-identities = No linked identities
-review-claim-credits-legend = Credits to give
 review-claim-owner = Now belongs to { $owner }
 review-claim-unowned = Belongs to nobody yet
 review-claim-reassign = Replace current owners
 review-claim-reassign-hint = Checked credits that belong to someone else move to the claimant. Without this, they stay where they are.
-review-claim-approve = Approve claim
-review-claim-reject = Reject claim
-review-claim-approved = Claim approved.
-review-claim-rejected = Claim rejected.
 submission-records = Records
 submission-records-failed = Could not load the records
 submission-records-holds = Would hold
@@ -2012,7 +1989,6 @@ creator-share-record-builds = { $count ->
    *[other] { NUMBER($count) } builds with records
 }
 creator-about = About
-creator-identities = Linked accounts
 creator-identity-discord = Discord
 creator-identity-java = Java
 creator-identity-bedrock = Bedrock
@@ -2034,8 +2010,96 @@ creator-shared-builds = { $count ->
     [one] 1 shared build
    *[other] { $count } shared builds
 }
+person-elsewhere = Elsewhere
+person-platform-youtube = YouTube
+person-platform-github = GitHub
+person-platform-website = Website
+person-verified = Confirmed by signing in
+person-unclaimed = No account here. Anyone can suggest changes.
+person-this-is-me = This is me
+person-suggest = Suggest a change
+person-history = Page history
+person-history-empty = Nothing has changed on this page yet.
+person-suggested = Sent for review
+person-saved = Page updated.
+person-suggest-title = Suggest a change to { $name }
+person-suggest-description = Your name will be shown with the change.
+person-kind = What to suggest
+person-kind-details = Name and accounts
+person-kind-merge = Same as another page
+person-name = Name
+person-handles = Accounts and links
+person-handles-hint = Web addresses need no platform.
+person-handle-platform = Platform
+person-handle-link = Web address
+person-handle-value = Username, ID or address
+person-handle-example = e.g. youtube.com/@redstoner
+person-handle-add = Add account or link
+person-handle-row = Account { $n }
+person-handle-remove = Remove { $row }
+person-handle-removed = Account { $n } removed
+person-handle-visibility = Who sees it
+person-handle-public = Everyone
+person-handle-staff = Only staff
+person-handle-wrong = No longer right
+person-source = How do you know?
+person-source-hint = Ideally a link
+person-send = Send suggestion
+person-save = Save
+person-other = The other page
+person-other-hint = Name or page address
+person-none = Nobody found
+person-other-missing = Choose a page from the list.
+person-me-description = Once approved, { $name }’s builds and accounts move to your profile.
+person-me-source = How can we tell?
+person-manage-handles = Who sees each account
+person-handle-show = Show to everyone
+person-handle-hide = Show only to staff
+person-handle-forget = Remove for good
+person-handle-forget-title = Remove { $handle } for good?
+person-handle-forget-description = Also removed from the page’s history, and cannot be added again.
+person-hide = Hide this page
+person-who = Who is this?
+person-who-title = Who is { $name }?
+person-who-me = Me
+person-who-listed = Someone listed here
+person-who-new = Someone new
+person-who-person = Person
+person-who-builds = Their builds
+person-pending = Your suggestion is in review
+person-asks-name = Name: { $name }
+person-asks-new = New person
+person-asks-merge = Same person as { $name }
+person-asks-remove = Remove { $handle }
+person-asks-source = How they know
+person-by = Suggested by { $name }
+person-undone = Undone
+person-approve = Approve
+person-reject = Reject
+person-evidence = Their linked accounts
+person-match = { $name } already has this
+person-decide-after = The owner can answer until { DATETIME($date, dateStyle: "medium") }.
+person-handle-leave-out = Leave out
+person-undo-merge = Undo
+person-tab = People
+person-approved = Suggestion approved.
+person-rejected = Suggestion rejected.
+person-merge-undone = The two pages are separate again.
+person-requests = Your suggestions
+person-requests-none = Nothing in review.
+person-requests-past = View past suggestions
+person-approved-some = { NUMBER($approved) } of { NUMBER($count) } changes approved
+person-other-handles = Added by others
+person-offer-title = Is { $name } also you?
+person-offer-builds = { $count ->
+    [one] 1 build is credited to this page.
+   *[other] { NUMBER($count) } builds are credited to this page.
+}
+person-offer-yes = Yes
+person-offer-no = No
+person-offer-answered = Answer saved
+notifications-person = Your suggestion about { $name }
 credited-name-kind = Credited name
-credited-name-claim = Ask to be credited
 credited-name-builds = { $count ->
     [one] 1 build credited as { $name }
    *[other] { NUMBER($count) } builds credited as { $name }
@@ -2047,15 +2111,6 @@ credited-name-filter-all = All
 credited-name-filter-option = { $label } · { NUMBER($count) }
 credited-name-unattributed = No public profile
 credited-name-owner-profile = Open { $name }’s profile
-credited-name-request-title = Ask to be credited as { $name }?
-credited-name-request-description = { $count ->
-    [one] A moderator checks whether the unlinked build is yours. Once they approve, it shows on your profile. Builds credited as { $name } later aren’t included.
-   *[other] A moderator checks which of the { NUMBER($count) } unlinked builds are yours. Once they approve, those builds show on your profile. Builds credited as { $name } later aren’t included.
-}
-credited-name-request-submit = Send request
-credited-name-claim-cancel = Cancel
-credited-name-pending = Your request to be credited is awaiting review
-credited-name-pending-detail = Once a moderator approves it, these builds show on your profile.
 creator-view = Builds view
 creator-view-cards = Cards
 creator-view-table = Table
@@ -3085,9 +3140,6 @@ requests-active = In progress
 requests-all-active = View all in progress
 requests-empty = No completed requests here.
 requests-credited-names = Credited names
-requests-no-pending = No claims awaiting review.
-requests-past-claims = View past claims
-notifications-claim = Credit claim for { $name }
 review-decided-on = Decided { DATETIME($date, dateStyle: "medium", timeStyle: "short") }
 review-view = Review view
 review-pending = Pending

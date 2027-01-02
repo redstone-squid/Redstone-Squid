@@ -6,10 +6,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.accounts.models import Account
+from squid.core.actors import UserActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import BuildCredit, OtherBuild
+from squid.core.creators.application.ports import CreatorUnitOfWork
+from squid.core.creators.application.services import CreatorService
 from squid.core.creators.domain.names import fold_creator_name
+from squid.core.creators.domain.suggestions import SuggestionDecision
 from squid.core.creators.models import Creator, CreditedNameEntry
+from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.build_edits import build_edit_session
 
 
@@ -53,3 +58,16 @@ async def publish_credits(
         session.add(build)
         await session.flush()
         return list(build.build_credits)
+
+
+def creator_service(factory: UnitOfWorkFactory[CreatorUnitOfWork], account_id: int) -> CreatorService:
+    """The creator service as used by an account that may do anything."""
+    return CreatorService(uow_factory=factory, actor=UserActor(account_id=account_id, is_bot_owner=True))
+
+
+async def claim_credits(factory: UnitOfWorkFactory[CreatorUnitOfWork], account_id: int, name: str) -> None:
+    """Claim every credit under a name and approve the claim."""
+    creators = creator_service(factory, account_id)
+    review = await creators.claim_name(name)
+    chosen = SuggestionDecision(credit_ids=[credit.credit_id for credit in review.credits])
+    await creators.approve(review.suggestion.id, chosen)

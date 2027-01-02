@@ -81,6 +81,7 @@ from squid.core.collections.favourites import FavouriteService
 from squid.core.collections.saved_filters import SavedFilterService
 from squid.core.collections.service import CollectionService
 from squid.core.conversations.application import CaseForum, Conversations
+from squid.core.creators.application.services import CreatorService
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.edits.application import EditExecutor
 from squid.core.events.application import DomainEventService
@@ -766,6 +767,10 @@ class Services:
         )
 
     @cached_property
+    def creators(self) -> CreatorService:
+        return CreatorService(uow_factory=self.uow_factory, actor=self.context.effective)
+
+    @cached_property
     def minecraft_installations(self) -> InstallationCredentialService | None:
         pepper = self.config.minecraft_auth.pepper
         if pepper is None:
@@ -939,6 +944,7 @@ def create_api_applications(
             minecraft_installations=services.minecraft_installations,
             minecraft_player_authorization=services.minecraft_player_authorization,
             accounts=services.accounts,
+            creators=services.creators,
             versions=services.versions,
             votes=services.votes,
         )
@@ -1004,6 +1010,7 @@ def create_bot_applications(
             starboards=services.starboards,
             suggestions=services.suggestions,
             accounts=services.accounts,
+            creators=services.creators,
             versions=services.versions,
             votes=services.votes,
             vote_cards=DiscordVoteCards,

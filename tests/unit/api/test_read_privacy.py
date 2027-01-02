@@ -7,7 +7,7 @@ import pytest
 from litestar.testing import TestClient
 
 from squid.api.v1.schemas.votes import VoteSessionDetail
-from squid.core.accounts.application import AccountService
+from squid.core.creators.application.services import CreatorService
 from squid.core.creators.domain.names import CreditedNameCount
 from squid.core.creators.domain.profiles import PublicCreatorProfile
 from squid.core.creators.models import CreditedNameEntry
@@ -32,13 +32,13 @@ CREATOR_PUBLIC_ID = UUID("22222222-2222-2222-2222-222222222222")
 # These fakes implement only the methods reached by the routes tested here.
 
 
-class AccountFake(AccountService):
+class CreatorFake(CreatorService):
     def __init__(self) -> None:
         pass
 
     @override
-    async def get_credited_name(self, alias: int | str) -> CreditedNameEntry | None:
-        if alias != 7 and (not isinstance(alias, str) or alias.casefold() != "builder"):
+    async def get_credited_name(self, name: int | str) -> CreditedNameEntry | None:
+        if name != 7 and (not isinstance(name, str) or name.casefold() != "builder"):
             return None
         return CreditedNameEntry(id=7, name="Builder")
 
@@ -64,7 +64,7 @@ class VoteFake(VoteService):
 
 
 def test_creator_alias_never_exposes_linked_account() -> None:
-    app, _database = build_app(accounts=AccountFake())
+    app, _database = build_app(creators=CreatorFake())
 
     with TestClient(app) as client:
         response = client.get("/v1/credited-names/lookup", params={"name": "builder"})

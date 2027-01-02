@@ -1,11 +1,10 @@
-"""Store accounts, the external identities that sign in to them, and claims on credits.
+"""Store accounts and the external identities that sign in to them.
 
 VerificationCode rows support Java identity linking. MergeTicket rows authorize
 combining existing accounts.
 """
 
 import uuid
-from typing import TypedDict
 
 from sqlalchemy import (
     UUID,
@@ -21,11 +20,11 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 from whenever import Instant
 
-from squid.core.accounts.domain import MERGE_TICKET_TTL_SECONDS, ClaimStatus, IdentityProvider
+from squid.core.accounts.domain import MERGE_TICKET_TTL_SECONDS, IdentityProvider
 from squid.core.accounts.domain.models import _POSITIVE_DECIMAL, _identity_order
 from squid.core.accounts.domain.privacy import PrivacyNoticeReceipt
 from squid.core.edits.revisions import Revisioned
@@ -259,59 +258,6 @@ class AccountIdentity(CreatedAtMixin, Base, kw_only=True):
     def java_uuid(self) -> uuid.UUID | None:
         """Return the Java UUID represented by this identity, if any."""
         return uuid.UUID(self.subject) if self.provider is IdentityProvider.JAVA else None
-
-
-class ClaimedCredit(TypedDict):
-    build_id: int
-    creator_id: int | None
-
-
-class AliasClaim(CreatedAtMixin, Base, kw_only=True):
-    """An account's request to be credited under a creator alias."""
-
-    __tablename__ = "creator_alias_claims"
-    __table_args__ = (
-        Index("creator_alias_claims_account_idx", "account_id"),
-        Index("creator_alias_claims_resolved_by_idx", "resolved_by_account_id"),
-        CheckConstraint(
-            "status IN ('pending', 'approved', 'rejected')",
-            name="creator_alias_claims_status_check",
-        ),
-        CheckConstraint(
-            "(status = 'pending') = (resolved_at IS NULL)",
-            name="creator_alias_claims_resolution_complete",
-        ),
-    )
-    id: Mapped[int] = mapped_column(primary_key=True, default=None)
-    name_id: Mapped[int] = mapped_column(
-        Integer,
-        ForeignKey("credited_names.id", name="creator_alias_claims_name_id_fkey", ondelete="CASCADE"),
-        nullable=False,
-    )
-    account_id: Mapped[int] = mapped_column(
-        Integer,
-        ForeignKey("accounts.id", name="creator_alias_claims_account_id_fkey", ondelete="CASCADE"),
-        nullable=False,
-    )
-    status: Mapped[ClaimStatus] = mapped_column(StrEnumText(ClaimStatus), nullable=False, default=ClaimStatus.PENDING)
-    resolved_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
-    resolved_by_account_id: Mapped[int | None] = mapped_column(
-        Integer,
-        ForeignKey("accounts.id", name="creator_alias_claims_resolved_by_account_id_fkey", ondelete="SET NULL"),
-        default=None,
-    )
-
-    selected_credits: Mapped[dict[str, ClaimedCredit]] = mapped_column(
-        JSONB, default_factory=dict, server_default=text("'{}'::jsonb")
-    )
-    """Credit IDs selected at filing and the effective owners staff will review."""
-    approved_credit_ids: Mapped[list[str]] = mapped_column(
-        JSONB, default_factory=list, server_default=text("'[]'::jsonb")
-    )
-
-    alias_name: str = ""
-    claimant: Account | None = None
-    """Claiming account, populated when a staff queue requests it."""
 
 
 class VerificationCode(Base, kw_only=True):

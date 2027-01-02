@@ -13,13 +13,19 @@ caller opens a build editing scope, because credit changes write build history,
 and owns commit or rollback.
 """
 
-from sqlalchemy import BigInteger, column, delete, select, table, text
+from sqlalchemy import BigInteger, column, delete, exists, func, select, table, text, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
 from squid.core.accounts.domain import CreditRetention, IdentityProvider
 from squid.core.accounts.errors import AccountDeletionBlockedError, AccountNotFoundError
 from squid.core.accounts.models import Account, AccountIdentity
+from squid.core.builds.models import BuildCredit
+from squid.core.creators.domain.handles import Handle
+from squid.core.creators.domain.platforms import Platform
+from squid.core.creators.infrastructure.repository import handle_digests
+from squid.core.creators.models import Creator, CreatorHandle, CreatorSuggestion, RemovedHandle
 from squid.core.persistence.account_merge import AccountReference
 from squid.core.settings.models import DiscordLocalePreference
 from squid.core.submissions.infrastructure.account_deletion import (
@@ -38,7 +44,6 @@ ERASED_REFERENCES = (
     AccountReference("account_merge_tickets", "account_id"),
     AccountReference("account_merge_tickets", "offered_to_account_id"),
     AccountReference("catalogue_preferences", "account_id"),
-    AccountReference("creator_alias_claims", "account_id"),
     AccountReference("web_sessions", "account_id"),
     AccountReference("api_keys", "owner_account_id"),
     AccountReference("cli_devices", "account_id"),
@@ -96,7 +101,52 @@ _RENUMBER_CREDITS = """
 """
 
 
-async def delete_account(session: AsyncSession, account_id: int, credits: CreditRetention) -> None:
+# A page's history quotes its handles, so it goes with the page.
+_ERASE_SUGGESTIONS = """
+    DELETE FROM creator_suggestions
+    WHERE creator_id IN (SELECT account_creator_ids(:account))
+        OR merge_creator_id IN (SELECT account_creator_ids(:account))
+        OR (suggested_by_account_id = :account AND status = 'pending')
+"""
+
+
+async def _forget_creator(session: AsyncSession, account_id: int, pepper: str) -> None:
+    """Erase what we know about where else to find the person, and refuse those handles if someone suggests them again.
+
+    Deleting the creator then deletes its handles and those of everyone merged into it.
+    """
+    group = select(Creator.id).where(Creator.id.in_(select(func.account_creator_ids(account_id))))
+    handles = [
+        row.handle for row in await session.scalars(select(CreatorHandle).where(CreatorHandle.creator_id.in_(group)))
+    ]
+    identities = await session.scalars(select(AccountIdentity).where(AccountIdentity.account_id == account_id))
+    handles += [Handle(Platform(row.provider), row.subject, row.subject) for row in identities]
+    digests = sorted(handle_digests(pepper, handles))
+    if digests:
+        await session.execute(
+            insert(RemovedHandle).values([{"digest": digest} for digest in digests]).on_conflict_do_nothing()
+        )
+    # A person only this account proposed, and nobody has approved, goes with the proposal.
+    proposed = (
+        await session.scalars(
+            select(CreatorSuggestion.creator_id)
+            .join(Creator, Creator.id == CreatorSuggestion.creator_id)
+            .where(CreatorSuggestion.suggested_by_account_id == account_id, Creator.provisional)
+        )
+    ).all()
+    await session.execute(text(_ERASE_SUGGESTIONS), {"account": account_id})
+    abandoned = select(Creator.id).where(
+        Creator.id.in_(proposed), ~exists().where(CreatorSuggestion.creator_id == Creator.id)
+    )
+    await session.execute(
+        update(BuildCredit)
+        .where(BuildCredit.creator_id.in_(abandoned))
+        .values(creator_id=None, creator_source="automatic")
+    )
+    await session.execute(delete(Creator).where(Creator.id.in_(abandoned)))
+
+
+async def delete_account(session: AsyncSession, account_id: int, credits: CreditRetention, *, pepper: str) -> None:
     """Erase the account's private data and leave its row as a tombstone.
 
     Raises:
@@ -129,6 +179,8 @@ async def delete_account(session: AsyncSession, account_id: int, credits: Credit
         ),
         parameters,
     )
+
+    await _forget_creator(session, account_id, pepper)
 
     # Tombstoning redacts build history while provider identities are still available.
     account.deleted_at = Instant.now()

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, ClaimStatus, IdentityProvider, PrivacyNoticeReceipt
+from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider, PrivacyNoticeReceipt
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
 from squid.core.builds import models as _build_models  # noqa: F401 — registers `builds` in metadata
 from squid.core.builds.infrastructure import tags as _tags  # noqa: F401 — and its relationship targets
@@ -19,6 +19,7 @@ from squid.core.persistence.base import Base
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.creator_credits import claim_credits
 from tests.support.database import TEST_WORKER
 
 JAVA_UUID = UUID("11111111-1111-1111-1111-111111111111")
@@ -92,16 +93,7 @@ async def test_record_carries_profile_identities_and_credit_counts(
     assert account.id is not None
     assert account.public_account_id is not None
     await _credit_builds(async_session_factory, alias_name="Notch", submitter_id=account.id, count=3)
-    claim = await transact(
-        repository, lambda uow: uow.accounts.request_claim(name="Notch", account_id=account.id), commit=True
-    )
-    await transact(
-        repository,
-        lambda uow: uow.accounts.resolve_claim(
-            claim_id=claim.id, status=ClaimStatus.APPROVED, resolved_by_account_id=account.id
-        ),
-        commit=True,
-    )
+    await claim_credits(repository, account.id, "Notch")
     await transact(
         repository,
         lambda uow: uow.accounts.upsert_profile(
@@ -110,7 +102,7 @@ async def test_record_carries_profile_identities_and_credit_counts(
         commit=True,
     )
 
-    record = await transact(repository, lambda uow: uow.accounts.get_creator_profile_record(account.public_account_id))
+    record = await transact(repository, lambda uow: uow.creators.profile(account.public_account_id))
 
     assert record is not None
     assert record.profile.display_name == "Notch"
@@ -145,10 +137,10 @@ async def test_record_follows_a_merge_redirect(repository: UnitOfWorkFactory[Sql
         lambda uow: uow.accounts.merge(surviving_account_id=surviving.id, absorbed_account_id=absorbed.id),
         commit=True,
     )
-    record = await transact(repository, lambda uow: uow.accounts.get_creator_profile_record(retired_id))
+    record = await transact(repository, lambda uow: uow.creators.profile(retired_id))
 
     assert record is not None
-    assert record.account_id == surviving.id
+    assert record.profile.account_id == surviving.id
     assert record.public_id == retired_id
     assert record.canonical_public_id == surviving.public_account_id
     assert PublicCreatorProfile.from_record(record).was_redirected

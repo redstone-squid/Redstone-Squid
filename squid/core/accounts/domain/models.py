@@ -18,7 +18,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from whenever import Instant
@@ -98,35 +98,6 @@ class AccountMerge:
     absorbed_account_id: int
     surviving_public_account_id: UUID
     redirected_public_account_id: UUID
-
-
-@dataclass(frozen=True, slots=True)
-class IdentityDetails:
-    """Provider identity details, without stored verification or private account data."""
-
-    provider: IdentityProvider
-    subject: str
-    display_name: str | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class ClaimResolved:
-    event_type: ClassVar[str] = "credit_claim.resolved"
-    aggregate_kind: ClassVar[str] = "credit_claim"
-    schema_version: ClassVar[int] = 1
-
-    aggregate_id: int
-
-    def payload(self) -> dict[str, object]:
-        return {}
-
-
-class ClaimStatus(StrEnum):
-    """Review state of an explicit alias claim."""
-
-    PENDING = "pending"
-    APPROVED = "approved"
-    REJECTED = "rejected"
 
 
 @dataclass(frozen=True, slots=True)

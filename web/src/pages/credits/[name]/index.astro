@@ -1,27 +1,16 @@
 ---
-import UserCheck from "@lucide/svelte/icons/user-check";
+import UserSearch from "@lucide/svelte/icons/user-search";
 import { creditedNameRoute, UNATTRIBUTED } from "@/navigation/accounts";
-import { ApiError } from "@/api-client/api-error";
 import BuildFilters from "@/features/catalogue/builds/BuildFilters.svelte";
 import { buildsQuery, readBuildsState } from "@/features/catalogue/builds/builds-route";
 import { creatorShareDescription } from "@/features/catalogue/creators/presentation";
-import CreditClaim from "@/features/catalogue/creators/CreditClaim.svelte";
 import CreditedName from "@/features/catalogue/creators/CreditedName.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import Button from "@/ui/actions/Button.svelte";
-import { loadCreditPage } from "@/server/creators";
+import { loadCreditPage, pathName } from "@/server/creators";
 
-// Astro's route normalization preserves encoded commas but can unwrap literal percent escapes.
-// Decode the original request segment once, since locale rewrites use the normalized path.
-const requestedUrl = new URL(Astro.locals.requestedPath, Astro.url.origin);
-const segment = /\/([^/]+)\/?$/.exec(requestedUrl.pathname)?.[1] ?? "";
-let name: string;
-try {
-  name = decodeURIComponent(segment);
-} catch {
-  throw new ApiError(400);
-}
+const name = pathName(Astro);
 const clean = creditedNameRoute({ name }).withoutEmptyFields(Astro.url);
 if (clean !== undefined) return Astro.redirect(clean, 301);
 const { owner = null, view = "cards" } = creditedNameRoute.read(Astro.url);
@@ -38,7 +27,6 @@ if (page instanceof Response) return page;
 if (page.builds.lastPage !== null) Astro.response.status = 404;
 // Links to this page start from the name's encoded path rather than the normalized one.
 const url = new URL(page.canonicalPath + Astro.url.search, Astro.url);
-const nav = creditedNameRoute({ name: page.summary.name }).at(url);
 ---
 
 <CatalogueLayout
@@ -56,24 +44,12 @@ const nav = creditedNameRoute({ name: page.summary.name }).at(url);
     {view}
     pagination={page.builds.pagination}
     lastPage={page.builds.lastPage}
-    claiming={page.claiming}
   >
-    {page.claimableBuilds > 0 &&
-      (page.summary.viewer === null ? (
-        <Button slot="claim" href={page.signInHref} variant="primary" icon={UserCheck}>
-          {m.creditedNameClaim()}
-        </Button>
-      ) : (
-        <CreditClaim
-          slot="claim"
-          client:idle
-          name={page.summary.name}
-          count={page.claimableBuilds}
-          href={nav.update({ claim: null })}
-          confirmHref={nav.update({ claim: "1" }, "claim")}
-          confirming={page.claiming}
-        />
-      ))}
+    {page.suggestHref !== null && (
+      <Button slot="suggest" href={page.suggestHref} icon={UserSearch}>
+        {m.personWho()}
+      </Button>
+    )}
     <BuildFilters
       slot="filters"
       client:load

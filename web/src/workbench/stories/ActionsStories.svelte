@@ -24,7 +24,7 @@
         <Button variant="primary" {size} icon={Plus}>{m.workbenchNewDraft()}</Button>
         <Button {size}>{m.storyPreview()}</Button>
         <Button variant="quiet" {size}>{m.storyCancel()}</Button>
-        <Button variant="success" {size} icon={Check}>{m.reviewClaimApprove()}</Button>
+        <Button variant="success" {size} icon={Check}>{m.personApprove()}</Button>
         <Button variant="danger" {size} icon={Trash}>{m.storyRevoke()}</Button>
       </div>
     </Variant>

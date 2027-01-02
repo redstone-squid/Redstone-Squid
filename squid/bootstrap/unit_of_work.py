@@ -32,6 +32,7 @@ from squid.core.collections.infrastructure.favourites import PostgresFavouriteRe
 from squid.core.collections.infrastructure.repository import PostgresCollectionRepository
 from squid.core.collections.infrastructure.saved_filters import PostgresSavedFilterRepository
 from squid.core.conversations.infrastructure import PostgresCaseForum, PostgresConversations
+from squid.core.creators.infrastructure.repository import PostgresCreatorRepository
 from squid.core.diagnostics.infrastructure.repository import PostgresErrorReportRepository
 from squid.core.edits.domain import ConcurrentEditError
 from squid.core.edits.infrastructure import PostgresEditRepository
@@ -208,6 +209,13 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
             message = "Account verification requires a configured pepper."
             raise InvalidStateError(message)
         return PostgresAccountRepository(self._active_session, self._verification_code_pepper)
+
+    @cached_property
+    def creators(self) -> PostgresCreatorRepository:
+        if self._verification_code_pepper is None:
+            message = "Creator handles require a configured pepper."
+            raise InvalidStateError(message)
+        return PostgresCreatorRepository(self._active_session, self._verification_code_pepper)
 
     @cached_property
     def cli_authorization(self) -> PostgresCliAuthorizationRepository:

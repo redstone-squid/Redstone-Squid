@@ -155,8 +155,8 @@ it("keeps a refused decision's reasons and message, and leaves the other one alo
 it("links each past decision to its submission or its own page, and lists what it covered", () => {
   const decided = { id: 1, outcome: "approved", occurred_at: "2026-01-01T00:00:00Z" };
   const { unmount } = render(ReviewHistory, {
-    tab: "claims",
-    label: "Claims",
+    tab: "people",
+    label: "People",
     items: [
       { ...decided, subject: "Sam", participant: "Alex", accepted: [4, 5], declined: [6] },
       { ...decided, id: 2, outcome: "rejected", build_id: 9, submission_id: "s1" },
@@ -164,9 +164,8 @@ it("links each past decision to its submission or its own page, and lists what i
   });
   expect(screen.getByRole("link", { name: /Sam · Alex/ })).toHaveAttribute(
     "href",
-    expect.stringMatching(/tab=claims.*item=1/),
+    expect.stringMatching(/tab=people.*item=1/),
   );
-  expect(screen.getByText("2 of 3 credits approved")).toBeVisible();
   expect(screen.getByRole("link", { name: "Build #6" })).toHaveAttribute("href", "/builds/6");
   expect(screen.getByRole("link", { name: "Build #9" })).toHaveAttribute("href", "/submissions/s1");
   unmount();

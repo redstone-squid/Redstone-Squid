@@ -4,10 +4,10 @@ from dataclasses import replace
 from uuid import UUID
 
 from squid.bot.accounts.profile_render import own_profile_avatar, own_profile_fields, public_profile_fields
-from squid.core.accounts.domain import IdentityDetails, IdentityProvider
 from squid.core.accounts.models import AccountIdentity
 from squid.core.creators.domain.names import CreditedNameCount
-from squid.core.creators.domain.profiles import ProfileLink, PublicCreatorProfile
+from squid.core.creators.domain.platforms import Platform
+from squid.core.creators.domain.profiles import ProfileLink, PublicCreatorProfile, PublicHandle
 from squid.core.creators.models import Creator
 from squid_ui.content.text import source_text
 
@@ -28,9 +28,7 @@ class TestOwnProfile:
     """Profile fields and avatar projection; account-link controls are covered in test_account_panel.py."""
 
     def test_links_render_as_markdown(self) -> None:
-        profile = Creator(account_id=1, links=(ProfileLink("Site", "https://example.com"),))
-
-        fields = own_profile_fields(profile)
+        fields = own_profile_fields(Creator(account_id=1), (ProfileLink("Site", "https://example.com"),))
 
         assert _fields_named(fields, "Links") == "[Site](https://example.com)"
 
@@ -69,17 +67,17 @@ class TestPublicProfile:
         fields = public_profile_fields(profile)
 
         assert _fields_named(fields, "Creator credit") is not None
-        assert _fields_named(fields, "Linked accounts") is None
+        assert _fields_named(fields, "Elsewhere") is None
 
     def test_public_identities_are_not_rendered_as_mentions(self) -> None:
         """A public page is read by strangers; a ping is not what a creator credit means."""
         profile = PublicCreatorProfile(
             public_id=UUID(int=1),
             hidden=False,
-            identities=(IdentityDetails(IdentityProvider.DISCORD, "7", "squidder"),),
+            handles=(PublicHandle(Platform.DISCORD, "squidder", verified=True),),
         )
 
-        listed = _fields_named(public_profile_fields(profile), "Linked accounts")
+        listed = _fields_named(public_profile_fields(profile), "Elsewhere")
         assert listed is not None
         assert "<@" not in listed
         assert "squidder" in listed

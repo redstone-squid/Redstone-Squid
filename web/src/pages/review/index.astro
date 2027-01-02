@@ -1,6 +1,6 @@
 ---
 import ReviewHistory from "@/features/catalogue/review/ReviewHistory.svelte";
-import ClaimList from "@/features/catalogue/review/ClaimList.svelte";
+import PeopleList from "@/features/catalogue/review/PeopleList.svelte";
 import ReportList from "@/features/catalogue/review/ReportList.svelte";
 import { queueLabels } from "@/features/catalogue/review/queues";
 import ReviewTabs from "@/features/catalogue/review/ReviewTabs.svelte";
@@ -29,7 +29,6 @@ const { tab, listing } = page;
 const descriptions: Partial<Record<ReviewTab, () => string>> = {
   versions: m.reviewVersionsDescription,
   tags: m.reviewTagsDescription,
-  claims: m.reviewClaimsDescription,
 };
 const description = page.history ? undefined : descriptions[tab]?.();
 const views = [
@@ -93,7 +92,7 @@ const title = m.submissionReviewQueue();
       {listing.items.length === 0 ? (
         <EmptyState title={page.history ? m.reviewHistoryEmpty() : m.reviewEmpty()} />
       ) : listing.tab === "history" ? (
-        <ReviewHistory items={listing.items} {label} {tab} />
+        <ReviewHistory items={listing.items} {label} {tab} canUndo={page.can.approvePeople} />
       ) : listing.tab === "proposals" ? (
         <ReviewHistory
           items={listing.items.map((tag) => ({
@@ -123,11 +122,11 @@ const title = m.submissionReviewQueue();
           canReject={page.can.rejectTags}
         />
       ) : (
-        <ClaimList
-          claims={listing.items}
+        <PeopleList
+          suggestions={listing.items}
           {label}
-          canApprove={page.can.approveClaims}
-          canReject={page.can.rejectClaims}
+          canApprove={page.can.approvePeople}
+          canReject={page.can.rejectPeople}
         />
       )}
       <Pagination {...pager} />

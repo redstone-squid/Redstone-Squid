@@ -4,7 +4,7 @@ import { defineRoute } from "@/navigation/route";
 /** The review queues by the tab they are under, in the order the first with work opens. Keys match the API's. */
 export const REVIEW_GROUPS = {
   submissions: ["submissions"],
-  reports: ["reports", "versions", "claims"],
+  reports: ["reports", "versions", "people"],
   // Nobody waits on the last two tabs, so they never open first while a decision waits.
   cleanup: ["files", "questions", "names"],
   tags: ["tags"],

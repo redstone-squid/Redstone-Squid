@@ -5,30 +5,34 @@ rendering can include the caller's hidden identities and avatar.
 """
 
 from collections.abc import Sequence
+from urllib.parse import urlsplit
 
 import squid_ui as ui
 from squid.bot.chrome import CHROME
 from squid.bot.ui import tr
-from squid.core.accounts.application.presentation import claimant_label
-from squid.core.accounts.domain import IdentityDetails, IdentityProvider
-from squid.core.accounts.models import AccountIdentity, AliasClaim
+from squid.core.accounts.domain import IdentityProvider
+from squid.core.accounts.models import AccountIdentity
 from squid.core.creators.domain.names import CreditedNameCount
-from squid.core.creators.domain.profiles import ProfileLink, PublicCreatorProfile, avatar_url_for
+from squid.core.creators.domain.platforms import Platform
+from squid.core.creators.domain.profiles import ProfileLink, PublicCreatorProfile, PublicHandle, avatar_url_for
 from squid.core.creators.models import Creator
 from squid_i18n import Text, md_tr, text_link
 from squid_ui.content.text import TextLike
 from squid_ui.content.text import mention as text_mention
 
-_PROVIDER_LABELS = {
-    IdentityProvider.DISCORD: tr(t"bot-profile-render-discord = Discord"),
-    IdentityProvider.JAVA: tr(t"bot-profile-render-minecraft-java = Minecraft (Java)"),
-    IdentityProvider.BEDROCK: tr(t"bot-profile-render-minecraft-bedrock = Minecraft (Bedrock)"),
+PLATFORM_LABELS = {
+    Platform.DISCORD: tr(t"bot-profile-render-discord = Discord"),
+    Platform.JAVA: tr(t"bot-profile-render-minecraft-java = Minecraft (Java)"),
+    Platform.BEDROCK: tr(t"bot-profile-render-minecraft-bedrock = Minecraft (Bedrock)"),
+    Platform.YOUTUBE: tr(t"bot-profile-render-youtube = YouTube"),
+    Platform.GITHUB: tr(t"bot-profile-render-github = GitHub"),
+    Platform.WEBSITE: tr(t"bot-profile-render-website = Website"),
 }
 
 
 def provider_label(provider: IdentityProvider) -> Text:
     """Name a provider the way a player would."""
-    return _PROVIDER_LABELS[provider]
+    return PLATFORM_LABELS[Platform(provider)]
 
 
 def identity_label(identity: AccountIdentity) -> Text:
@@ -45,25 +49,28 @@ def identity_label(identity: AccountIdentity) -> Text:
     return md_tr(t"bot-profile-render-value = {provider} — {name}")
 
 
-def links_field(links: tuple[ProfileLink, ...]) -> ui.semantic.Field:
-    """Show text links one per line; when space is short, long URLs leave only their labels, then all do."""
-    return ui.field(
-        tr(t"bot-profile-render-links = Links"),
-        Text.join("\n", (text_link(link.label, link.url) for link in links)),
-        fallbacks=(
-            Text.join(
-                "\n", (text_link(link.label, link.url) if len(link.url) <= 150 else link.label for link in links)
-            ),
-            Text.join("\n", (link.label for link in links)),
-        ),
-    )
+def handle_label(handle: PublicHandle) -> Text:
+    """Name where else to find someone, as a link where the platform has web pages."""
+    provider = PLATFORM_LABELS[handle.platform]
+    if handle.url is not None:
+        name = handle.label or (
+            provider if handle.platform is not Platform.WEBSITE else urlsplit(handle.url).hostname or ""
+        )
+        return Text(t"{text_link(name, handle.url)}") if len(handle.url) <= 150 else Text(t"{name}")
+    name = handle.value
+    return md_tr(t"bot-profile-render-value = {provider} — {name}")
 
 
-def own_profile_fields(profile: Creator) -> list[ui.semantic.Field]:
+def own_profile_fields(profile: Creator, links: Sequence[ProfileLink]) -> list[ui.semantic.Field]:
     """Render pronouns and links; the account panel renders identity visibility separately."""
     fields = (
         profile.pronouns and ui.field(tr(t"bot-profile-render-pronouns = Pronouns"), profile.pronouns),
-        bool(profile.links) and links_field(profile.links),
+        bool(links)
+        and ui.field(
+            tr(t"bot-profile-render-links = Links"),
+            Text.join("\n", (text_link(link.label, link.url) for link in links)),
+            fallbacks=(Text.join("\n", (link.label for link in links)),),
+        ),
     )
     return [field for field in fields if field]
 
@@ -90,22 +97,14 @@ def public_profile_fields(profile: PublicCreatorProfile) -> list[ui.semantic.Fie
     full, short = credited_names(profile.aliases)
     fields = (
         profile.pronouns and ui.field(tr(t"bot-profile-render-pronouns = Pronouns"), profile.pronouns),
-        bool(profile.links) and links_field(profile.links),
-        bool(profile.identities)
+        bool(profile.handles)
         and ui.field(
-            tr(t"bot-profile-render-linked-accounts = Linked accounts"),
-            Text.join("\n", (_public_identity_label(identity) for identity in profile.identities)),
+            tr(t"bot-profile-render-elsewhere = Elsewhere"), Text.join("\n", map(handle_label, profile.handles))
         ),
         bool(profile.aliases)
         and ui.field(tr(t"bot-profile-render-creator-credit = Creator credit"), full, fallbacks=(short,)),
     )
     return [field for field in fields if field]
-
-
-def _public_identity_label(identity: IdentityDetails) -> Text:
-    provider = provider_label(identity.provider)
-    name = identity.display_name or identity.subject
-    return md_tr(t"bot-profile-render-value = {provider} — {name}")
 
 
 def credited_names(names: Sequence[CreditedNameCount]) -> tuple[Text, Text]:
@@ -126,12 +125,3 @@ def alias_credit_label(name: str, count: int) -> Text:
         }}
         """,
     )
-
-
-def present_claimant(claim: AliasClaim, *, mention: bool = True) -> TextLike:
-    """Prefer a clickable Discord mention, otherwise use the shared plain label."""
-    if mention and claim.claimant is not None:
-        discord = claim.claimant.most_recent_identity_for(IdentityProvider.DISCORD)
-        if discord is not None and discord.discord_id is not None:
-            return text_mention(discord.discord_id)
-    return claimant_label(claim)

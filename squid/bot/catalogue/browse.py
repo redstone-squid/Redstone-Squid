@@ -249,7 +249,7 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
                 if application.schematics.available
                 else None
             )
-            owners = await application.accounts.credit_owners(self._build_id) if model.credits else {}
+            owners = await application.creators.credit_owners(self._build_id) if model.credits else {}
         featured = schematic.return_value if schematic is not None else None
         return build.View(model, self.render_build(model), featured, owners)
 
@@ -1131,7 +1131,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             storage, value = clause.stored()
             if storage != ACCOUNT_ID_STORAGE or str(value) in names:
                 continue
-            profile = await self.client.current_application().accounts.get_public_profile(UUID(str(value)))
+            profile = await self.client.current_application().creators.get_public_profile(UUID(str(value)))
             if profile is not None and profile.name is not None:
                 names[str(value)] = profile.name
         return names
@@ -1212,7 +1212,7 @@ class BuildCreatorsScreen(Screen[None, Any, RedstoneSquid]):
         build = await request.client.current_application().build_queries.get(build_id)
         if build is None or build.submission_status is not BuildStatus.APPROVED or not build.credits:
             raise ScreenUnavailable(tr(t"navigation-build-unavailable = That build is unavailable."))
-        return cls(build, await request.client.current_application().accounts.credit_owners(build_id))
+        return cls(build, await request.client.current_application().creators.credit_owners(build_id))
 
     @override
     def render(self) -> tuple[AppNode, ...]:

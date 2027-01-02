@@ -14,7 +14,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.domain import ClaimStatus
 from squid.core.accounts.models import Account
 from squid.core.builds.application.queries import BuildListSort, ExpandableSummary
 from squid.core.builds.application.services import BuildService
@@ -53,6 +52,7 @@ from squid.core.builds.models import (
     OtherBuild,
 )
 from squid.core.creators.domain.profiles import ProfileUpdate
+from squid.core.creators.domain.suggestions import SuggestionDecision
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.messages.domain import MessageRef, MessageSnapshot
 from squid.core.schematics.domain.flight import Flight, MovementMode
@@ -68,7 +68,7 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
-from tests.support.creator_credits import creator_of
+from tests.support.creator_credits import creator_of, creator_service
 from tests.support.database import TEST_WORKER
 from tests.support.releases import declared
 from tests.support.submission_targets import seed_account_and_version
@@ -271,22 +271,14 @@ async def test_approval_and_claims_attribute_only_selected_credits(
     approved = await transact(factory, lambda uow: uow.builds.get(first.id))
     assert approved is not None
     assert approved.credits[0].account_id == public_id
-    claim = await transact(
-        factory,
-        lambda uow: uow.accounts.request_claim(name="Shared", account_id=account_id),
-        commit=True,
-    )
+    creators = creator_service(factory, account_id)
+    claim = await creators.claim_name("Shared")
     second = _make_build(BuildKind.UTILITY, account_id)
     second.credits = name_credits(["Shared"])
     await _resolve_and_save(migrated_session_factory, factory, second)
     await transact(factory, lambda uow: uow.builds.approve(second), commit=True)
-    await transact(
-        factory,
-        lambda uow: uow.accounts.resolve_claim(
-            claim_id=claim.id, status=ClaimStatus.APPROVED, resolved_by_account_id=account_id, reassign=True
-        ),
-        commit=True,
-    )
+    chosen = [credit.credit_id for credit in claim.credits]
+    await creators.approve(claim.suggestion.id, SuggestionDecision(credit_ids=chosen, reassign=True))
     claimed = await transact(factory, lambda uow: uow.builds.get(first.id))
     other = await transact(factory, lambda uow: uow.builds.get(second.id))
     assert claimed is not None
@@ -347,8 +339,8 @@ async def test_listing_combines_selections_within_each_field(
 
         both = {door.id, utility.id}
         assert await listed(BuildListFilters(categories=(BuildKind.DOOR, BuildKind.UTILITY))) == both
-        alice = await uow.accounts.get_alias_by_name("Alice")
-        bob = await uow.accounts.get_alias_by_name("Bob")
+        alice = await uow.creators.get_name("Alice")
+        bob = await uow.creators.get_name("Bob")
         assert alice is not None
         assert bob is not None
         creators = BuildListFilters(creator_name_ids=(alice.id, bob.id))

@@ -12,7 +12,7 @@ from squid.bot.catalogue.build_label import build_count
 from squid.bot.follows import follow_control
 from squid.bot.routes import AppContent, AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import card_node, tr, truncate_display_text
-from squid.core.accounts.application import AccountService
+from squid.core.creators.application.services import CreatorService
 from squid.core.creators.domain.names import CreditedNameOwner
 from squid.core.creators.domain.profiles import PublicCreatorProfile
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
@@ -34,13 +34,13 @@ class CreatorPage(Screen[None, Any, RedstoneSquid]):
     policy = ResponseSpec(audience="personal", access=Everyone(), timeout=300)
 
     @classmethod
-    async def load(cls, accounts: AccountService, public_id: UUID, fallback_name: ui.TextLike) -> Self:
+    async def load(cls, creators: CreatorService, public_id: UUID, fallback_name: ui.TextLike) -> Self:
         """Load a page, following merge redirects.
 
         Raises:
             ScreenUnavailable: No creator has this public ID.
         """
-        profile = await accounts.get_public_profile(public_id)
+        profile = await creators.get_public_profile(public_id)
         if profile is None:
             raise ScreenUnavailable(
                 tr(t"bot-verify-that-creator-page-could-not-be-found = That creator page could not be found.")
@@ -52,7 +52,7 @@ class CreatorPage(Screen[None, Any, RedstoneSquid]):
     async def open(cls, request: AppRequest, public_id: UUID) -> Self:
         """Open a creator page privately for the requester."""
         return await cls.load(
-            request.client.current_application().accounts, public_id, tr(t"creator-page-fallback-name = Creator")
+            request.client.current_application().creators, public_id, tr(t"creator-page-fallback-name = Creator")
         )
 
     @property
@@ -70,13 +70,14 @@ class CreatorPage(Screen[None, Any, RedstoneSquid]):
             )
         else:
             card = card_node(
-                profile.display_name or self.fallback_name,
+                profile.name or self.fallback_name,
                 profile.bio,
                 fields=public_profile_fields(profile),
                 media=() if profile.avatar_url is None else (profile.avatar_url,),
             )
         return (
             card,
+            not profile.hidden and not profile.claimed and ui.note(tr(t"creator-page-unclaimed = No account here.")),
             not profile.hidden
             and len(profile.aliases) > 1
             and ui.choices(

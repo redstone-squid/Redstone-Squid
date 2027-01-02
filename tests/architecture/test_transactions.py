@@ -71,8 +71,11 @@ def test_sql_adapters_leave_commit_and_rollback_to_the_unit_of_work() -> None:
 SHARED_PACKAGES = {"permissions", "edits", "events", "idempotency", "persistence"}
 
 CROSS_PACKAGE_TRANSACTIONS = {
-    ("accounts.application.ports.AccountUnitOfWork", ("accounts", "builds")): (
-        "Merges, deletion and alias claims rewrite build credits in the same edit as the account."
+    ("accounts.application.ports.AccountUnitOfWork", ("accounts", "builds", "creators")): (
+        "Merges and deletion rewrite the account's creator and build credits in the same edit as the account."
+    ),
+    ("creators.application.ports.CreatorUnitOfWork", ("builds", "creators")): (
+        "Approving a suggestion moves build credits in the same edit as the page they go to."
     ),
     ("auth.application.ports.ImpersonationUnitOfWork", ("accounts", "auth")): "Reads the account being impersonated.",
     (

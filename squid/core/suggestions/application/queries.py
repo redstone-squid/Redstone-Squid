@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
+from squid.core.creators.domain.names import CreditedNameCount
+from squid.core.creators.domain.profiles import PublicHandle
 from squid.core.search.domain.scope import SearchScope
 from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
@@ -58,6 +60,18 @@ class AccountEntry:
     matched: str
 
 
+@dataclass(frozen=True, slots=True)
+class PersonEntry:
+    """A public creator, with enough to tell apart two who share a name."""
+
+    public_id: UUID
+    name: str
+    """The name that matched the query, or their usual one."""
+    handles: tuple[PublicHandle, ...]
+    build_count: int
+    claimed: bool
+
+
 class SuggestionRepository(Protocol):
     """Read candidate data inside the caller's transaction.
 
@@ -75,12 +89,13 @@ class SuggestionRepository(Protocol):
 
     async def version_ids(self) -> Sequence[tuple[int, str]]: ...
     async def accounts(self, query: str, *, limit: int) -> Sequence[AccountEntry]: ...
-    async def creator_profiles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]: ...
+    async def creator_profiles(self, query: str, *, limit: int) -> Sequence[PersonEntry]: ...
     async def filter_values(
         self, field_name: str, prefix: str, *, scope: SearchScope = SearchScope.ALL, limit: int
     ) -> Sequence[str]: ...
     async def record_titles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]: ...
     async def creators(self, query: str, *, limit: int) -> Sequence[str]: ...
+    async def unattributed_names(self, query: str, *, limit: int) -> Sequence[CreditedNameCount]: ...
 
 
 class SuggestionQueryService:
@@ -113,7 +128,7 @@ class SuggestionQueryService:
         async with self._uow_factory() as uow:
             return await uow.suggestions.accounts(query, limit=limit)
 
-    async def creator_profiles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]:
+    async def creator_profiles(self, query: str, *, limit: int) -> Sequence[PersonEntry]:
         async with self._uow_factory() as uow:
             return await uow.suggestions.creator_profiles(query, limit=limit)
 
@@ -130,6 +145,10 @@ class SuggestionQueryService:
     async def creators(self, query: str, *, limit: int) -> Sequence[str]:
         async with self._uow_factory() as uow:
             return await uow.suggestions.creators(query, limit=limit)
+
+    async def unattributed_names(self, query: str, *, limit: int) -> Sequence[CreditedNameCount]:
+        async with self._uow_factory() as uow:
+            return await uow.suggestions.unattributed_names(query, limit=limit)
 
 
 class SuggestionUnitOfWork(ReadUnitOfWork, Protocol):

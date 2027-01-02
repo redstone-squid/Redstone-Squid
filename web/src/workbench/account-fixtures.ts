@@ -1,8 +1,9 @@
 import type {
-  CreditClaimDetail,
+  CreatorRef,
+  CreatorSuggestionDetail,
   InboxNotificationDetail,
   NotificationSubscriptionDetail,
-  PublicAccountDetail,
+  PublicCreatorDetail,
   SubmissionSummary,
 } from "@/generated/types.gen";
 import * as m from "@/locales/messages-workbench.gen";
@@ -10,7 +11,7 @@ import { buildFixtures, recordFixtures } from "./fixtures";
 
 const created_at = "2026-01-12T00:00:00Z";
 
-/** Unread and read news: a record gained, a refused build with a reason, and a settled claim. */
+/** Unread and read news: a record gained, a refused build with a reason, and a settled suggestion. */
 export function notificationFixtures(): InboxNotificationDetail[] {
   const [copper] = buildFixtures();
   const [fastest] = recordFixtures();
@@ -51,7 +52,7 @@ export function notificationFixtures(): InboxNotificationDetail[] {
       ...item,
       id: 3,
       read_at: created_at,
-      payload: { kind: "claim_resolved", name: "CircuitSage", approved: 1, total: 2 },
+      payload: { kind: "suggestion_resolved", name: "CircuitSage", approved: 1, total: 2 },
     },
   ];
 }
@@ -76,19 +77,68 @@ export function followFixtures(): (NotificationSubscriptionDetail & { href: stri
   ];
 }
 
-/** A claim on two credits, waiting and then partly approved. */
-export function claimFixtures(): Record<"pending" | "approved", CreditClaimDetail> {
-  const pending: CreditClaimDetail = {
+const person = (id: number, name: string, ref: Partial<CreatorRef> = {}): CreatorRef => ({
+  id: `00000000-0000-4000-8000-00000000000${String(id)}`,
+  name,
+  avatar_url: null,
+  claimed: false,
+  provisional: false,
+  build_count: 2,
+  ...ref,
+});
+
+/**
+ * Suggestions about people: someone new with two accounts and two builds, the same once partly
+ * approved, and two pages that may be one person.
+ */
+export function suggestionFixtures(): Record<
+  "pending" | "approved" | "merge",
+  CreatorSuggestionDetail
+> {
+  const [first, second] = buildFixtures();
+  const pending: CreatorSuggestionDetail = {
     id: 1,
-    name: "CircuitSage",
+    status: "pending",
     created_at,
     resolved_at: null,
-    status: "pending",
-    credits: [
-      { credit_id: "c1", build_id: 1 },
-      { credit_id: "c2", build_id: 2 },
+    undone_at: null,
+    subject: "CircuitSage",
+    creator: person(1, "CircuitSage", { provisional: true, build_count: 0 }),
+    merge: null,
+    display_name: "CircuitSage",
+    handles: [
+      {
+        handle: {
+          platform: "youtube",
+          value: "@circuitsage",
+          url: "https://www.youtube.com/@circuitsage",
+        },
+        decision: null,
+        matches: [],
+      },
+      {
+        handle: { platform: "discord", value: "circuitsage" },
+        decision: null,
+        matches: [person(2, "Circuit")],
+      },
     ],
+    removed_handles: [],
+    credits: [first, second].map((build, index) => ({
+      credit_id: `c${String(index)}`,
+      build_id: build?.id ?? index,
+      credited_as: "CircuitSage",
+      catalogue_name: build?.catalogue_name ?? null,
+      given_name: null,
+      owner: index === 0 ? null : person(2, "Circuit"),
+    })),
     approved_credit_ids: [],
+    source: "https://www.youtube.com/@circuitsage/about",
+    build_id: null,
+    suggested_by: { account_id: person(3, "RedFox").id, name: "RedFox" },
+    resolved_by: null,
+    evidence: [{ platform: "discord", value: "redfox", verified: true }],
+    from_link: false,
+    decide_after: null,
   };
   return {
     pending,
@@ -97,7 +147,22 @@ export function claimFixtures(): Record<"pending" | "approved", CreditClaimDetai
       id: 2,
       status: "approved",
       resolved_at: "2026-01-14T00:00:00Z",
-      approved_credit_ids: ["c1"],
+      approved_credit_ids: ["c0"],
+      handles: pending.handles.map((row, index) => ({
+        ...row,
+        decision: index === 0 ? "public" : "rejected",
+      })),
+    },
+    merge: {
+      ...pending,
+      id: 3,
+      subject: "RedFox",
+      creator: person(3, "RedFox", { claimed: true }),
+      merge: person(4, "Red_Fox"),
+      display_name: null,
+      handles: [],
+      credits: [],
+      evidence: [],
     },
   };
 }
@@ -119,13 +184,14 @@ export function submissionSummaries(): SubmissionSummary[] {
   ];
 }
 
-export const nominationFixtures = (): { credit: string; account: PublicAccountDetail }[] => [
+export const nominationFixtures = (): { credit: string; account: PublicCreatorDetail }[] => [
   {
     credit: "Circuit",
     account: {
       id: "00000000-0000-4000-8000-000000000001",
       hidden: false,
       name: "CircuitSage",
+      was_redirected: false,
     },
   },
 ];
