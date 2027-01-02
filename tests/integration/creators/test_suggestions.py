@@ -8,6 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.accounts.domain import IdentityProvider
+from squid.core.accounts.infrastructure.repository import PostgresAccountRepository
 from squid.core.accounts.models import Account
 from squid.core.builds.domain.credits import Credit, CreditDetails, CreditedName, HandleText
 from squid.core.builds.models import OtherBuild
@@ -206,3 +208,27 @@ async def test_details_on_a_submitted_build_wait_for_staff_and_leave_with_it(
     async with migrated_session_factory() as session:
         assert await session.scalar(select(Creator).where(Creator.provisional)) is None
     assert not (await creators.queue(selector=FIRST_PAGE, page_size=5)).items
+
+
+async def test_linking_an_id_offers_its_page_to_the_account(
+    creators: CreatorService, migrated_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    page = await _new_person(creators, "Redstoner", CHANNEL, DISCORD)
+    async with migrated_session_factory.begin() as session:
+        owner = Account()
+        session.add(owner)
+        await session.flush()
+        own_page = (await creator_of(session, owner.id)).public_id
+        owner_id = owner.id
+        accounts = PostgresAccountRepository(lambda: session, "pepper")
+        assert await accounts.link_browser_identity(owner_id, IdentityProvider.DISCORD, "123456789012345678")
+
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="pepper")
+    as_owner = creator_service(factory, owner_id)
+    assert await as_owner.resolve(page) == page, "linking alone gives only the ID"
+    (offer,) = await as_owner.merge_offers()
+    await as_owner.answer_merge(offer.suggestion.id, same_person=True)
+    assert await as_owner.resolve(page) == own_page
+    profile = await as_owner.get_public_profile(own_page)
+    assert profile is not None
+    assert Platform.YOUTUBE in {handle.platform for handle in profile.handles}
