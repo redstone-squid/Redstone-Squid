@@ -221,27 +221,8 @@ class CreditedNameOwnership:
 
 
 @dataclass(frozen=True, slots=True)
-class CreditPreview:
-    """The creator credit a link is about to affect."""
-
-    name: str
-    build_count: int
-    held_by_public_account_id: UUID | None = None
-    """Public ID of the current holder, or None if the name is unclaimed.
-
-    Linking claims an unclaimed name. If another creator holds it, linking opens
-    a staff claim without moving the credit. Ownership is rechecked at commit.
-    """
-
-    @property
-    def is_contested(self) -> bool:
-        """Whether another creator already holds this name."""
-        return self.held_by_public_account_id is not None
-
-
-@dataclass(frozen=True, slots=True)
 class LinkPreview:
-    """The Java identity and creator credit associated with a verification code.
+    """The Java identity a verification code would link, and the builds that come with it.
 
     The preview contains no caller identity; `conflict_with` checks it against the
     account receiving the link.
@@ -249,8 +230,8 @@ class LinkPreview:
 
     java_uuid: UUID
     username: str
-    credit: CreditPreview | None = None
-    """`None` when no build credits this name yet, so there is nothing to move."""
+    credited_builds: int = 0
+    """Published builds crediting this player by UUID without a reviewed owner. Linking attributes them."""
 
     java_uuid_held_elsewhere: bool = False
 

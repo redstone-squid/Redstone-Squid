@@ -60,6 +60,7 @@ from squid.core.accounts.models import (
 from squid.core.accounts.models import VerificationAttempt as VerificationAttemptModel
 from squid.core.accounts.models import VerificationCode as VerificationCodeModel
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.credits import CreditKind
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.edits.domain import Revision
@@ -1043,8 +1044,8 @@ class PostgresAccountRepository:
         """Hold a valid code and return its token, deadline, and current link preview.
 
         Return None for an unknown, expired, spent, or already reserved code. The hold
-        stores no caller identity. Creator-credit ownership and the code's own expiry
-        are rechecked at redemption; neither is frozen by the reservation.
+        stores no caller identity and does not extend the code's own expiry, which is
+        checked again at redemption.
         """
         timestamp = Instant.now()
         session = self._active_session()
@@ -1080,9 +1081,21 @@ class PostgresAccountRepository:
                 AccountIdentity.subject == java_subject,
             )
         )
+        credited_builds = await session.scalar(
+            select(func.count(func.distinct(BuildCredit.build_id)))
+            .join(Build, Build.id == BuildCredit.build_id)
+            .where(
+                BuildCredit.kind == CreditKind.MINECRAFT_JAVA,
+                BuildCredit.subject == java_subject,
+                BuildCredit.account_id.is_(None),
+                BuildCredit.account_source == "automatic",
+                Build.submission_status == BuildStatus.APPROVED,
+            )
+        )
         return LinkPreview(
             java_uuid=row.minecraft_uuid,
             username=row.username,
+            credited_builds=credited_builds or 0,
             java_uuid_held_elsewhere=held_elsewhere is not None,
         )
 
@@ -1181,11 +1194,8 @@ class PostgresAccountRepository:
 
         The account must already exist. A supplied reservation_token must still match
         the live hold. Identity conflicts leave the code unconsumed. A successful link
-        records consent and reconciles creator credit without taking a held alias from
-        another account.
-
-        Creator-credit ownership is checked again under locks because it may have
-        changed since a reservation preview was shown.
+        records consent. Credits naming the player's UUID then belong to the account,
+        unless staff gave them to someone else.
         """
         session = self._active_session()
         verification_code = await session.scalar(
@@ -1225,7 +1235,7 @@ class PostgresAccountRepository:
                 conflicting_java_uuid=verification_code.minecraft_uuid,
             )
 
-        # Save the verified identity and consent receipt, then reconcile its creator credit.
+        # Save the verified identity and consent receipt.
         previous_name = None
         if existing_java is None:
             session.add(
@@ -1266,11 +1276,7 @@ class PostgresAccountRepository:
         java_uuid: uuid.UUID,
         username: str,
     ) -> IdentityRefresh:
-        """Record a freshly observed Java name and reconcile the creator credit that follows it.
-
-        Runs the same reconciliation the link path does, so a rename is handled identically
-        whether it is noticed during linking or by an explicit refresh.
-        """
+        """Record a freshly observed Java name. Credits keep the names their builds were published with."""
         session = self._active_session()
         account = await session.get(Account, account_id, with_for_update=True)
         if account is None:

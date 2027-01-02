@@ -526,13 +526,12 @@ class AccountService:
     async def link_minecraft_account(
         self, code: str, *, consent: PrivacyNoticeReceipt, reservation_token: str | None = None
     ) -> IdentityRefresh:
-        """Link a verified Java identity to the caller's account and reconcile its creator credit.
+        """Link a verified Java identity, and the credits naming its UUID, to the caller's account.
 
         The account must exist, and the consent must name the current privacy notice. Wrong
         codes count toward the caller's lockout, with or without a reservation token.
 
-        The result includes retained aliases and any contested name sent for staff
-        review. Conflicting Java links are rejected without consuming the code.
+        Conflicting Java links are rejected without consuming the code.
         """
         if consent.version != PRIVACY_NOTICE_VERSION:
             raise StaleConsentNoticeError(offered=consent.version, current=PRIVACY_NOTICE_VERSION)
@@ -568,7 +567,7 @@ class AccountService:
         if result.refresh is None:
             # The repository sets `refresh` on every path that consumed a code, so this is a broken
             # adapter rather than a reachable state.
-            message = "A consumed verification code produced no identity reconciliation."
+            message = "A consumed verification code produced no identity."
             raise InvalidStateError(message)
         return result.refresh
 
@@ -639,7 +638,7 @@ class AccountService:
             return await uow.accounts.credit_owners(build_id)
 
     async def refresh_java_identity(self, account_id: int, *, java_uuid: UUID | None = None) -> IdentityRefresh:
-        """Fetch a linked Java identity's current name from Mojang and reconcile its credit.
+        """Update a linked Java identity's name from Mojang.
 
         An explicit java_uuid selects that identity. Otherwise choose the most recently
         verified Java identity, breaking ties by persistence order.

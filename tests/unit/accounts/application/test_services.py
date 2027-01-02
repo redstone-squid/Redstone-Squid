@@ -11,7 +11,6 @@ from squid.core.accounts.domain import (
     MERGE_TICKET_TTL_SECONDS,
     PRIVACY_NOTICE_VERSION,
     AccountMerge,
-    CreditPreview,
     CreditRetention,
     IdentityProvider,
     IdentityRefresh,
@@ -80,17 +79,14 @@ async def test_a_bad_code_fails_at_reservation_before_any_prompt() -> None:
 
 async def test_reserving_returns_the_preview_the_prompt_needs() -> None:
     repository = FakeAccountRepository()
-    credit = CreditPreview(name="Player", build_count=12)
-    repository.reservable["good"] = _preview(credit=credit)
+    repository.reservable["good"] = _preview(credited_builds=12)
 
     reservation = await InMemoryAccountService(repository, actor=UserActor(discord_user_id=123)).reserve_minecraft_link(
         "good"
     )
 
     assert reservation.preview.username == "Player"
-    assert reservation.preview.credit == credit
-    assert reservation.preview.credit is not None
-    assert not reservation.preview.credit.is_contested
+    assert reservation.preview.credited_builds == 12
     assert reservation.token
 
 

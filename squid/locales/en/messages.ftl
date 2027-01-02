@@ -2398,7 +2398,7 @@ connection-ready = Ready
 
 consent-agree-and-link = Link Minecraft account
 
-consent-agreement-details = Linking stores your Discord user ID, Minecraft UUID and current Minecraft username so builds credited to that name can be associated with your account.
+consent-agreement-details = Linking stores your Discord user ID, Minecraft UUID and current Minecraft username so builds credited to that player can be associated with your account.
 
 consent-build-credit = Build credit
 
@@ -2406,17 +2406,15 @@ consent-cancel = Cancel
 
 consent-consent-recorded = Privacy notice version
 
-consent-credit-attribution = **{ $name }** ({ $builds }) becomes attributed to your account.
-
 consent-discord-account = Discord account
-
-consent-existing-credit-warning = **{ $name }** ({ $builds }) is already credited to another creator, so agreeing moves nothing and opens a claim for staff to review.
 
 consent-link-to-your-discord-account = Link { $username } to your Discord account
 
+consent-linked-credits = { $builds } credited to **{ $username }** will be credited to your account.
+
 consent-minecraft-account = Minecraft account
 
-consent-no-credits-notice = No build credits **{ $username }** yet, so nothing is reattributed.
+consent-no-linked-credits = No published builds are credited to **{ $username }**'s Minecraft account. You can claim builds that only mention a name after linking.
 
 consent-notice-versioning = Notice { $version }, timed at the moment you agree.
 

@@ -82,7 +82,7 @@ class LinkConfirmation(Screen[PrivacyNoticeReceipt]):
             title=md_tr(t"consent-link-to-your-discord-account = Link {username} to your Discord account"),
             summary=tr(
                 t"consent-agreement-details = Linking stores your Discord user ID, Minecraft UUID and current "
-                t"Minecraft username so builds credited to that name can be associated with your account."
+                t"Minecraft username so builds credited to that player can be associated with your account."
             ),
             fields=(
                 ui.field(
@@ -150,21 +150,14 @@ class LinkConfirmation(Screen[PrivacyNoticeReceipt]):
 
 
 def _link_credit_value(preview: LinkPreview) -> ui.TextLike:
-    credit = preview.credit
-    if credit is None:
-        username = preview.username
+    username = preview.username
+    if not preview.credited_builds:
         return md_tr(
-            t"consent-no-credits-notice = No build credits **{username}** yet, so nothing is reattributed.",
+            t"consent-no-linked-credits = No published builds are credited to **{username}**'s Minecraft account. "
+            t"You can claim builds that only mention a name after linking.",
         )
-    builds = build_count(credit.build_count)
-    if credit.is_contested:
-        name = credit.name
-        return md_tr(
-            t"consent-existing-credit-warning = **{name}** ({builds}) is already credited to "
-            t"another creator, so agreeing moves nothing and opens a claim for staff to review.",
-        )
-    name = credit.name
-    return md_tr(t"consent-credit-attribution = **{name}** ({builds}) becomes attributed to your account.")
+    builds = build_count(preview.credited_builds)
+    return md_tr(t"consent-linked-credits = {builds} credited to **{username}** will be credited to your account.")
 
 
 async def request_link_confirmation(

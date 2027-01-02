@@ -1,8 +1,4 @@
-"""Java identity refresh and linking share creator-name reconciliation.
-
-The cases cover unchanged names, new or unclaimed aliases, retained earlier credits, and
-contested aliases that require a staff decision before ownership can move.
-"""
+"""Refreshing a Java identity stores its new name without adding it to the credited names."""
 
 from collections.abc import AsyncGenerator
 from functools import partial
