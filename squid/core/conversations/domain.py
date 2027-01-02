@@ -9,7 +9,7 @@ from whenever import Instant
 
 from squid.core.builds.history import HistoryActor
 from squid.core.conversations.reasons import ReasonChoice
-from squid.core.submissions.application.reviews import SubmissionChange
+from squid.core.submissions.domain.changes import SubmissionChange
 from squid.core.voting.domain import VoteChoice
 
 

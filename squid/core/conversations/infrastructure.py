@@ -59,7 +59,8 @@ from squid.core.conversations.reasons import ReasonChoice
 from squid.core.errors import NotFoundError
 from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.permissions.models import PermissionGrant, PermissionRoleAssignment
-from squid.core.submissions.application.reviews import SubmissionChange, SubmissionStatus
+from squid.core.submissions.application.reviews import SubmissionStatus
+from squid.core.submissions.domain.changes import SubmissionChange
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.voting.domain import VoteStatus
 from squid.core.voting.models import BuildVoteSession, Vote, VoteSession, VoteSessionOption

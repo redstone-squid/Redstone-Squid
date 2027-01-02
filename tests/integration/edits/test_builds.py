@@ -99,9 +99,10 @@ from squid.core.submissions.application.build_drafts import BuildDraftEditor
 from squid.core.submissions.application.build_splits import BuildSplits, SplitFile
 from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.drafts import SubmissionDraftService
-from squid.core.submissions.application.reviews import ReviewReason, ReviewView, SubmissionChange
+from squid.core.submissions.application.reviews import ReviewReason, ReviewView
 from squid.core.submissions.domain import DraftChange, DraftChangeKey, DraftStatus, FieldOperation, FieldOperationKind
 from squid.core.submissions.domain.build_edit import EditFileSelection, SchematicLaunchChange
+from squid.core.submissions.domain.changes import SubmissionChange
 from squid.core.submissions.domain.finalization import (
     SchematicRightsPolicy,
     SubmissionSchematicLicense,

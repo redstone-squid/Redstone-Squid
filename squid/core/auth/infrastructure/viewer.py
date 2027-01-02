@@ -34,13 +34,13 @@ from squid.core.submissions.application.reviews import (
     ReviewedSubmission,
     ReviewReason,
     ReviewView,
-    SubmissionChange,
     SubmissionDetail,
     SubmissionListFilters,
     SubmissionStatus,
     SubmissionSummary,
     reviewed_submission,
 )
+from squid.core.submissions.domain.changes import SubmissionChange
 from squid.core.submissions.domain.drafts import DraftStatus
 from squid.core.submissions.infrastructure.reviews import SOURCE_DELETED
 from squid.core.submissions.models.entities import SubmissionDraft

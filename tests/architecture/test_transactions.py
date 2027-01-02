@@ -87,11 +87,11 @@ CROSS_PACKAGE_TRANSACTIONS = {
         "builds.application.edits.BuildReviewUnitOfWork",
         ("builds", "conversations", "reports", "voting"),
     ): "A build status decision writes to the build's conversation and closes any active vote or, for a take-down, reports.",
-    ("builds.application.moderation.ModerationUnitOfWork", ("builds", "conversations")): (
-        "Merging a duplicate rejects it and tells its conversation which build was kept."
+    ("builds.application.moderation.ModerationUnitOfWork", ("builds", "conversations", "media")): (
+        "Merging a duplicate rejects it, tells its conversation which build was kept. Cleanup saves attach original files."
     ),
-    ("builds.application.services.BuildServiceUnitOfWork", ("builds", "conversations")): (
-        "A vote's decision changes the build's status and records it in the build's conversation."
+    ("builds.application.ports.BuildUnitOfWork", ("builds", "conversations")): (
+        "Edits and decisions on a build under review are recorded in its conversation."
     ),
     (
         "builds.application.queries.BuildQueryUnitOfWork",
@@ -147,23 +147,26 @@ CROSS_PACKAGE_TRANSACTIONS = {
     ): "Rebasing a draft locks the build it edits, and submitting it may revise an edit sent back for changes.",
     (
         "submissions.application.commit.SubmissionCommitUnitOfWork",
-        ("builds", "submissions"),
+        ("builds", "conversations", "submissions"),
     ): "Approval saves the build and finishes the draft.",
     (
         "submissions.application.decisions.ReviewUnitOfWork",
         ("builds", "conversations", "submissions", "voting"),
     ): "A direct decision or withdrawal updates the submission, build, vote and conversation together.",
-    ("submissions.application.intake.AttachmentIntakeUnitOfWork", ("builds", "media", "submissions")): (
+    (
+        "submissions.application.intake.AttachmentIntakeUnitOfWork",
+        ("builds", "conversations", "media", "submissions"),
+    ): (
         "Discarding a supplied file removes its media reference and resolves the intake requirement together. "
-        "Builds come with the draft schematic transaction it extends."
+        "Builds and conversations come with the draft schematic transaction it extends."
     ),
-    ("submissions.application.schematics.DraftSchematicUnitOfWork", ("builds", "submissions")): (
-        "The duplicate check only reads the titles of matching builds."
+    ("submissions.application.schematics.DraftSchematicUnitOfWork", ("builds", "conversations", "submissions")): (
+        "The duplicate check only reads the titles of matching builds. Conversations come with the build transaction."
     ),
     (
         "submissions.application.recalculation.RevisionUnitOfWork",
-        ("builds", "submissions"),
-    ): "Accepting a proposal saves the build with it.",
+        ("builds", "conversations", "submissions"),
+    ): "Accepting a proposal saves the build and records the edit in its conversation.",
     (
         "tags.application.edits.TagAliasUnitOfWork",
         ("builds", "tags"),
