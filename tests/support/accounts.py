@@ -17,29 +17,19 @@ from squid.core.accounts.application.ports import ClaimReview, VerificationLinkR
 from squid.core.accounts.domain import (
     AccountMerge,
     ClaimStatus,
-    CreatorProfileRecord,
-    CreditedNameCount,
-    CreditedNameOwnership,
     CreditRetention,
     IdentityProvider,
     IdentityRefresh,
     LinkPreview,
     LinkReservation,
     PrivacyNoticeReceipt,
-    ProfileUpdate,
-    fold_creator_name,
 )
 from squid.core.accounts.errors import AccountIdentityNotFoundError, AccountNotFoundError, LastIdentityError
-from squid.core.accounts.models import (
-    Account,
-    AccountIdentity,
-    AliasClaim,
-    CataloguePreference,
-    Creator,
-    CreditedNameEntry,
-    MergeTicket,
-)
+from squid.core.accounts.models import Account, AccountIdentity, AliasClaim, CataloguePreference, MergeTicket
 from squid.core.actors import Actor
+from squid.core.creators.domain.names import CreditedNameCount, CreditedNameOwnership, fold_creator_name
+from squid.core.creators.domain.profiles import CreatorProfileRecord, ProfileUpdate
+from squid.core.creators.models import Creator, CreditedNameEntry
 from squid.core.pagination import Page, PageSelector, offset_page
 from tests.support.acting import FollowsOpener
 from tests.support.database import TEST_WORKER

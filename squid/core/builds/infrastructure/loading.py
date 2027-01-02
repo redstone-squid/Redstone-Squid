@@ -11,8 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, raiseload, selectinload
 
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.accounts.infrastructure.attribution import credit_creators
-from squid.core.accounts.models import AccountIdentity, Creator
+from squid.core.accounts.models import AccountIdentity
 from squid.core.builds.domain import BuildStatus, Credit
 from squid.core.builds.domain.compatibility import VersionCompatibility, VersionResultStatus
 from squid.core.builds.domain.credits import CreditRole, read_creditee
@@ -28,6 +27,8 @@ from squid.core.builds.models import (
     BuildVersionReport,
     FlyingMachine,
 )
+from squid.core.creators.infrastructure.attribution import credit_creators
+from squid.core.creators.models import Creator
 from squid.core.errors import DataIntegrityError
 from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.media.domain.models import VIDEO_CONTENT_TYPES

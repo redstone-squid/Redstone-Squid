@@ -8,13 +8,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.api.security import UNBOUNDED, Caller
 from squid.api.v1.accounts import router
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.models import Account, Creator
+from squid.core.accounts.models import Account
 from squid.core.builds.application.queries import BuildListSort
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Door
 from squid.core.collections.listing_filters import BuildsFilter
 from squid.core.collections.saved_filters import SavedFilterService
+from squid.core.creators.models import Creator
 from squid.core.pagination import FIRST_PAGE
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER

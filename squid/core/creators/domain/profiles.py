@@ -15,6 +15,7 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.accounts.domain.models import IdentityDetails, IdentityProvider
+from squid.core.creators.domain.names import CreditedNameCount
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
 from squid.core.sentinel import UNSET
@@ -234,14 +235,6 @@ class ProfileUpdate:
         return profile
 
 
-@dataclass(frozen=True, slots=True)
-class CreditedNameCount:
-    """A creator name held by an account, with how many builds carry it."""
-
-    name: str
-    build_count: int = 0
-
-
 # Minecraft names come before Discord ones because builds are credited by them.
 _NAMING_PROVIDERS: Final = (IdentityProvider.JAVA, IdentityProvider.BEDROCK, IdentityProvider.DISCORD)
 
@@ -368,4 +361,5 @@ def avatar_url_for(identity: AccountIdentity) -> str | None:
 
 
 if TYPE_CHECKING:
-    from squid.core.accounts.models import AccountIdentity, Creator
+    from squid.core.accounts.models import AccountIdentity
+    from squid.core.creators.models import Creator

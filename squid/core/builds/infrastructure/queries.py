@@ -25,8 +25,6 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager, joinedload, load_only
 
-from squid.core.accounts.infrastructure.attribution import attributed_credits, creator_public_ids
-from squid.core.accounts.models import Creator, CreditedNameEntry
 from squid.core.builds.application.durations import TICKS_PER_SECOND
 from squid.core.builds.application.queries import (
     COLLABORATORS_SHOWN,
@@ -93,6 +91,8 @@ from squid.core.builds.models import (
     FlyingMachine,
     FlyingMachineMode,
 )
+from squid.core.creators.infrastructure.attribution import attributed_credits, creator_public_ids
+from squid.core.creators.models import Creator, CreditedNameEntry
 from squid.core.errors import DataIntegrityError
 from squid.core.filters import SetMatchMode
 from squid.core.messages.models import Message

@@ -26,14 +26,11 @@ from squid.core.accounts.application.edits import (
     AccountEditorSnapshot,
     ProfileValues,
 )
-from squid.core.accounts.domain import (
-    IdentityProvider,
-    LinkPreview,
-    PrivacyNoticeReceipt,
-    ProfileUpdate,
-)
-from squid.core.accounts.models import Account, AccountIdentity, Creator
+from squid.core.accounts.domain import IdentityProvider, LinkPreview, PrivacyNoticeReceipt
+from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import Actor
+from squid.core.creators.domain.profiles import ProfileUpdate
+from squid.core.creators.models import Creator
 from squid.core.edits.domain import EditTarget, EditValues
 from squid_i18n import md_tr, timestamp_text
 from squid_ui.ext.discord import ActionEvent, ChoiceEvent, PressEvent, Request, ToggleEvent

@@ -19,7 +19,7 @@ from whenever import Instant, TimeDelta
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.accounts.models import Account, AccountIdentity, Creator
+from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor, WorkerActor
 from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.attachments.service import AttachmentService, Original
@@ -55,6 +55,7 @@ from squid.core.conversations.domain import (
 )
 from squid.core.conversations.errors import AwaitingStaffError
 from squid.core.conversations.reasons import ReasonChoice
+from squid.core.creators.models import Creator
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import (
     EditCommand,

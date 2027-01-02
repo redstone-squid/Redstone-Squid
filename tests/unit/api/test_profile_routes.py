@@ -35,11 +35,12 @@ from squid.core.accounts.domain import (
     LinkReservation,
     MergePreview,
     PrivacyNoticeReceipt,
-    ProfileUpdate,
 )
 from squid.core.accounts.errors import LastIdentityError
-from squid.core.accounts.models import Account, AccountIdentity, Creator, MergeTicket
+from squid.core.accounts.models import Account, AccountIdentity, MergeTicket
 from squid.core.actors import current_acting_context
+from squid.core.creators.domain.profiles import ProfileUpdate
+from squid.core.creators.models import Creator
 from squid.core.errors import AuthenticationError, AuthorizationError
 from squid.core.sentinel import UNSET
 from tests.support.account_edits import AccountEditRecorder

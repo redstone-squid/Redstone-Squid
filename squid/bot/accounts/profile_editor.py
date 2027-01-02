@@ -9,7 +9,7 @@ import squid_ui_widgets as widgets
 from squid.bot.accounts.profile_render import own_profile_fields
 from squid.bot.edit_history import history_actions
 from squid.bot.ui import tr
-from squid.core.accounts.domain import (
+from squid.core.creators.domain.profiles import (
     MAX_BIO_LENGTH,
     MAX_DISPLAY_NAME_LENGTH,
     MAX_LINK_LABEL_LENGTH,
@@ -19,7 +19,7 @@ from squid.core.accounts.domain import (
     ProfileLink,
     ProfileUpdate,
 )
-from squid.core.accounts.models import Creator
+from squid.core.creators.models import Creator
 from squid.core.errors import ValidationError
 from squid_i18n import md_tr
 from squid_ui.ext.discord import PressEvent, Request

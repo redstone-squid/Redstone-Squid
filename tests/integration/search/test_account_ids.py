@@ -10,8 +10,9 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, ClaimStatus, PrivacyNoticeReceipt
-from squid.core.accounts.models import AccountIdentity, CreditedNameEntry
+from squid.core.accounts.models import AccountIdentity
 from squid.core.builds.domain import BuildListFilters, BuildStatus
+from squid.core.creators.models import CreditedNameEntry
 from squid.core.persistence.base import Base
 from squid.core.search.application import SearchService
 from squid.core.search.domain import SearchRequest, SearchScope

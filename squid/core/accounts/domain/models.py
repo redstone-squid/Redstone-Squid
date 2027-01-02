@@ -15,7 +15,6 @@ creator ID becomes a redirect.
 """
 
 import re
-import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -23,8 +22,6 @@ from typing import TYPE_CHECKING, ClassVar
 from uuid import UUID
 
 from whenever import Instant
-
-from squid.core.builds.domain.credits import CreditRole
 
 _POSITIVE_DECIMAL = re.compile(r"[1-9][0-9]*")
 """ASCII decimal without a leading zero.
@@ -56,19 +53,6 @@ class MergePreview:
     alias_names: tuple[str, ...] = ()
     identity_count: int = 0
     build_count: int = 0
-
-
-def fold_creator_name(name: str) -> str:
-    """Return the normalized spelling used to compare creator names.
-
-    Normalize Unicode compatibility characters with NFKC, trim surrounding space,
-    then casefold. For example, `Straße` and `Strasse` both become `strasse`, and
-    full-width letters become their ordinary-width equivalents.
-
-    Store this result rather than recreating it with PostgreSQL lower(). Database
-    lowercasing depends on collation and does not implement the same comparison.
-    """
-    return unicodedata.normalize("NFKC", name).strip().casefold()
 
 
 class IdentityProvider(StrEnum):
@@ -171,39 +155,6 @@ class VerificationCode:
 def _identity_order(identity: AccountIdentity) -> tuple[bool, int, str]:
     # ORM identity columns may still be None before flush.
     return identity.id is not None, identity.id or 0, identity.subject  # pyright: ignore[reportUnnecessaryComparison]
-
-
-@dataclass(frozen=True, slots=True)
-class UnlinkedCredit:
-    """A published credit that no account owns yet, so anyone may claim it."""
-
-    credit_id: UUID
-    build_id: int
-    role: CreditRole
-
-
-@dataclass(frozen=True, slots=True)
-class CreditedNameOwner:
-    """A visible creator owning some of the credits under a name."""
-
-    account_id: UUID
-    name: str
-    avatar_url: str | None
-    build_count: int
-
-
-@dataclass(frozen=True, slots=True)
-class CreditedNameOwnership:
-    """Who the published credits under one creator name belong to."""
-
-    owners: tuple[CreditedNameOwner, ...]
-    """Visible owners, most builds first. Hidden profiles are left out."""
-    unlinked: tuple[UnlinkedCredit, ...]
-    """Credits without any owner, newest build first."""
-    unattributed_build_count: int
-    """Builds with a credit under the name that no visible owner holds, including hidden profiles' credits."""
-    pending_credit_ids: frozenset[UUID]
-    """Credits the viewer's own pending claims cover; empty for anonymous viewers."""
 
 
 @dataclass(frozen=True, slots=True)

@@ -6,15 +6,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from whenever import Instant
 
 from squid.core.accounts.application.edits import AccountEditorSnapshot
-from squid.core.accounts.domain import (
-    IdentityProvider,
-    IdentityRefresh,
-    LinkReservation,
-    ProfileLink,
-    ProfileUpdate,
-    avatar_url_for,
-)
-from squid.core.accounts.models import Account, AccountIdentity, Creator
+from squid.core.accounts.domain import IdentityProvider, IdentityRefresh, LinkReservation
+from squid.core.accounts.models import Account, AccountIdentity
+from squid.core.creators.domain.profiles import ProfileLink, ProfileUpdate, avatar_url_for
+from squid.core.creators.models import Creator
 from squid.core.sentinel import UNSET
 
 

@@ -16,20 +16,12 @@ from squid.core.accounts.application.ports import ClaimReview, ReviewedCredit, V
 from squid.core.accounts.domain import (
     AccountMerge,
     ClaimStatus,
-    CreatorProfileRecord,
-    CreditedNameCount,
-    CreditedNameOwner,
-    CreditedNameOwnership,
     CreditRetention,
     IdentityProvider,
     IdentityRefresh,
     LinkPreview,
     LinkReservation,
     PrivacyNoticeReceipt,
-    ProfileUpdate,
-    UnlinkedCredit,
-    avatar_url_for,
-    fold_creator_name,
 )
 from squid.core.accounts.errors import (
     AccountIdentityNotFoundError,
@@ -42,16 +34,12 @@ from squid.core.accounts.errors import (
 )
 from squid.core.accounts.infrastructure.account_deletion import delete_account
 from squid.core.accounts.infrastructure.account_merge import merge_accounts
-from squid.core.accounts.infrastructure.attribution import attributed_credits, creator_public_ids, credit_creators
-from squid.core.accounts.infrastructure.names import account_names, history_actors
 from squid.core.accounts.models import (
     Account,
     AccountIdentity,
     AliasClaim,
     CataloguePreference,
     ClaimedCredit,
-    Creator,
-    CreditedNameEntry,
     MergeTicket,
     ProfileClearAudit,
 )
@@ -61,6 +49,17 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import CreditKind
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build, BuildCredit
+from squid.core.creators.domain.names import (
+    CreditedNameCount,
+    CreditedNameOwner,
+    CreditedNameOwnership,
+    UnlinkedCredit,
+    fold_creator_name,
+)
+from squid.core.creators.domain.profiles import CreatorProfileRecord, ProfileUpdate, avatar_url_for
+from squid.core.creators.infrastructure.attribution import attributed_credits, creator_public_ids, credit_creators
+from squid.core.creators.infrastructure.names import account_names, history_actors
+from squid.core.creators.models import Creator, CreditedNameEntry
 from squid.core.edits.domain import Revision
 from squid.core.edits.revisions import flush_revision
 from squid.core.errors import ConflictError, ValidationError

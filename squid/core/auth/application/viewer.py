@@ -4,9 +4,9 @@ from dataclasses import dataclass, replace
 from typing import Protocol
 from uuid import UUID
 
-from squid.core.accounts.domain.profiles import CreatorViewer
 from squid.core.actors import Actor
 from squid.core.builds.models import Build
+from squid.core.creators.domain.profiles import CreatorViewer
 from squid.core.errors import NotFoundError
 from squid.core.notifications.domain import RECORD_SCOPE_PATTERN, SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import Page, PageSelector

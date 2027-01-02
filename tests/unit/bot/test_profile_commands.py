@@ -4,14 +4,11 @@ from dataclasses import replace
 from uuid import UUID
 
 from squid.bot.accounts.profile_render import own_profile_avatar, own_profile_fields, public_profile_fields
-from squid.core.accounts.domain import (
-    CreditedNameCount,
-    IdentityDetails,
-    IdentityProvider,
-    ProfileLink,
-    PublicCreatorProfile,
-)
-from squid.core.accounts.models import AccountIdentity, Creator
+from squid.core.accounts.domain import IdentityDetails, IdentityProvider
+from squid.core.accounts.models import AccountIdentity
+from squid.core.creators.domain.names import CreditedNameCount
+from squid.core.creators.domain.profiles import ProfileLink, PublicCreatorProfile
+from squid.core.creators.models import Creator
 from squid_ui.content.text import source_text
 
 JAVA_UUID = UUID("11111111-1111-1111-1111-111111111111")

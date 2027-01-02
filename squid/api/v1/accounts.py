@@ -74,20 +74,15 @@ from squid.core.accounts.application.edits import (
     VISIBILITY_EDIT,
     ProfileValues,
 )
-from squid.core.accounts.domain import (
-    AccountMerge,
-    CreditedNameCount,
-    CreditRetention,
-    MergePreview,
-    PrivacyNoticeReceipt,
-    PublicCreatorProfile,
-)
+from squid.core.accounts.domain import AccountMerge, CreditRetention, MergePreview, PrivacyNoticeReceipt
 from squid.core.accounts.errors import AccountIdentityNotFoundError, AccountNotFoundError
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import BuildListFilters
 from squid.core.catalogue.application import CreatorStats
 from squid.core.collections.saved_filters import SavedFilterCreate, SavedFilterDetail, SavedFilterUpdate
 from squid.core.collections.service import CollectionSummary
+from squid.core.creators.domain.names import CreditedNameCount
+from squid.core.creators.domain.profiles import PublicCreatorProfile
 from squid.core.edits.domain import EditCommand, EditTarget, EditValues, Revision
 from squid.core.errors import AuthenticationError
 from squid.core.exports import ExportFormat

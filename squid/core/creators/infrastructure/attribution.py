@@ -10,7 +10,7 @@ from collections.abc import Collection
 from sqlalchemy import UUID, Boolean, Integer, SmallInteger, Subquery, Text, column, func, select, union_all
 from sqlalchemy.sql.selectable import TableValuedAlias
 
-from squid.core.accounts.models import Creator
+from squid.core.creators.models import Creator
 
 
 def credit_creators(build_id: int | None = None) -> TableValuedAlias:

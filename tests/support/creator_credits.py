@@ -5,10 +5,11 @@ from collections.abc import Sequence
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from squid.core.accounts.domain import fold_creator_name
-from squid.core.accounts.models import Account, Creator, CreditedNameEntry
+from squid.core.accounts.models import Account
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import BuildCredit, OtherBuild
+from squid.core.creators.domain.names import fold_creator_name
+from squid.core.creators.models import Creator, CreditedNameEntry
 from tests.support.build_edits import build_edit_session
 
 

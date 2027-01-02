@@ -9,7 +9,6 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from squid.core.accounts.infrastructure.names import history_actors
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.catalogues import ExternalCatalogue
 from squid.core.builds.domain.version_spec import VersionSpec
@@ -27,6 +26,7 @@ from squid.core.builds.history import (
 )
 from squid.core.builds.history_models import BuildHistoryEntry, BuildHistorySnapshot
 from squid.core.builds.models import Build
+from squid.core.creators.infrastructure.names import history_actors
 from squid.core.pagination import FIRST_PAGE, MAX_PAGE_OFFSET, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.tags.domain import TagSemanticKind

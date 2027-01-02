@@ -9,18 +9,19 @@ from sqlalchemy import case, false, func, null, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
-from squid.core.accounts.domain import IdentityProvider, avatar_url_for
-from squid.core.accounts.domain.profiles import CreatorViewer
+from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.errors import AccountNotFoundError
-from squid.core.accounts.infrastructure.attribution import attributed_credits
-from squid.core.accounts.infrastructure.names import account_names
-from squid.core.accounts.models import Account, AccountIdentity, Creator
+from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.auth.application.viewer import SessionCounts, SessionUser, ViewerBallot
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.infrastructure.queries import PostgresBuildQueries
 from squid.core.builds.models import Build
 from squid.core.conversations.infrastructure import replied_submission
+from squid.core.creators.domain.profiles import CreatorViewer, avatar_url_for
+from squid.core.creators.infrastructure.attribution import attributed_credits
+from squid.core.creators.infrastructure.names import account_names
+from squid.core.creators.models import Creator
 from squid.core.notifications.domain import InboxVisibility, SubscriptionTarget
 from squid.core.notifications.infrastructure.repository import inbox_predicates
 from squid.core.notifications.models import InboxNotification, NotificationSubscription

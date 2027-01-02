@@ -10,10 +10,7 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from squid.core.accounts.domain.profiles import avatar_url_for
-from squid.core.accounts.infrastructure.attribution import creator_public_ids
-from squid.core.accounts.infrastructure.names import account_names
-from squid.core.accounts.models import Account, AccountIdentity, Creator
+from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.application.queries import BuildQueries, PublicBuildSummary
 from squid.core.builds.domain.models import BuildStatus
 from squid.core.builds.models import Build
@@ -29,6 +26,10 @@ from squid.core.collections.service import (
     CollectionTarget,
     CreatorTarget,
 )
+from squid.core.creators.domain.profiles import avatar_url_for
+from squid.core.creators.infrastructure.attribution import creator_public_ids
+from squid.core.creators.infrastructure.names import account_names
+from squid.core.creators.models import Creator
 from squid.core.errors import ConflictError, ErrorCode, NotFoundError
 from squid.core.i18n import tr
 from squid.core.pagination import Page, PageSelector

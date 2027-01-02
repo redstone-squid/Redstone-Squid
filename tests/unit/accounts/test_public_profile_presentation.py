@@ -5,14 +5,11 @@ from uuid import UUID
 
 from whenever import Instant
 
-from squid.core.accounts.domain import (
-    CreatorProfileRecord,
-    CreditedNameCount,
-    IdentityProvider,
-    ProfileLink,
-    PublicCreatorProfile,
-)
-from squid.core.accounts.models import AccountIdentity, Creator
+from squid.core.accounts.domain import IdentityProvider
+from squid.core.accounts.models import AccountIdentity
+from squid.core.creators.domain.names import CreditedNameCount
+from squid.core.creators.domain.profiles import CreatorProfileRecord, ProfileLink, PublicCreatorProfile
+from squid.core.creators.models import Creator
 
 PUBLIC_ID = UUID("11111111-1111-4111-8111-111111111111")
 JOINED = Instant.from_utc(2026, 1, 1)

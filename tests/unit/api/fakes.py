@@ -19,10 +19,9 @@ from litestar import Litestar
 from squid.api.app import create_api_app
 from squid.config import ApiProcessConfig
 from squid.core.accounts.application import AccountService
-from squid.core.accounts.domain.profiles import PublicCreatorProfile
 from squid.core.accounts.errors import MinecraftAccountNotFoundError
 from squid.core.accounts.infrastructure.export import AccountExports
-from squid.core.accounts.models import AccountIdentity, Creator, CreditedNameEntry
+from squid.core.accounts.models import AccountIdentity
 from squid.core.answer_cache import AnswerSharing
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.auth.application.web import WebSessionService
@@ -45,6 +44,8 @@ from squid.core.collections.favourites import FavouriteService
 from squid.core.collections.saved_filters import SavedFilterService
 from squid.core.collections.service import CollectionService
 from squid.core.conversations.application import Conversations
+from squid.core.creators.domain.profiles import PublicCreatorProfile
+from squid.core.creators.models import Creator, CreditedNameEntry
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditResult

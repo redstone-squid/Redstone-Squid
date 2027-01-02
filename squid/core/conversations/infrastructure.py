@@ -26,8 +26,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.accounts.infrastructure.attribution import credit_creators
-from squid.core.accounts.infrastructure.names import history_actors
 from squid.core.accounts.models import AccountIdentity
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import CreditRole
@@ -57,6 +55,8 @@ from squid.core.conversations.models import (
     ConversationThread,
 )
 from squid.core.conversations.reasons import ReasonChoice
+from squid.core.creators.infrastructure.attribution import credit_creators
+from squid.core.creators.infrastructure.names import history_actors
 from squid.core.errors import NotFoundError
 from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.permissions.models import PermissionGrant, PermissionRoleAssignment

@@ -13,13 +13,9 @@ from squid.api.openapi import ApplicationValueSchemaPlugin
 from squid.api.security import ANONYMOUS
 from squid.api.v1.accounts import PublicAccountDTO, get_public_account
 from squid.core.accounts.application import AccountService
-from squid.core.accounts.domain import (
-    CreditedNameCount,
-    IdentityDetails,
-    IdentityProvider,
-    ProfileLink,
-    PublicCreatorProfile,
-)
+from squid.core.accounts.domain import IdentityDetails, IdentityProvider
+from squid.core.creators.domain.names import CreditedNameCount
+from squid.core.creators.domain.profiles import ProfileLink, PublicCreatorProfile
 
 CREATOR_ID = UUID("11111111-1111-4111-8111-111111111111")
 CANONICAL_ID = UUID("22222222-2222-4222-8222-222222222222")

@@ -10,28 +10,19 @@ from whenever import Instant
 from squid.core.accounts.domain import (
     AccountMerge,
     ClaimStatus,
-    CreatorProfileRecord,
-    CreditedNameCount,
-    CreditedNameOwnership,
     CreditRetention,
     IdentityProvider,
     IdentityRefresh,
     LinkReservation,
     PrivacyNoticeReceipt,
-    ProfileUpdate,
 )
-from squid.core.accounts.models import (
-    Account,
-    AccountIdentity,
-    AliasClaim,
-    CataloguePreference,
-    Creator,
-    CreditedNameEntry,
-    MergeTicket,
-)
+from squid.core.accounts.models import Account, AccountIdentity, AliasClaim, CataloguePreference, MergeTicket
 from squid.core.builds.application.ports import BuildEditingUnitOfWork
 from squid.core.builds.history import HistoryActor
 from squid.core.catalogue.domain.titles import CatalogueName
+from squid.core.creators.domain.names import CreditedNameCount, CreditedNameOwnership
+from squid.core.creators.domain.profiles import CreatorProfileRecord, ProfileUpdate
+from squid.core.creators.models import Creator, CreditedNameEntry
 from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 

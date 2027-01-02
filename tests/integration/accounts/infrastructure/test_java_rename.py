@@ -15,8 +15,9 @@ from squid.core.accounts.domain import (
     IdentityProvider,
     PrivacyNoticeReceipt,
 )
-from squid.core.accounts.models import AccountIdentity, CreditedNameEntry
+from squid.core.accounts.models import AccountIdentity
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
+from squid.core.creators.models import CreditedNameEntry
 from squid.core.persistence.base import Base
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.database import TEST_WORKER

@@ -24,8 +24,6 @@ from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
-from squid.core.accounts.infrastructure.attribution import attributed_credits, creator_public_ids
-from squid.core.accounts.models import CreditedNameEntry
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_form import FixedDoor
 from squid.core.builds.domain.models import BuildKind
@@ -40,6 +38,8 @@ from squid.core.builds.models import (
     Extender,
 )
 from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
+from squid.core.creators.infrastructure.attribution import attributed_credits, creator_public_ids
+from squid.core.creators.models import CreditedNameEntry
 from squid.core.diagnostics.log_capture import work_lost
 from squid.core.errors import DataIntegrityError
 from squid.core.i18n import DEFAULT_LOCALE, SUPPORTED_LOCALES, localization_for

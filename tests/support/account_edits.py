@@ -4,8 +4,9 @@ from dataclasses import fields
 from typing import Protocol, override
 
 from squid.core.accounts.application.edits import UNLINK_EDIT, ProfileValues
-from squid.core.accounts.domain import ProfileUpdate
-from squid.core.accounts.models import AccountIdentity, Creator
+from squid.core.accounts.models import AccountIdentity
+from squid.core.creators.domain.profiles import ProfileUpdate
+from squid.core.creators.models import Creator
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditOutcome, EditReceipt, EditResult, EditValues, Revision
 from tests.support.acting import ActorBound

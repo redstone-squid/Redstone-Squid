@@ -15,7 +15,6 @@ from squid.api.links import relative_url_for
 from squid.api.security import Caller
 from squid.api.v1.schemas.builds import BuildDetail, BuildMedia, BuildSchematicOverview, BuildViewer
 from squid.api.v1.schemas.schematics import SchematicSummary
-from squid.core.accounts.domain.profiles import PublicCreatorProfile
 from squid.core.auth.application.viewer import SessionCounts, SessionUser
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.domain.models import BuildKind
@@ -24,6 +23,7 @@ from squid.core.catalogue.domain.baseline import ExpectedRestriction, baseline_s
 from squid.core.collections.saved_filters import SavedFilterDetail
 from squid.core.conversations.domain import ConversationTimeline
 from squid.core.conversations.reasons import REASONS, ReasonUse
+from squid.core.creators.domain.profiles import PublicCreatorProfile
 from squid.core.errors import NotFoundError
 from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.notifications.domain import RecordSubscriptionFilter, SubscriptionKind, SubscriptionTarget, TagPredicate

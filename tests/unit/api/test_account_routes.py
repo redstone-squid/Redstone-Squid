@@ -22,7 +22,8 @@ from squid.core.accounts.domain import (
     IdentityRefresh,
     PrivacyNoticeReceipt,
 )
-from squid.core.accounts.models import Account, AccountIdentity, Creator
+from squid.core.accounts.models import Account, AccountIdentity
+from squid.core.creators.models import Creator
 from squid.core.errors import AuthenticationError
 from tests.support.accounts import InMemoryAccountService
 

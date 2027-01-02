@@ -16,7 +16,6 @@ from squid.core.accounts.domain import (
     IdentityRefresh,
     LinkPreview,
     PrivacyNoticeReceipt,
-    ProfileUpdate,
     RecentAccountProof,
 )
 from squid.core.accounts.errors import (
@@ -30,11 +29,10 @@ from squid.core.accounts.errors import (
     StaleConsentNoticeError,
     VerificationAttemptsExhaustedError,
 )
-from squid.core.accounts.models import (
-    Account,
-    CreditedNameEntry,
-)
+from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
+from squid.core.creators.domain.profiles import ProfileUpdate
+from squid.core.creators.models import CreditedNameEntry
 from tests.support.accounts import NOW, FakeAccountRepository, InMemoryAccountService
 
 JAVA_UUID = UUID("11111111-1111-1111-1111-111111111111")

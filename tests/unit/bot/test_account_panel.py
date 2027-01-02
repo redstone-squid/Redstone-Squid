@@ -17,17 +17,17 @@ from squid.bot.accounts.workspace import AccountWorkspace
 from squid.bot.utils.permissions import Grants
 from squid.core.accounts.domain import (
     AccountMerge,
-    CreditedNameCount,
     IdentityProvider,
     IdentityRefresh,
     LinkPreview,
     LinkReservation,
     MergePreview,
     PrivacyNoticeReceipt,
-    PublicCreatorProfile,
 )
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import Actor, UserActor
+from squid.core.creators.domain.names import CreditedNameCount
+from squid.core.creators.domain.profiles import PublicCreatorProfile
 from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import ACCOUNT_IDENTITY_REFRESH_ANY
 from squid_reactivity import transaction

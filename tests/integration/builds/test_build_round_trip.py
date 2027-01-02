@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.domain import ClaimStatus, ProfileUpdate
+from squid.core.accounts.domain import ClaimStatus
 from squid.core.accounts.models import Account
 from squid.core.builds.application.queries import BuildListSort, ExpandableSummary
 from squid.core.builds.application.services import BuildService
@@ -52,6 +52,7 @@ from squid.core.builds.models import (
     FlyingMachine,
     OtherBuild,
 )
+from squid.core.creators.domain.profiles import ProfileUpdate
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.messages.domain import MessageRef, MessageSnapshot
 from squid.core.schematics.domain.flight import Flight, MovementMode

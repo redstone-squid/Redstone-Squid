@@ -9,13 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload, with_expression
 from whenever import Instant
 
-from squid.core.accounts.infrastructure.names import history_actors
 from squid.core.builds.domain.community import CommunityTag, TagUse
 from squid.core.builds.domain.models import BuildStatus
 from squid.core.builds.domain.tags import normalize_tag_name
 from squid.core.builds.history import BuildEditContext
 from squid.core.builds.infrastructure.edit_scope import build_edit_scope
 from squid.core.builds.models import Build
+from squid.core.creators.infrastructure.names import history_actors
 from squid.core.edits.domain import Revision
 from squid.core.edits.revisions import flush_revision
 from squid.core.errors import ConflictError, NotFoundError

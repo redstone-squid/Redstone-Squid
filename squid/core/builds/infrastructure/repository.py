@@ -23,8 +23,7 @@ from sqlalchemy.orm.attributes import flag_modified, set_committed_value
 from sqlalchemy.orm.exc import StaleDataError
 from whenever import Instant
 
-from squid.core.accounts.domain import fold_creator_name
-from squid.core.accounts.models import Account, Creator, CreditedNameEntry
+from squid.core.accounts.models import Account
 from squid.core.builds.application.queries import (
     BuildAccess,
 )
@@ -53,6 +52,8 @@ from squid.core.builds.models import (
     Entrance,
     FlyingMachine,
 )
+from squid.core.creators.domain.names import fold_creator_name
+from squid.core.creators.models import Creator, CreditedNameEntry
 from squid.core.errors import InvalidStateError, PersistenceError
 from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.messages.domain import MessageSnapshot, snowflake_timestamp_ms

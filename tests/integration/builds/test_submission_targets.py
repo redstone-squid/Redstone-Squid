@@ -13,7 +13,7 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider
-from squid.core.accounts.models import Account, AccountIdentity, Creator
+from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
 from squid.core.actors import WorkerActor
 from squid.core.builds.application import BuildService
@@ -29,6 +29,7 @@ from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.builds.models import Build
 from squid.core.cache import TtlCache
+from squid.core.creators.models import Creator
 from squid.core.errors import DataIntegrityError
 from squid.core.events.models import DomainEvent
 from squid.core.minecraft_auth.domain.models import MinecraftClientOrigin

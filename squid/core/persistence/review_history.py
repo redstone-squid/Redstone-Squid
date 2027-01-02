@@ -6,11 +6,12 @@ from typing import Any
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from squid.core.accounts.infrastructure.names import history_actors
-from squid.core.accounts.models import AliasClaim, CreditedNameEntry
+from squid.core.accounts.models import AliasClaim
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history_models import BuildHistoryEntry, BuildHistorySnapshot
 from squid.core.builds.models import Build, BuildVersionReport
+from squid.core.creators.infrastructure.names import history_actors
+from squid.core.creators.models import CreditedNameEntry
 from squid.core.errors import NotFoundError
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder

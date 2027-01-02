@@ -30,9 +30,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.accounts.infrastructure.attribution import attributed_credits, credit_creators
-from squid.core.accounts.infrastructure.names import account_names
-from squid.core.accounts.models import Account, AccountIdentity, AliasClaim, CreditedNameEntry
+from squid.core.accounts.models import Account, AccountIdentity, AliasClaim
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build
@@ -40,6 +38,9 @@ from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, St
 from squid.core.conversations.domain import EntryKind, EventKind, Subject
 from squid.core.conversations.infrastructure import PostgresConversations
 from squid.core.conversations.models import ConversationEntry
+from squid.core.creators.infrastructure.attribution import attributed_credits, credit_creators
+from squid.core.creators.infrastructure.names import account_names
+from squid.core.creators.models import CreditedNameEntry
 from squid.core.events.models import DomainEvent
 from squid.core.notifications.domain import (
     ALL_INBOX_ITEMS,

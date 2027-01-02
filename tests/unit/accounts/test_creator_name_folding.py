@@ -5,7 +5,7 @@
 
 import pytest
 
-from squid.core.accounts.domain import fold_creator_name
+from squid.core.creators.domain.names import fold_creator_name
 
 
 @pytest.mark.parametrize(

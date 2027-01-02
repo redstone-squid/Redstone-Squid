@@ -16,11 +16,11 @@ from sqlalchemy.sql.selectable import ScalarSelect
 from whenever import Instant
 
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.accounts.infrastructure.attribution import credit_creators
-from squid.core.accounts.infrastructure.names import account_names
 from squid.core.accounts.models import AccountIdentity
 from squid.core.builds.domain.credits import CreditRole
 from squid.core.builds.models import Build
+from squid.core.creators.infrastructure.attribution import credit_creators
+from squid.core.creators.infrastructure.names import account_names
 from squid.core.errors import DataIntegrityError
 from squid.core.messages.errors import MessageNotFoundError
 from squid.core.messages.models import Message

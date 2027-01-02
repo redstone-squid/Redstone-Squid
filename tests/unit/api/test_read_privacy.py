@@ -8,11 +8,9 @@ from litestar.testing import TestClient
 
 from squid.api.v1.schemas.votes import VoteSessionDetail
 from squid.core.accounts.application import AccountService
-from squid.core.accounts.domain import (
-    CreditedNameCount,
-    PublicCreatorProfile,
-)
-from squid.core.accounts.models import CreditedNameEntry
+from squid.core.creators.domain.names import CreditedNameCount
+from squid.core.creators.domain.profiles import PublicCreatorProfile
+from squid.core.creators.models import CreditedNameEntry
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
     PollScope,

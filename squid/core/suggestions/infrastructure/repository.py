@@ -27,13 +27,14 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from squid.core.accounts.domain import fold_creator_name
-from squid.core.accounts.infrastructure.attribution import attributed_credits, credit_creators
-from squid.core.accounts.infrastructure.names import account_names
-from squid.core.accounts.models import Account, AccountIdentity, Creator, CreditedNameEntry
+from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.catalogue.domain.titles import FormattedTitle
+from squid.core.creators.domain.names import fold_creator_name
+from squid.core.creators.infrastructure.attribution import attributed_credits, credit_creators
+from squid.core.creators.infrastructure.names import account_names
+from squid.core.creators.models import Creator, CreditedNameEntry
 from squid.core.records.infrastructure.reads import Record, RecordTitle
 from squid.core.search.domain.scope import SearchScope
 from squid.core.search.domain.text import close_distance

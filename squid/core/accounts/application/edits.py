@@ -7,10 +7,11 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 from squid.core.accounts.application.ports import AccountRepository, AccountUnitOfWork
-from squid.core.accounts.domain import ProfileLink, ProfileUpdate
 from squid.core.accounts.errors import AccountIdentityNotFoundError
-from squid.core.accounts.models import Account, Creator
+from squid.core.accounts.models import Account
 from squid.core.actors import Actor
+from squid.core.creators.domain.profiles import ProfileLink, ProfileUpdate
+from squid.core.creators.models import Creator
 from squid.core.edits.application import EditUnitOfWork
 from squid.core.edits.domain import EditCommand, EditValues, PreparedEdit, Revision
 from squid.core.edits.fields import Aggregate, FieldCommand

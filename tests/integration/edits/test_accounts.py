@@ -20,10 +20,11 @@ from squid.core.accounts.application.edits import (
     AccountUnlinkEdit,
     AccountVisibilityEdit,
 )
-from squid.core.accounts.domain import PrivacyNoticeReceipt, ProfileUpdate
+from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.accounts.errors import LastIdentityError
 from squid.core.accounts.models import AccountIdentity, ProfileClearAudit
 from squid.core.actors import UserActor
+from squid.core.creators.domain.profiles import ProfileUpdate
 from squid.core.edits.domain import EditCommand, EditResult, EditTarget, EditValues, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.application.services import PermissionService

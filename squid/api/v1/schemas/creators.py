@@ -7,8 +7,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from squid.core.accounts.application.ports import ClaimReview, ReviewedCredit
 from squid.core.accounts.domain import ClaimStatus, IdentityProvider
-from squid.core.accounts.models import AccountIdentity, AliasClaim, CreditedNameEntry
+from squid.core.accounts.models import AccountIdentity, AliasClaim
 from squid.core.builds.history import HistoryActor
+from squid.core.creators.models import CreditedNameEntry
 
 
 class CreditedNameDetail(BaseModel):

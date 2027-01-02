@@ -11,18 +11,13 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.application import AccountService
-from squid.core.accounts.domain import (
-    PRIVACY_NOTICE_VERSION,
-    IdentityProvider,
-    PrivacyNoticeReceipt,
-    ProfileLink,
-    ProfileUpdate,
-)
+from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider, PrivacyNoticeReceipt
 from squid.core.accounts.errors import AccountIdentityNotFoundError, LastIdentityError
 from squid.core.accounts.models import AccountIdentity as AccountIdentityModel
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
-from squid.core.accounts.models import Creator
 from squid.core.actors import UserActor
+from squid.core.creators.domain.profiles import ProfileLink, ProfileUpdate
+from squid.core.creators.models import Creator
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.creator_credits import publish_credits
 from tests.support.database import TEST_WORKER

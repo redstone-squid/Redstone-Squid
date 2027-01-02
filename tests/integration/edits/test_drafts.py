@@ -11,7 +11,7 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.accounts.models import Account, AccountIdentity, Creator
+from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.domain.credits import Credit, CreditKind, ProviderIdentity
 from squid.core.builds.form import (
@@ -20,6 +20,7 @@ from squid.core.builds.form import (
     CheckedInFormManifestRegistry,
     SubmissionOrigin,
 )
+from squid.core.creators.models import Creator
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import OperationReuseError, RevisionConflictError
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService

@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.models import Account, Creator
+from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.application import BuildService
 from squid.core.builds.application.issues import ReviewBatch, ReviewPatch
@@ -20,6 +20,7 @@ from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.builds.history_models import BuildHistoryEntry
 from squid.core.builds.models import Build, BuildCredit, Door, OtherBuild
 from squid.core.conversations.models import Conversation, ConversationEntry
+from squid.core.creators.models import Creator
 from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
 from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application import PermissionService

@@ -30,7 +30,6 @@ from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from squid.core.accounts.infrastructure.attribution import attributed_credits, creator_public_ids
 from squid.core.builds.domain import (
     FLIPPABLE_ORIENTATIONS,
     AttachmentKind,
@@ -56,6 +55,7 @@ from squid.core.builds.models import (
     FlyingMachine,
     FlyingMachineMode,
 )
+from squid.core.creators.infrastructure.attribution import attributed_credits, creator_public_ids
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.media.domain.models import IMAGE_CONTENT_TYPES, VIDEO_CONTENT_TYPES
 from squid.core.schematics.domain.flight import Flight

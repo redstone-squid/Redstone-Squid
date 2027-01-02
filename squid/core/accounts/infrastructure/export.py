@@ -7,10 +7,10 @@ from datetime import datetime
 from sqlalchemy import Select, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from squid.core.accounts.infrastructure.attribution import attributed_credits
 from squid.core.actors import Actor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
+from squid.core.creators.infrastructure.attribution import attributed_credits
 from squid.core.exports import Download, ExportFormat, ExportTable, encode_export
 from squid.core.persistence.unit_of_work import ExportSnapshots
 from squid.core.submissions.models.reviews import BuildSubmission

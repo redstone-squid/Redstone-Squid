@@ -17,15 +17,12 @@ from squid.core.accounts.domain import (
     PRIVACY_NOTICE_VERSION,
     AccountMerge,
     ClaimStatus,
-    CreditedNameCount,
-    CreditedNameOwnership,
     CreditRetention,
     IdentityProvider,
     IdentityRefresh,
     LinkReservation,
     MergePreview,
     PrivacyNoticeReceipt,
-    PublicCreatorProfile,
     RecentAccountProof,
 )
 from squid.core.accounts.domain.models import ClaimResolved
@@ -43,16 +40,11 @@ from squid.core.accounts.errors import (
     StaleConsentNoticeError,
     VerificationAttemptsExhaustedError,
 )
-from squid.core.accounts.models import (
-    Account,
-    AccountIdentity,
-    AliasClaim,
-    CataloguePreference,
-    Creator,
-    CreditedNameEntry,
-    MergeTicket,
-)
+from squid.core.accounts.models import Account, AccountIdentity, AliasClaim, CataloguePreference, MergeTicket
 from squid.core.actors import Actor
+from squid.core.creators.domain.names import CreditedNameCount, CreditedNameOwnership
+from squid.core.creators.domain.profiles import PublicCreatorProfile
+from squid.core.creators.models import Creator, CreditedNameEntry
 from squid.core.errors import ConflictError, InvalidStateError
 from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application import PermissionService

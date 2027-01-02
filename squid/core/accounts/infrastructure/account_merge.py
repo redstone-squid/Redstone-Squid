@@ -19,7 +19,7 @@ from squid.core.accounts.domain import AccountMerge, ClaimStatus
 from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.models import Account as AccountModel
 from squid.core.accounts.models import AliasClaim as CreatorAliasClaimModel
-from squid.core.accounts.models import Creator
+from squid.core.creators.models import Creator
 from squid.core.notifications.infrastructure.account_merge import merge_account_notifications
 from squid.core.permissions.infrastructure.account_merge import merge_permissions
 from squid.core.persistence.account_merge import AccountMergeContext, AccountReference, move_account_references

@@ -7,12 +7,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.domain.models import IdentityDetails
-from squid.core.accounts.domain.profiles import CreditedNameCount, account_name
-from squid.core.accounts.infrastructure.attribution import attributed_credits, credit_creators
-from squid.core.accounts.models import Account, AccountIdentity, Creator
+from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history import HistoryActor
 from squid.core.builds.models import Build
+from squid.core.creators.domain.names import CreditedNameCount
+from squid.core.creators.domain.profiles import account_name
+from squid.core.creators.infrastructure.attribution import attributed_credits, credit_creators
+from squid.core.creators.models import Creator
 
 
 async def account_names(

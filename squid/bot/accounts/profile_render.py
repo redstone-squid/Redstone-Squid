@@ -10,15 +10,11 @@ import squid_ui as ui
 from squid.bot.chrome import CHROME
 from squid.bot.ui import tr
 from squid.core.accounts.application.presentation import claimant_label
-from squid.core.accounts.domain import (
-    CreditedNameCount,
-    IdentityDetails,
-    IdentityProvider,
-    ProfileLink,
-    PublicCreatorProfile,
-    avatar_url_for,
-)
-from squid.core.accounts.models import AccountIdentity, AliasClaim, Creator
+from squid.core.accounts.domain import IdentityDetails, IdentityProvider
+from squid.core.accounts.models import AccountIdentity, AliasClaim
+from squid.core.creators.domain.names import CreditedNameCount
+from squid.core.creators.domain.profiles import ProfileLink, PublicCreatorProfile, avatar_url_for
+from squid.core.creators.models import Creator
 from squid_i18n import Text, md_tr, text_link
 from squid_ui.content.text import TextLike
 from squid_ui.content.text import mention as text_mention

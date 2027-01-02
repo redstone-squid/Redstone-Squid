@@ -17,12 +17,12 @@ from squid.bot.lookup import pick
 from squid.bot.routes import AppRequest
 from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 from squid.bot.ui import tr
-from squid.core.accounts.domain import CreditedNameCount
 from squid.core.accounts.models import AliasClaim
 from squid.core.actors import Actor
 from squid.core.auth.application.viewer import SessionCounts
 from squid.core.builds.domain.credits import CreditRole
 from squid.core.concurrency import task_group
+from squid.core.creators.domain.names import CreditedNameCount
 from squid.core.pagination import ChronologicalSort, Page, PageSelector
 from squid.core.submissions.application.reviews import (
     ACTIVE_SUBMISSIONS,

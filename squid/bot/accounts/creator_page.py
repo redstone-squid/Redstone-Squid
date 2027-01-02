@@ -13,8 +13,8 @@ from squid.bot.follows import follow_control
 from squid.bot.routes import AppContent, AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import card_node, tr, truncate_display_text
 from squid.core.accounts.application import AccountService
-from squid.core.accounts.domain import PublicCreatorProfile
-from squid.core.accounts.domain.models import CreditedNameOwner
+from squid.core.creators.domain.names import CreditedNameOwner
+from squid.core.creators.domain.profiles import PublicCreatorProfile
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.search.application.completion import render_value
 from squid_ui.ext.discord import ChoiceEvent, Everyone, PressEvent, ResponseSpec, Screen

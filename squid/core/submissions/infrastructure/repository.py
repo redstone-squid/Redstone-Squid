@@ -14,12 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
 from squid.core.accounts.domain import IdentityDetails, IdentityProvider
-from squid.core.accounts.domain.profiles import CreditedNameCount, account_name
-from squid.core.accounts.infrastructure.attribution import attributed_credits
-from squid.core.accounts.models import AccountIdentity, Creator
+from squid.core.accounts.models import AccountIdentity
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit, CreditKind, ProviderIdentity
 from squid.core.builds.models import Build, BuildSourceConfirmation, BuildSourceMessage
+from squid.core.creators.domain.names import CreditedNameCount
+from squid.core.creators.domain.profiles import account_name
+from squid.core.creators.infrastructure.attribution import attributed_credits
+from squid.core.creators.models import Creator
 from squid.core.edits.domain import OperationReuseError
 from squid.core.errors import JSONValue
 from squid.core.media.domain.jobs import MediaJobStatus

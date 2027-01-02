@@ -35,7 +35,6 @@ from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlalchemy.sql.selectable import LateralFromClause, ScalarSelect
 from whenever import Instant
 
-from squid.core.accounts.models import CreditedNameEntry
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
     DOOR_ORIENTATIONS,
@@ -57,6 +56,7 @@ from squid.core.builds.infrastructure.listing import (
     has_attachments,
 )
 from squid.core.builds.models import Build, BuildCredit
+from squid.core.creators.models import CreditedNameEntry
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.pagination import FIRST_PAGE, MAX_PAGE_OFFSET, PageAnchor, PageSelector
 from squid.core.persistence.paging import KeysetOrder

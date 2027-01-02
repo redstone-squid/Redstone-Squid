@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.models import Account, CreditedNameEntry
+from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import (
     AttachmentKind,
@@ -22,6 +22,7 @@ from squid.core.builds.domain import (
 from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.version_spec import EditionSpec, VersionSpec
 from squid.core.builds.models import BuildCredit, BuildLink, Door
+from squid.core.creators.models import CreditedNameEntry
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.i18n import localization_for
 from squid.core.pagination import PageSelector

@@ -11,13 +11,14 @@ from squid.core.accounts.domain import CreditRetention, IdentityProvider, Privac
 from squid.core.accounts.errors import AccountDeletionBlockedError, AccountNotFoundError
 from squid.core.accounts.infrastructure.account_deletion import delete_account
 from squid.core.accounts.infrastructure.repository import PostgresAccountRepository
-from squid.core.accounts.models import Account, AccountIdentity, Creator
+from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.auth.models.sessions import WebSession
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import CreditKind
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import BuildCredit, OtherBuild
+from squid.core.creators.models import Creator
 from squid.core.settings.models import DiscordLocalePreference
 from squid.core.submissions.domain import DraftStatus, FinalizationJobStatus
 from squid.core.submissions.models.entities import SubmissionDraft

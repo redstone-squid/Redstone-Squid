@@ -2,12 +2,8 @@
 
 import pytest
 
-from squid.core.accounts.domain import (
-    MAX_DISPLAY_NAME_LENGTH,
-    ProfileLink,
-    ProfileUpdate,
-)
-from squid.core.accounts.models import Creator
+from squid.core.creators.domain.profiles import MAX_DISPLAY_NAME_LENGTH, ProfileLink, ProfileUpdate
+from squid.core.creators.models import Creator
 from squid.core.errors import ValidationError
 
 
