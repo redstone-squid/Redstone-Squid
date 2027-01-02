@@ -31,7 +31,8 @@ not public until staff approve it.
 **`creator_handles`** holds what identifies a creator elsewhere without proof: platform, value, stable
 ID when known, and `public` or `staff` visibility. A linked sign-in identity is the verified handle, so
 it is not copied here. Platform and stable ID are unique together, so one Discord user cannot belong to
-two creators.
+two creators. With `SQUID_YOUTUBE_API_KEY` set, suggesting or approving a YouTube handle looks up the
+channel's ID and current handle.
 
 **`build_credits`** has `creator_id` and `proposed_creator_id`. A credit belongs to its explicit
 creator, then to whoever has its stable ID, then to nobody. The SQL function `credit_creators` is the
@@ -125,7 +126,8 @@ to the earlier release. The Minecraft plugin must be updated with it.
 - **Avoid a reindex.** Build documents index public IDs, which do not change. Backfilling credits must not
   fire the history and search triggers for every build.
 - **Create no creators in bulk.** Credits with an ID but no account keep grouping by that ID until someone
-  adds details.
+  adds details. The one exception is the designers whose accounts Flying Machine DB already publishes
+  (`scripts/fmdb_creators.py`).
 
 Every new foreign key needs an entry in the [account deletion](../account-deletion.md) and merge
 architecture tests, and handles and suggestions belong in the account download.

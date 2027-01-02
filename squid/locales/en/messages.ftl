@@ -2514,6 +2514,8 @@ creators-merge-alone = Suggest a merge on its own.
 
 creators-new-name-required = A new person needs a name.
 
+creators-no-channel = YouTube has no channel at { $handle }.
+
 creators-not-found = Creator not found.
 
 creators-not-found-title = Creator not found

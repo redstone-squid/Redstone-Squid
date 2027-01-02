@@ -1947,6 +1947,7 @@ person-handles-hint = 网址无需选择平台。
 person-handle-platform = 平台
 person-handle-link = 网址
 person-handle-value = 用户名、ID 或网址
+person-channel = 频道
 person-handle-example = 例如 youtube.com/@redstoner
 person-handle-add = 添加账户或链接
 person-handle-row = 账户 { $n }

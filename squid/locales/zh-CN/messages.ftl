@@ -3516,6 +3516,7 @@ creators-handle-username = 这不是该平台的有效用户名。
 creators-handle-uuid = 这不是 Minecraft UUID。
 creators-merge-alone = 合并建议需单独提交。
 creators-new-name-required = 新人物需要名字。
+creators-no-channel = YouTube 上没有频道使用 { $handle }。
 creators-not-found = 找不到作者。
 creators-not-found-title = 找不到作者
 creators-nothing-changes = 页面内容已是如此。

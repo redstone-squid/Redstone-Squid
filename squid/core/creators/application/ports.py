@@ -20,6 +20,24 @@ from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 
 
+@dataclass(frozen=True, slots=True)
+class FoundChannel:
+    """A YouTube channel, with its permanent ID and the handle it has now."""
+
+    handle: Handle
+    title: str
+
+
+class ChannelLookupError(Exception):
+    """YouTube did not answer, which says nothing about whether the channel exists."""
+
+
+class ChannelFinder(Protocol):
+    async def find(self, handle: Handle) -> FoundChannel | None:
+        """Return the channel a handle leads to, or None if there is none. Raises ChannelLookupError."""
+        ...
+
+
 class SuggestionList(StrEnum):
     """The lists of suggestions people can read."""
 

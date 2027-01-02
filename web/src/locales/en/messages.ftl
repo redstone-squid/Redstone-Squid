@@ -2033,6 +2033,7 @@ person-handles-hint = Web addresses need no platform.
 person-handle-platform = Platform
 person-handle-link = Web address
 person-handle-value = Username, ID or address
+person-channel = Channel
 person-handle-example = e.g. youtube.com/@redstoner
 person-handle-add = Add account or link
 person-handle-row = Account { $n }

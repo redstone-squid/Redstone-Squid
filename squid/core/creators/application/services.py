@@ -5,13 +5,22 @@ suggestion settled as it is filed, so the approved ones are the page's history. 
 claimed page edits it, through their account's profile.
 """
 
+import logging
+from collections.abc import Iterable, Mapping
 from contextlib import suppress
+from dataclasses import replace
 from uuid import UUID
 
 from whenever import Instant
 
 from squid.core.actors import Actor
-from squid.core.creators.application.ports import CreatorUnitOfWork, SuggestionList, SuggestionReview
+from squid.core.creators.application.ports import (
+    ChannelFinder,
+    ChannelLookupError,
+    CreatorUnitOfWork,
+    SuggestionList,
+    SuggestionReview,
+)
 from squid.core.creators.domain.handles import Handle
 from squid.core.creators.domain.names import CreditedNameCount, CreditedNameOwnership
 from squid.core.creators.domain.platforms import Platform
@@ -25,6 +34,7 @@ from squid.core.creators.domain.suggestions import (
 )
 from squid.core.creators.errors import (
     BothCreatorsClaimedError,
+    ChannelNotFoundError,
     ClaimedCreatorError,
     CreatorNotFoundError,
     CreditedNameNotFoundError,
@@ -55,13 +65,22 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
 
+logger = logging.getLogger(__name__)
+
 MAX_PENDING_SUGGESTIONS = 30
 """How many suggestions one member may have waiting, so that one person cannot fill the queue."""
 
 
 class CreatorService:
-    def __init__(self, *, uow_factory: UnitOfWorkFactory[CreatorUnitOfWork], actor: Actor) -> None:
+    def __init__(
+        self,
+        *,
+        uow_factory: UnitOfWorkFactory[CreatorUnitOfWork],
+        actor: Actor,
+        channels: ChannelFinder | None = None,
+    ) -> None:
         self._uow_factory = uow_factory
+        self._channels = channels
         self._actor = actor
         self._permissions = PermissionService(uow_factory=uow_factory)
 
@@ -201,8 +220,11 @@ class CreatorService:
         Raises:
             ClaimedCreatorError: Only the owner may change a claimed page's name and handles.
             HandleRemovedError: The person asked us not to keep one of the handles.
+            ChannelNotFoundError: YouTube has no channel at one of the handles.
         """
         account_id = self._actor.require_account_id()
+        found = await self._look_up(change.handles)
+        change = replace(change, handles=tuple(found.get(handle, handle) for handle in change.handles))
         async with (
             self._uow_factory() as uow,
             uow.builds.editing(actor=account_id, operation="edit", source="creator_suggestion"),
@@ -300,14 +322,30 @@ class CreatorService:
             OwnerAnswerPendingError: The owner of the claimed page in a merge still has time to answer.
             CreditOwnedError: A selected credit has an owner and the decision does not reassign it.
             HandleTakenError: Another creator has one of the handles.
+            ChannelNotFoundError: YouTube has no channel at one of the handles to keep.
         """
         account_id = self._actor.require_account_id()
+        channels: Mapping[Handle, Handle] = {}
+        if self._channels is not None and decision.handles:
+            # A submission files handles as typed, and YouTube may have failed when this one was suggested.
+            async with self._uow_factory() as uow:
+                await self._permissions.require(self._actor, ACCOUNT_CLAIM_APPROVE, uow=uow)
+                items = (await self._pending(uow, suggestion_id)).handles
+            channels = await self._look_up(
+                Handle.from_json(item) for index, item in enumerate(items) if index in decision.handles
+            )
         async with (
             self._uow_factory() as uow,
             uow.builds.editing(actor=account_id, operation="edit", source="creator_suggestion"),
         ):
             await self._permissions.require(self._actor, ACCOUNT_CLAIM_APPROVE, uow=uow)
             suggestion = await self._pending(uow, suggestion_id)
+            suggestion.handles = [
+                SuggestedHandle(
+                    **channels.get(handle := Handle.from_json(item), handle).to_json(), decision=item["decision"]
+                )
+                for item in suggestion.handles
+            ]
             await self._approve(uow, suggestion, decision, account_id)
             await uow.emit(SuggestionResolved(suggestion.id))
             (review,) = await uow.creators.review([suggestion], private=True)
@@ -414,6 +452,27 @@ class CreatorService:
                 raise CreatorNotFoundError(public_id)
             handle.is_public = public
             await uow.commit()
+
+    async def _look_up(self, handles: Iterable[Handle]) -> dict[Handle, Handle]:
+        """Find the channels whose ID or current handle is missing.
+
+        Leaves out those that cannot be looked up now. Ask before opening a transaction, because YouTube can be slow.
+        """
+        found: dict[Handle, Handle] = {}
+        if self._channels is None:
+            return found
+        for handle in handles:
+            if not handle.needs_lookup:
+                continue
+            try:
+                channel = await self._channels.find(handle)
+            except ChannelLookupError:
+                logger.warning("Kept a YouTube handle without looking up its channel", exc_info=True)
+                continue
+            if channel is None:
+                raise ChannelNotFoundError(handle.value)
+            found[handle] = channel.handle
+        return found
 
     async def _managed(self, uow: CreatorUnitOfWork, public_id: UUID) -> Creator:
         """A creator whose handles the caller controls."""

@@ -53,6 +53,15 @@ class BothCreatorsClaimedError(ConflictError):
     default_resource = "creator"
 
 
+class ChannelNotFoundError(ValidationError):
+    """YouTube has no such channel."""
+
+    default_resource = "creator"
+
+    def __init__(self, handle: str) -> None:
+        super().__init__(tr(t"creators-no-channel = YouTube has no channel at {handle}."))
+
+
 class HandleRemovedError(ValidationError):
     """The person asked us not to keep this handle."""
 

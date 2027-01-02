@@ -82,6 +82,7 @@ from squid.core.collections.saved_filters import SavedFilterService
 from squid.core.collections.service import CollectionService
 from squid.core.conversations.application import CaseForum, Conversations
 from squid.core.creators.application.services import CreatorService
+from squid.core.creators.infrastructure.youtube import YouTubeChannels
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.edits.application import EditExecutor
 from squid.core.events.application import DomainEventService
@@ -342,6 +343,15 @@ class Infrastructure:
         http = httpx.AsyncClient(timeout=10)
         self.resources.push_async_callback(http.aclose)
         return Turnstile(self.config.turnstile_secret.get_secret_value(), http)
+
+    @cached_property
+    def youtube_channels(self) -> YouTubeChannels | None:
+        key = self.config.youtube.api_key
+        if key is None:
+            return None
+        http = httpx.AsyncClient(timeout=10)
+        self.resources.push_async_callback(http.aclose)
+        return YouTubeChannels(key.get_secret_value(), http)
 
     @cached_property
     def discord_directory(self) -> DiscordRestDirectory | None:
@@ -768,7 +778,9 @@ class Services:
 
     @cached_property
     def creators(self) -> CreatorService:
-        return CreatorService(uow_factory=self.uow_factory, actor=self.context.effective)
+        return CreatorService(
+            uow_factory=self.uow_factory, actor=self.context.effective, channels=self.infra.youtube_channels
+        )
 
     @cached_property
     def minecraft_installations(self) -> InstallationCredentialService | None:

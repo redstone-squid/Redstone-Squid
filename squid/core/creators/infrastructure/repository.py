@@ -63,6 +63,10 @@ def handle_digests(pepper: str | None, handles: Iterable[Handle]) -> set[str]:
     }
 
 
+_provider = type_coerce(AccountIdentity.provider, Text)
+"""Compared as text because handles are on more platforms than people can sign in with."""
+
+
 class PostgresCreatorRepository:
     def __init__(self, active_session: Callable[[], AsyncSession], pepper: str | None) -> None:
         self._active_session = active_session
@@ -312,26 +316,27 @@ class PostgresCreatorRepository:
         if handle.stable_id is not None and creator.account_id is not None:
             linked = await session.scalar(
                 select(AccountIdentity.id).where(
-                    AccountIdentity.provider == handle.platform, AccountIdentity.subject == handle.stable_id
+                    _provider == handle.platform, AccountIdentity.subject == handle.stable_id
                 )
             )
             if linked is not None:
                 return
-        known = next(
-            (
-                row
-                for row in await self.handles(creator.id)
-                if row.platform == handle.platform
-                and row.key in {handle.key, Handle(handle.platform, handle.value).key}
-            ),
-            None,
-        )
+        matches = [
+            row
+            for row in await self.handles(creator.id)
+            if row.platform == handle.platform and row.key in {handle.key, Handle(handle.platform, handle.value).key}
+        ]
+        # A channel may be here twice, by its ID and by its handle.
+        known = next((row for row in matches if row.key == handle.key), matches[0] if matches else None)
+        for row in matches:
+            if row is not known:
+                await session.delete(row)
         if known is None:
             session.add(CreatorHandle.from_handle(creator.id, handle, is_public=is_public))
         else:
             known.is_public = is_public
             if handle.stable_id is not None:
-                known.stable_id, known.key = handle.stable_id, handle.key
+                known.value, known.stable_id, known.key = handle.value, handle.stable_id, handle.key
         await session.flush()
 
     async def remove_handles(self, creator: Creator, handle_ids: Collection[int], *, forget: bool) -> None:
@@ -374,7 +379,7 @@ class PostgresCreatorRepository:
             select(Creator)
             .join(AccountIdentity, AccountIdentity.account_id == Creator.account_id)
             .where(
-                AccountIdentity.provider == platform,
+                _provider == platform,
                 AccountIdentity.subject == stable_id,
                 AccountIdentity.is_public,
                 *listed,
@@ -402,15 +407,13 @@ class PostgresCreatorRepository:
                 by_key[handle.platform.value, key].append(handle)
         identity = AccountIdentity
         name = func.coalesce(identity.username, identity.display_name)
-        # Compared as text because handles are on more platforms than people can sign in with.
-        provider = type_coerce(identity.provider, Text)
         linked = (
-            select(Creator.id, provider, identity.subject, func.lower(name))
+            select(Creator.id, _provider, identity.subject, func.lower(name))
             .join(identity, identity.account_id == Creator.account_id)
             .where(
                 or_(
-                    tuple_(provider, identity.subject).in_(by_key),
-                    tuple_(provider, func.lower(name)).in_(by_key),
+                    tuple_(_provider, identity.subject).in_(by_key),
+                    tuple_(_provider, func.lower(name)).in_(by_key),
                 )
             )
             .order_by(identity.id)

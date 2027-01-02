@@ -120,6 +120,15 @@ class Handle:
         return self.value.casefold()
 
     @property
+    def needs_lookup(self) -> bool:
+        """Whether YouTube can add what is missing: the channel's ID, or the handle that people know it by."""
+        return (
+            self.platform is Platform.YOUTUBE
+            and not self.value.startswith("c/")
+            and (self.stable_id is None or not self.value.startswith("@"))
+        )
+
+    @property
     def url(self) -> str | None:
         match self.platform:
             case Platform.YOUTUBE:

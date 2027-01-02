@@ -139,6 +139,14 @@ class OpenAIConfig(_FrozenModel):
     _empty_api_key = field_validator("api_key", mode="before")(_empty_to_none)
 
 
+class YouTubeConfig(_FrozenModel):
+    """Access to the YouTube Data API, for finding the channel behind a handle."""
+
+    api_key: SecretStr | None = None
+
+    _empty_api_key = field_validator("api_key", mode="before")(_empty_to_none)
+
+
 class EmbeddingProviderConfig(_FrozenModel):
     """Environment-facing embedding provider configuration."""
 
@@ -935,6 +943,7 @@ class RuntimeConfig(_FrozenModel):
     oauth: OAuthConfig | None = None
     turnstile_secret: SecretStr | None = None
     upstream_http: UpstreamHttpConfig = UpstreamHttpConfig()
+    youtube: YouTubeConfig = YouTubeConfig()
     diagnostics: DiagnosticsConfig = DiagnosticsConfig()
 
 
@@ -1033,6 +1042,7 @@ class _ProcessSettings(_EnvironmentSettings):
     schematic: SchematicConfig = SchematicConfig()
     notification: NotificationConfig = NotificationConfig()
     upstream_http: UpstreamHttpConfig = UpstreamHttpConfig()
+    youtube: YouTubeConfig = YouTubeConfig()
     log: LogConfig = LogConfig()
     observability: ObservabilityConfig = ObservabilityConfig()
     diagnostics: DiagnosticsConfig = DiagnosticsConfig()
@@ -1077,6 +1087,7 @@ class _ProcessSettings(_EnvironmentSettings):
             notifications=self.notification,
             verification_code_pepper=self.verification.code_pepper,
             upstream_http=self.upstream_http,
+            youtube=self.youtube,
             diagnostics=self.diagnostics,
         )
 
@@ -1460,6 +1471,7 @@ __all__ = [
     "UpstreamHttpConfig",
     "WorkerConfig",
     "WorkerProcessConfig",
+    "YouTubeConfig",
     "default_render_cache_dir",
     "load_api_process_config",
     "load_application_config",

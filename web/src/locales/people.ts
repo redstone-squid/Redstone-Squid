@@ -23,7 +23,10 @@ export const platformOptions = () => [
 
 /** What a handle is called in a list: the owner's label, a site's address, or the username. */
 export function handleName({ platform, value, label }: PublicHandle): string {
-  return label ?? (platform === "website" ? value.replace(/^https:\/\/(?:www\.)?/, "") : value);
+  if (label != null) return label;
+  if (platform === "website") return value.replace(/^https:\/\/(?:www\.)?/, "");
+  // A channel ID means nothing to a reader. The link still leads to it.
+  return platform === "youtube" && value.startsWith("channel/") ? m.personChannel() : value;
 }
 
 /** The text of `HandleFields`. */
