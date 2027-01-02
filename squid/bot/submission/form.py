@@ -149,7 +149,9 @@ class BuildKindScreen(Screen[None, Any, RedstoneSquid]):
             return (ui.note(tr(t"submit-kind-opened = Draft created. Reopen it from the Builds tab of {account}.")),)
         return (
             ui.heading(tr(t"submit-kind-heading = What are you submitting?")),
-            ui.action_row(*(ui.action(BUILD_KINDS[kind], partial(self._choose, kind)) for kind in self.kinds)),
+            ui.actions(
+                *(ui.action(BUILD_KINDS[kind], partial(self._choose, kind)) for kind in self.kinds), overflow="wrap"
+            ),
         )
 
     async def _choose(self, kind: BuildKind, event: ui.PressEvent[AppRequest]) -> None:
