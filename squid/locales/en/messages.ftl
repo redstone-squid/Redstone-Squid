@@ -552,6 +552,8 @@ accounts-creator-name-claimed = A selected build credit already belongs to anoth
 
 accounts-creator-name-not-found = Creator name not found
 
+accounts-credit-confirm-reassign = Confirm the reassignment to move the credit to the claimant.
+
 accounts-deletion-blocked = Your account has submissions under review or votes still open.
 
 accounts-deletion-wait-for-review = Wait until those reviews and votes close, then delete your account.
@@ -575,8 +577,6 @@ accounts-domain-profiles-pronouns = Pronouns
 accounts-errors-account-already-linked = Account already linked
 
 accounts-errors-account-not-found = Account not found.
-
-accounts-errors-ask-staff-to-review-the-claim-if = Ask staff to review the claim if you believe you worked on the build.
 
 accounts-errors-claim-not-found = Claim not found
 

@@ -22,7 +22,6 @@ from squid.core.accounts.models import (
 )
 from squid.core.accounts.models import (
     AccountIdentity,
-    PublicAccountRedirect,
     VerificationCode,
 )
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
@@ -172,23 +171,3 @@ async def test_claim_request_and_approval_credits_the_claimant(
         assert credit is not None
         assert credit.account_id == account.id
         assert credit.account_source == "reviewed"
-
-
-async def test_public_creator_redirect_resolves_to_the_surviving_profile(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    account = await _create_discord_account(repository, 1)
-    assert account.id is not None
-    assert account.public_account_id is not None
-    retired_id = UUID("33333333-3333-3333-3333-333333333333")
-    await publish_credits(async_session_factory, ["Builder"], owner=account.id)
-    async with async_session_factory.begin() as session:
-        session.add(PublicAccountRedirect(retired_public_account_id=retired_id, target_account_id=account.id))
-
-    profile = await transact(repository, lambda uow: uow.accounts.get_creator_profile(retired_id))
-
-    assert profile is not None
-    assert profile.public_id == retired_id
-    assert profile.canonical_public_id == account.public_account_id
-    assert profile.aliases == ("Builder",)

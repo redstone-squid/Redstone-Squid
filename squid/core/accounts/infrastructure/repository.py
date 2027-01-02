@@ -16,7 +16,6 @@ from squid.core.accounts.application.ports import ClaimReview, ReviewedCredit, V
 from squid.core.accounts.domain import (
     AccountMerge,
     ClaimStatus,
-    CreatorProfile,
     CreatorProfileRecord,
     CreditedAlias,
     CreditedNameOwner,
@@ -737,25 +736,6 @@ class PostgresAccountRepository:
             .where(PublicAccountRedirect.retired_public_account_id == public_id, Account.deleted_at.is_(None))
         )
 
-    async def get_creator_profile(self, public_id: uuid.UUID) -> CreatorProfile | None:
-        """Return aliases for a public ID, including a permanent merge redirect."""
-        session = self._active_session()
-        account = await self._account_for_public_id(session, public_id)
-        if account is None:
-            return None
-        canonical_id = account.public_account_id
-        attributed = attributed_credits()
-        aliases = (
-            await session.scalars(
-                select(attributed.c.name)
-                .distinct()
-                .join(Build, Build.id == attributed.c.build_id)
-                .where(attributed.c.account_id == account.id, Build.submission_status == BuildStatus.APPROVED)
-                .order_by(attributed.c.name)
-            )
-        ).all()
-        return CreatorProfile(public_id=public_id, aliases=tuple(aliases), canonical_public_id=canonical_id)
-
     async def get_creator_profile_record(self, public_id: uuid.UUID) -> CreatorProfileRecord | None:
         """Load a creator's profile, identities, and credits, following merge redirects.
 
@@ -1006,7 +986,8 @@ class PostgresAccountRepository:
             for credit in credits:
                 owner = current[credit.id]
                 if owner is not None and owner != claim.account_id and not reassign:
-                    raise AliasAlreadyClaimedError(alias.name, holder_account_id=owner)
+                    holders = await self.staff_names_for([owner])
+                    raise AliasAlreadyClaimedError(alias.name, holder_account_id=owner, holder_name=holders.get(owner))
                 credit.account_id = claim.account_id
                 credit.account_source = "reviewed"
             claim.approved_credit_ids = sorted(map(str, ids))

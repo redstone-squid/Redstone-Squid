@@ -17,7 +17,6 @@ from squid.core.accounts.domain import (
     PRIVACY_NOTICE_VERSION,
     AccountMerge,
     ClaimStatus,
-    CreatorProfile,
     CreditedAlias,
     CreditedNameOwnership,
     CreditRetention,
@@ -33,7 +32,6 @@ from squid.core.accounts.domain.models import ClaimResolved
 from squid.core.accounts.errors import (
     AccountAlreadyLinkedError,
     AccountNotFoundError,
-    AliasAlreadyClaimedError,
     InvalidMergeCodeError,
     InvalidMergeProofError,
     InvalidVerificationCodeError,
@@ -441,11 +439,6 @@ class AccountService:
         async with self._uow_factory() as uow:
             return await uow.accounts.staff_names_for(account_ids)
 
-    async def get_creator_profile(self, public_id: UUID) -> CreatorProfile | None:
-        """Return a public creator profile, following permanent merge redirects."""
-        async with self._uow_factory() as uow:
-            return await uow.accounts.get_creator_profile(public_id)
-
     async def _guard_verification_attempts(self, attempted_by: tuple[IdentityProvider, str]) -> None:
         """Reject a code attempt while the external identity is locked out.
 
@@ -692,28 +685,9 @@ class AccountService:
             account = await uow.accounts.get(account_id)
             if account is None or account.id is None:  # pyright: ignore[reportUnnecessaryComparison]
                 raise AccountNotFoundError(account_id)
-            try:
-                result = await uow.accounts.request_claim(name=name, account_id=account.id)
-            except AliasAlreadyClaimedError as conflict:
-                raise await self._name_the_holder(uow, conflict) from None
+            result = await uow.accounts.request_claim(name=name, account_id=account.id)
             await uow.commit()
             return result
-
-    async def _name_the_holder(
-        self, uow: AccountUnitOfWork, conflict: AliasAlreadyClaimedError
-    ) -> AliasAlreadyClaimedError:
-        """Resolve a conflicting holder's public creator name, when there is one to resolve.
-
-        Enriched here rather than in the repository so the extra query happens only on the error
-        path, and only where a human is going to read the result. A profile with no aliases yet
-        leaves the message as it was rather than naming an empty string.
-        """
-        if conflict.holder_public_account_id is None:
-            return conflict
-        profile = await uow.accounts.get_creator_profile(conflict.holder_public_account_id)
-        if profile is None or not profile.aliases:
-            return conflict
-        return conflict.with_holder_name(profile.aliases[0])
 
     async def credited_names(self) -> tuple[CreditedAlias, ...]:
         """Return the names published builds credit the caller under, even when their profile is hidden."""
@@ -781,17 +755,13 @@ class AccountService:
         ):
             node = ACCOUNT_CLAIM_APPROVE if status is ClaimStatus.APPROVED else ACCOUNT_CLAIM_REJECT
             await self._permissions.require(actor, node, uow=uow)
-            try:
-                result = await uow.accounts.resolve_claim(
-                    claim_id=claim_id,
-                    status=status,
-                    resolved_by_account_id=staff_account_id,
-                    reassign=reassign,
-                    credit_ids=credit_ids,
-                )
-            except AliasAlreadyClaimedError as conflict:
-                # A reviewer needs to know who holds the name they are being stopped from granting.
-                raise await self._name_the_holder(uow, conflict) from None
+            result = await uow.accounts.resolve_claim(
+                claim_id=claim_id,
+                status=status,
+                resolved_by_account_id=staff_account_id,
+                reassign=reassign,
+                credit_ids=credit_ids,
+            )
             await uow.emit(ClaimResolved(result.id))
             await uow.commit()
             return result

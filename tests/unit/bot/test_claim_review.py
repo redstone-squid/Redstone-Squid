@@ -78,7 +78,7 @@ class AccountRecorder(ActorBound, AccountService):
         staff_account_id = actor.require_account_id()
         self.decisions.append(("approve", claim_id, staff_account_id, reassign))
         if self.conflict and not reassign:
-            raise AliasAlreadyClaimedError("Notch").with_holder_name("Builder")
+            raise AliasAlreadyClaimedError("Notch", holder_account_id=7, holder_name="Builder")
         return next(claim for claim in self.claims if claim.id == claim_id)
 
     @override

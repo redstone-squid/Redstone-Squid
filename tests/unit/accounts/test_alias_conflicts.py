@@ -1,89 +1,16 @@
-"""Alias conflict errors expose the public creator ID and keep the internal account ID in logs."""
+"""Claim conflicts tell the reviewer who holds the credit and keep the internal account ID in logs."""
 
-from uuid import UUID
-
-import pytest
-
-from squid.api.errors import ProblemDetail, _status_for_error
+from squid.api.errors import _status_for_error
 from squid.bot.errors import build_error_notice
 from squid.core.accounts.errors import AliasAlreadyClaimedError
-from squid_ui.content.text import Text
-
-PUBLIC_CREATOR = UUID("33333333-3333-3333-3333-333333333333")
-HOLDER_ACCOUNT_ID = 4242
-DISCORD_ID = 9876543210
 
 
-def test_a_bare_conflict_still_names_the_alias() -> None:
-    error = AliasAlreadyClaimedError("Notch")
+def test_a_conflict_names_the_holder_but_not_their_account_id() -> None:
+    error = AliasAlreadyClaimedError("Notch", holder_account_id=4242, holder_name="Herobrine")
 
-    assert error.public_context == {"name": "Notch"}
-    assert error.holder_public_account_id is None
-
-
-def test_the_public_half_carries_the_creator_and_the_private_half_the_account() -> None:
-    error = AliasAlreadyClaimedError(
-        "Notch",
-        holder_public_account_id=PUBLIC_CREATOR,
-        holder_account_id=HOLDER_ACCOUNT_ID,
-    )
-
-    assert error.public_context == {"name": "Notch", "public_account_id": str(PUBLIC_CREATOR)}
-    assert error.context["holder_account_id"] == HOLDER_ACCOUNT_ID
-
-
-def test_the_internal_account_id_never_reaches_a_public_surface() -> None:
-    """Check both error renderers so a safe error model cannot hide a presentation leak."""
-    error = AliasAlreadyClaimedError(
-        "Notch",
-        holder_public_account_id=PUBLIC_CREATOR,
-        holder_account_id=HOLDER_ACCOUNT_ID,
-    ).with_holder_name("Notch")
-
-    bot_text = build_error_notice(error, "en").detail.resolve()
-    assert isinstance(error.title, Text)
-    problem = ProblemDetail(
-        title=error.title.resolve(),
-        status=_status_for_error(error),
-        detail=error.public_detail(),
-        code=error.code,
-        resource=error.resource,
-        context=error.public_context or None,
-    )
-    rendered = f"{bot_text} {problem.model_dump_json()}"
-
-    assert str(HOLDER_ACCOUNT_ID) not in rendered
-    assert "holder_account_id" not in rendered
-    assert str(DISCORD_ID) not in rendered
-    # The safe identifiers are present, so this is not passing by rendering nothing at all.
-    assert str(PUBLIC_CREATOR) in rendered
-    assert "Notch" in rendered
-
-
-def test_naming_the_holder_rewrites_the_user_facing_message() -> None:
-    error = AliasAlreadyClaimedError("Notch", holder_public_account_id=PUBLIC_CREATOR)
-
-    before = error.public_detail()
-    named = error.with_holder_name("Herobrine").public_detail()
-
-    assert "another account" in before
-    assert "Herobrine" in named
-    assert "Notch" in named
-
-
-def test_the_conflict_maps_to_409() -> None:
-    assert _status_for_error(AliasAlreadyClaimedError("Notch")) == 409
-
-
-@pytest.mark.parametrize(
-    ("action", "expected"),
-    [
-        (None, "Ask staff to review"),
-        ("Approve with `reassign: True` to move the name to the claimant.", "reassign"),
-    ],
-)
-def test_each_raise_site_can_give_its_own_next_action(action: str | None, expected: str) -> None:
-    """A user is told to ask staff; a reviewer is told about the flag that already exists."""
-    error = AliasAlreadyClaimedError("Notch", end_user_action=action)
-
-    assert expected in error.public_detail()
+    assert _status_for_error(error) == 409
+    assert error.context["holder_account_id"] == 4242
+    for rendered in (build_error_notice(error, "en").detail.resolve(), error.public_detail()):
+        assert "Herobrine" in rendered
+        assert "4242" not in rendered
+    assert error.public_context == {"name": "Notch", "holder_name": "Herobrine"}

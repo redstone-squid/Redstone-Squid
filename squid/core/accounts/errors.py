@@ -14,7 +14,7 @@ from squid.core.errors import (
     ValidationError,
 )
 from squid.core.i18n import tr
-from squid_i18n import Text, md_tr
+from squid_i18n import md_tr
 
 
 def _identity_context(
@@ -278,10 +278,9 @@ class CreatorAliasNotFoundError(NotFoundError):
 
 
 class AliasAlreadyClaimedError(ConflictError):
-    """A creator name is already credited to an account.
+    """A claimed credit already belongs to another account, which approving would take it from.
 
-    Public context may identify the holder by public creator ID and display name.
-    The internal account ID remains in diagnostic context.
+    Only reviewers get this error, so it names the holder even when their profile is hidden.
     """
 
     default_message = tr(t"accounts-creator-name-claimed = A selected build credit already belongs to another account.")
@@ -289,41 +288,21 @@ class AliasAlreadyClaimedError(ConflictError):
     default_code = ErrorCode.ALIAS_ALREADY_CLAIMED
     default_resource = "creator_alias"
     default_end_user_action = tr(
-        t"accounts-errors-ask-staff-to-review-the-claim-if = Ask staff to review the claim if you believe "
-        t"you worked on the build."
+        t"accounts-credit-confirm-reassign = Confirm the reassignment to move the credit to the claimant."
     )
 
-    def __init__(
-        self,
-        name: str,
-        *,
-        holder_public_account_id: UUID | None = None,
-        holder_account_id: int | None = None,
-        end_user_action: str | Text | None = None,
-    ) -> None:
+    def __init__(self, name: str, *, holder_account_id: int, holder_name: str | None) -> None:
         public_context: dict[str, JSONValue] = {"name": name}
-        if holder_public_account_id is not None:
-            public_context["public_account_id"] = str(holder_public_account_id)
-        context: dict[str, JSONValue] = dict(public_context)
-        if holder_account_id is not None:
-            context["holder_account_id"] = holder_account_id
-        super().__init__(context=context, public_context=public_context, end_user_action=end_user_action)
-        self.name = name
-        self.holder_public_account_id = holder_public_account_id
-        self.holder_account_id = holder_account_id
-
-    def with_holder_name(self, holder_name: str) -> AliasAlreadyClaimedError:
-        """Name the holder in the user-facing message once something has resolved it.
-
-        Resolving a public creator profile costs a query, so it happens in the service on the error
-        path rather than in the repository on every raise.
-        """
-        name = self.name
-        return self.with_context(
-            public_context={"holder_name": holder_name},
-            message=md_tr(
-                t"accounts-creator-already-credited = A **{name}** credit already belongs to **{holder_name}**.",
+        if holder_name is not None:
+            public_context["holder_name"] = holder_name
+        super().__init__(
+            None
+            if holder_name is None
+            else md_tr(
+                t"accounts-creator-already-credited = A **{name}** credit already belongs to **{holder_name}**."
             ),
+            context={**public_context, "holder_account_id": holder_account_id},
+            public_context=public_context,
         )
 
 

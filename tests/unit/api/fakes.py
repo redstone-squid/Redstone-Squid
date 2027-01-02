@@ -19,7 +19,6 @@ from litestar import Litestar
 from squid.api.app import create_api_app
 from squid.config import ApiProcessConfig
 from squid.core.accounts.application import AccountService
-from squid.core.accounts.domain import CreatorProfile
 from squid.core.accounts.domain.profiles import PublicCreatorProfile
 from squid.core.accounts.errors import MinecraftAccountNotFoundError
 from squid.core.accounts.infrastructure.export import AccountExports
@@ -184,10 +183,6 @@ class MockAccountManager(AccountService):
 
     @override
     async def get_creator_alias(self, alias: int | str) -> CreatorAlias | None:
-        return None
-
-    @override
-    async def get_creator_profile(self, public_id: UUID) -> CreatorProfile | None:
         return None
 
     @override

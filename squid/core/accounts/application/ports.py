@@ -10,7 +10,6 @@ from whenever import Instant
 from squid.core.accounts.domain import (
     AccountMerge,
     ClaimStatus,
-    CreatorProfile,
     CreatorProfileRecord,
     CreditedAlias,
     CreditedNameOwnership,
@@ -190,8 +189,6 @@ class AccountRepository(Protocol):
     async def staff_names_for(self, account_ids: Collection[int]) -> dict[int, str]:
         """Name accounts for staff, hidden profiles and private identities included."""
         ...
-
-    async def get_creator_profile(self, public_id: UUID) -> CreatorProfile | None: ...
 
     async def get_creator_profile_record(self, public_id: UUID) -> CreatorProfileRecord | None: ...
 

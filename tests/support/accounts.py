@@ -17,7 +17,6 @@ from squid.core.accounts.application.ports import ClaimReview, VerificationLinkR
 from squid.core.accounts.domain import (
     AccountMerge,
     ClaimStatus,
-    CreatorProfile,
     CreatorProfileRecord,
     CreditedAlias,
     CreditedNameOwnership,
@@ -388,12 +387,6 @@ class FakeAccountRepository:
             (alias for alias in self.aliases.values() if fold_creator_name(alias.name) == fold_creator_name(name)),
             None,
         )
-
-    async def get_creator_profile(self, public_id: UUID) -> CreatorProfile | None:
-        account = next((account for account in self.accounts.values() if account.public_account_id == public_id), None)
-        if account is None:
-            return None
-        return CreatorProfile(public_id, self._alias_names(account.id), canonical_public_id=public_id)
 
     async def credited_aliases(self, account_id: int) -> tuple[CreditedAlias, ...]:
         return tuple(CreditedAlias(name) for name in self._alias_names(account_id))

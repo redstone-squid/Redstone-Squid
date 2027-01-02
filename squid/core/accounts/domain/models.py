@@ -146,20 +146,6 @@ class ClaimStatus(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class CreatorProfile:
-    """A stable public identity grouping every alias claimed by one account."""
-
-    public_id: UUID
-    aliases: tuple[str, ...]
-    canonical_public_id: UUID | None = None
-
-    @property
-    def was_redirected(self) -> bool:
-        """Whether the requested public identifier belonged to a merged account."""
-        return self.canonical_public_id is not None and self.canonical_public_id != self.public_id
-
-
-@dataclass(frozen=True, slots=True)
 class IdentityRefresh:
     """The result of re-reading a Java identity's name."""
 
