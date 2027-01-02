@@ -74,10 +74,11 @@
 {/snippet}
 
 {#snippet reviewedBy(reviewer: HistoryActor & { name: string })}
+  {@const person = { name: reviewer.name, creator_id: reviewer.account_id }}
   <span
     >{#each formatMessageParts({ name: reviewer.name }, m.reviewedBy) as { name, value }, i (i)}{#if name === null}{value}{:else}<Link
-          href={creatorHref(reviewer)}
-          hoverCard={linkPreview.creator(reviewer)}>{value}</Link
+          href={creatorHref(person)}
+          hoverCard={linkPreview.creator(person)}>{value}</Link
         >{/if}{/each}</span
   >
 {/snippet}

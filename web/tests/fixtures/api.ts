@@ -82,9 +82,9 @@ const builds = [
     category: "door",
     dimensions: { width: 9, height: 7, depth: 4 },
     creators: [
-      { name: "CircuitSage", account_id: null },
-      { name: "红石猫", account_id: null },
-      { name: "miki._,0826", account_id: null },
+      { name: "CircuitSage", creator_id: null },
+      { name: "红石猫", creator_id: null },
+      { name: "miki._,0826", creator_id: null },
     ],
     tags: [
       { key: "official_seamless", name: "Seamless", value: null, unit: null },
@@ -119,7 +119,7 @@ const builds = [
     status: "approved",
     category: "entrance",
     dimensions: { width: 12, height: 12, depth: 5 },
-    creators: [{ name: "Space Builder", account_id: null }],
+    creators: [{ name: "Space Builder", creator_id: null }],
     tags: [],
     preview: { kind: "image", url: "https://media.fixture.invalid/broken.png" },
     version_spec: { bedrock: {} },
@@ -143,7 +143,7 @@ const builds = [
     status: "approved",
     category: "extender",
     dimensions: { width: 3, height: 5, depth: 8 },
-    creators: [{ name: "CircuitSage", account_id: null }],
+    creators: [{ name: "CircuitSage", creator_id: null }],
     tags: [],
     preview: null,
     version_spec: { java: {} },
@@ -1051,7 +1051,7 @@ async function routeRequest(request: Request): Promise<Response> {
         name: "Space Builder",
         stats: { ...stats, collaborators: [] },
         owners: [
-          { account_id: profileId, name: "Space Builder", avatar_url: null, build_count: 1 },
+          { creator_id: profileId, name: "Space Builder", avatar_url: null, build_count: 1 },
         ],
         unlinked_credits: [],
         unattributed_builds: 0,
@@ -1064,7 +1064,7 @@ async function routeRequest(request: Request): Promise<Response> {
         name: "Copper",
         stats: { ...stats, build_count: 2 },
         owners: [
-          { account_id: profileId, name: "Space Builder", avatar_url: null, build_count: 1 },
+          { creator_id: profileId, name: "Space Builder", avatar_url: null, build_count: 1 },
         ],
         unlinked_credits: [
           {
@@ -1216,10 +1216,10 @@ async function routeRequest(request: Request): Promise<Response> {
       ],
       record_builds: 3,
       collaborators: [
-        { name: "CircuitSage", account_id: null, shared_builds: 3 },
+        { name: "CircuitSage", creator_id: null, shared_builds: 3 },
         {
           name: "Copper Fan",
-          account_id: "00000000-0000-4000-8000-000000000010",
+          creator_id: "00000000-0000-4000-8000-000000000010",
           shared_builds: 1,
         },
       ],
@@ -1288,13 +1288,13 @@ async function routeRequest(request: Request): Promise<Response> {
     return json({ items: [builds[0]], total: 1, prev: null, next: null });
   if (
     url.pathname === "/v1/builds" &&
-    (url.searchParams.has("creator_name_id") || url.searchParams.has("account_id"))
+    (url.searchParams.has("creator_name_id") || url.searchParams.has("creator_id"))
   )
     return json({
       items: [
         {
           ...builds[1],
-          creators: [{ name: "Space Builder", account_id: profileId }],
+          creators: [{ name: "Space Builder", creator_id: profileId }],
           credits: [
             {
               credit_id: creditId,
@@ -1302,7 +1302,7 @@ async function routeRequest(request: Request): Promise<Response> {
               name: "Space Builder",
               role: "creator",
               kind: "name",
-              account_id: profileId,
+              creator_id: profileId,
               attribution: "explicit",
               username: null,
             },

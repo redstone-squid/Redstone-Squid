@@ -127,7 +127,7 @@ export async function loadAccountPage(context: Context, id: string, builds: Buil
         query: { cursor, page_size: 50 },
       }),
     ),
-    loadBuildListing(context, { ...builds, account_id: [profile.id] }),
+    loadBuildListing(context, { ...builds, creator_id: [profile.id] }),
     // Clearing sends the revision staff saw, so a later edit by the owner is not lost.
     canModerate
       ? accountProfileGet({ client, path: { account_id: profile.id }, headers: viewerHeaders })
@@ -182,7 +182,7 @@ export async function loadCreditPage(
   const pending = new Set(summary.viewer?.pending_credit_ids ?? []);
   const claimable = summary.unlinked_credits.filter(({ credit_id }) => !pending.has(credit_id));
   const { owner, unattributed } = filter;
-  if (owner !== null && !summary.owners.some((candidate) => candidate.account_id === owner))
+  if (owner !== null && !summary.owners.some((candidate) => candidate.creator_id === owner))
     throw new ApiError(404);
   return {
     title: summary.name,
@@ -193,7 +193,7 @@ export async function loadCreditPage(
       ...builds,
       creator_name_id: [summary.id],
       ...(unattributed ? { unattributed } : {}),
-      ...(owner === null ? {} : { account_id: [owner] }),
+      ...(owner === null ? {} : { creator_id: [owner] }),
     }),
     suggestHref: claimable.length === 0 ? null : creditSuggestRoute({ name: summary.name }).href(),
   };

@@ -178,7 +178,7 @@ Creator pages are about people: `/creators/[id]` takes a public creator ID, with
   4. Builds, newest first: on the first unfiltered page a builds-per-year chart (chart 5) with quiet years as zeros, then cards with a table toggle (`view=table`) and numbered pages.
 - *States:* a hidden profile exposes only its ID, so the page says the profile is hidden and shows no counts or builds; credits keep the printed name. A merged account redirects to the account it merged into. Hidden profiles and any query are `noindex`.
 - *Actions:* follow or unfollow (primary; anonymous visitors get a sign-in link), or "Edit profile" for the owner, linking to A2. Staff: "Clear profile" (X5). Each is a POST form to this page, so none needs JavaScript.
-- *Data:* `accounts/{id}`, `accounts/{id}/creator-stats`, `builds?account_id=` (items 24, 25, 59), items 83 (past records) and 84 (collaborators).
+- *Data:* `accounts/{id}`, `accounts/{id}/creator-stats`, `builds?creator_id=` (items 24, 25, 59), items 83 (past records) and 84 (collaborators).
 
 **P17. Credited name `/credits/[name]?owner=&view=&page=`**
 - *Goal:* see which builds carry a name and whose they are, and ask for credit if some are yours.

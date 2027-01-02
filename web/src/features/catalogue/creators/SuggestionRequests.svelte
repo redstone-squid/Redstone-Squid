@@ -18,7 +18,7 @@
       title={suggestion.subject ?? m.creatorUnnamed()}
       href={suggestion.creator === null
         ? undefined
-        : creatorHref({ name: suggestion.subject ?? "", account_id: suggestion.creator.id })}
+        : creatorHref({ name: suggestion.subject ?? "", creator_id: suggestion.creator.id })}
       description={suggestion.resolved_at !== null
         ? m.reviewDecidedOn({ date: suggestion.resolved_at })
         : m.submissionSubmittedOn({ date: suggestion.created_at })}

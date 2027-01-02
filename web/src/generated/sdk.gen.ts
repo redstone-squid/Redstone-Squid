@@ -1432,7 +1432,7 @@ export const buildsReviewDoorExpansion = <ThrowOnError extends boolean = false>(
  *
  * Tag and restriction selections default to all, the others to any. Under restriction_match any and all, a stronger
  * tier of a chosen restriction also matches; exact without restriction_slug keeps unrestricted builds. An opening
- * keeps only doors. account_id and creator_name_id select builds with a
+ * keeps only doors. creator_id and creator_name_id select builds with a
  * matching credit in any role; together, both must match the same credit. unattributed keeps only
  * credits under creator_name_id that no public profile owns. With submitted_by=me the caller sees their own builds in every status;
  * other unpublished listings require build.submission.view_pending permission. The q parameter accepts the build search query language and reads text it rejects as plain words.

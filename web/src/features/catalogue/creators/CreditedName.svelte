@@ -60,7 +60,7 @@
   const [soleOwner] = $derived(
     summary.owners.length === 1 && summary.unattributed_builds === 0 ? summary.owners : [],
   );
-  const selected = $derived(summary.owners.find((candidate) => candidate.account_id === owner));
+  const selected = $derived(summary.owners.find((candidate) => candidate.creator_id === owner));
   const ownerHref = (value: string | null) => nav.update({ owner: value, page: null });
 </script>
 
@@ -123,8 +123,8 @@
               label: candidate.name,
               count: candidate.build_count,
             }),
-            href: ownerHref(candidate.account_id),
-            current: owner === candidate.account_id,
+            href: ownerHref(candidate.creator_id),
+            current: owner === candidate.creator_id,
           })),
           ...(summary.unattributed_builds > 0
             ? [

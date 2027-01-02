@@ -128,7 +128,7 @@ class PostgresCreatorRepository:
             )
             pending = frozenset(uuid.UUID(key) for selected in selections for key in selected)
         return CreditedNameOwnership(
-            tuple(sorted(named, key=lambda owner: (-owner.build_count, str(owner.account_id)))),
+            tuple(sorted(named, key=lambda owner: (-owner.build_count, str(owner.creator_id)))),
             tuple(unlinked),
             len(unattributed),
             pending,

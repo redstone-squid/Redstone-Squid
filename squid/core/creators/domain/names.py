@@ -41,7 +41,7 @@ class UnlinkedCredit:
 class CreditedNameOwner:
     """A visible creator owning some of the credits under a name."""
 
-    account_id: UUID
+    creator_id: UUID
     name: str
     avatar_url: str | None
     build_count: int

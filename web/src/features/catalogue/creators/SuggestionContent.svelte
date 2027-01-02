@@ -34,7 +34,7 @@
   {#if suggestion.merge !== null}
     {@const other = {
       name: suggestion.merge.name ?? m.creatorUnnamed(),
-      account_id: suggestion.merge.id,
+      creator_id: suggestion.merge.id,
     }}
     <Text size="sm">
       <Link href={creatorHref(other)} hoverCard={linkPreview.creator(other)}

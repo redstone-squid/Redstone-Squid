@@ -236,7 +236,7 @@ class SearchService:
             return any(
                 normalize_text(name) in creators
                 for creator in credited
-                for name in (creator.name, str(creator.account_id))
+                for name in (creator.name, str(creator.creator_id))
             )
 
         def fill_ranges(hit: MultiSizeSearchHit) -> MultiSizeSearchHit:

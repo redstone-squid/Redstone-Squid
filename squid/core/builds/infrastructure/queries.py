@@ -950,7 +950,7 @@ class PostgresBuildQueries:
             await session.scalars(
                 select(Creator.public_id)
                 .join(public_ids, public_ids.c.creator_id == Creator.id)
-                .where(public_ids.c.public_id.in_(filters.public_account_ids))
+                .where(public_ids.c.public_id.in_(filters.creator_ids))
             )
         )
         shared: dict[object, set[int]] = defaultdict(set)

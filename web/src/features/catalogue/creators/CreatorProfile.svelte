@@ -220,7 +220,7 @@
               <li>
                 <Link
                   href={creditedNameHref(alias.name)}
-                  hoverCard={linkPreview.creator({ name: alias.name, account_id: null })}
+                  hoverCard={linkPreview.creator({ name: alias.name, creator_id: null })}
                   variant="standalone">{alias.name}</Link
                 >
               </li>
@@ -249,7 +249,7 @@
     {#if collaborators.length > 0}
       <Section title={m.creatorCollaborators()}>
         <Layout as="ul" pattern="stack" gap="sm">
-          {#each collaborators as person (person.account_id ?? person.name)}
+          {#each collaborators as person (person.creator_id ?? person.name)}
             <Layout as="li" pattern="cluster" gap="xs" wrap={false}>
               <Avatar name={person.name} size="sm" />
               <Layout pattern="stack" gap="none">

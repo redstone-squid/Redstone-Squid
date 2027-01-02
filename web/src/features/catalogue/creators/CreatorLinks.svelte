@@ -8,7 +8,7 @@
 
   /** A build's creators as a sentence of links, joined the way the locale writes a list. */
   type Props = {
-    creators: Pick<PublicBuildCreator, "name" | "account_id" | "no_one">[];
+    creators: Pick<PublicBuildCreator, "name" | "creator_id" | "no_one">[];
     as?: "p" | "span";
     size?: "xs" | "sm";
     highlight?: Snippet<[string, string]>;

@@ -16,6 +16,7 @@ from squid.core.auth.application.viewer import SessionCounts, ViewerQueries
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.models import Utility
+from squid.core.creators.models import Creator
 from squid.core.errors import NotFoundError
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.notifications.models import NotificationSubscription
@@ -37,6 +38,7 @@ async def test_browser_reads_and_links_are_scoped_to_the_account(
         owner, other = Account(), Account()
         session.add_all([owner, other])
         await session.flush()
+        session.add_all([Creator.for_account(owner), Creator.for_account(other)])
         for account, status in [(owner, DraftStatus.NEEDS_ATTENTION), (other, DraftStatus.EDITING)]:
             session.add(
                 SubmissionDraft(

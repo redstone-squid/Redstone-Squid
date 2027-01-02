@@ -333,7 +333,7 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
     assert updated is not None
     assert updated.dimensions == (1, 2, 3)
     assert updated.description == "reviewed"
-    assert [(credit.name, credit.account_id == nominee) for credit in updated.credits] == [
+    assert [(credit.name, credit.creator_id == nominee) for credit in updated.credits] == [
         ("Creator", False),
         ("Helper", True),
     ]

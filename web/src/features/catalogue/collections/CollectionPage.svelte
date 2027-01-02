@@ -345,7 +345,7 @@
           href={creatorRoute({ id: collection.owner.id }).href()}
           hoverCard={linkPreview.creator({
             name: collection.owner.name ?? "",
-            account_id: collection.owner.id,
+            creator_id: collection.owner.id,
           })}
           >{m.collectionBy({
             name: collection.owner.name ?? m.creatorUnnamed(),

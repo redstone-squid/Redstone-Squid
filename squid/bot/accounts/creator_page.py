@@ -133,7 +133,7 @@ class CreditedNamePage(Screen[None, Any, RedstoneSquid]):
                 *(
                     ui.choice(
                         truncate_display_text(owner.name, 95),
-                        key=owner.account_id,
+                        key=owner.creator_id,
                         description=build_count(owner.build_count),
                     )
                     for owner in self.owners

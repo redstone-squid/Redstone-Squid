@@ -44,7 +44,7 @@
       title={suggestion.subject ?? m.creatorUnnamed()}
       href={creator === null || creator.provisional
         ? undefined
-        : creatorHref({ name: suggestion.subject ?? "", account_id: creator.id })}
+        : creatorHref({ name: suggestion.subject ?? "", creator_id: creator.id })}
     >
       {#snippet meta()}
         {#if creator?.provisional}<Badge>{m.personAsksNew()}</Badge>{/if}

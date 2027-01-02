@@ -264,13 +264,13 @@ async def test_approval_and_claims_attribute_only_selected_credits(
     await _resolve_and_save(migrated_session_factory, factory, first)
     pending = await transact(factory, lambda uow: uow.builds.get(first.id))
     assert pending is not None
-    assert pending.credits[0].account_id is None
+    assert pending.credits[0].creator_id is None
     assert pending.credits[0].proposed_creator_id == public_id
     assert not pending.is_maintainer(creator.id)
     await transact(factory, lambda uow: uow.builds.approve(first), commit=True)
     approved = await transact(factory, lambda uow: uow.builds.get(first.id))
     assert approved is not None
-    assert approved.credits[0].account_id == public_id
+    assert approved.credits[0].creator_id == public_id
     creators = creator_service(factory, account_id)
     claim = await creators.claim_name("Shared")
     second = _make_build(BuildKind.UTILITY, account_id)
@@ -282,14 +282,14 @@ async def test_approval_and_claims_attribute_only_selected_credits(
     claimed = await transact(factory, lambda uow: uow.builds.get(first.id))
     other = await transact(factory, lambda uow: uow.builds.get(second.id))
     assert claimed is not None
-    assert claimed.credits[0].account_id is not None
-    assert claimed.credits[0].account_id != public_id
+    assert claimed.credits[0].creator_id is not None
+    assert claimed.credits[0].creator_id != public_id
     assert other is not None
-    assert other.credits[0].account_id is None
+    assert other.credits[0].creator_id is None
 
     assert claimed.credits[0].name_id is not None
     name_filter = BuildListFilters(creator_name_ids=(claimed.credits[0].name_id,))
-    account_filter = BuildListFilters(public_account_ids=(claimed.credits[0].account_id,))
+    account_filter = BuildListFilters(creator_ids=(claimed.credits[0].creator_id,))
     async with factory() as uow:
         stats = await uow.build_queries.creator_builds(name_filter)
         assert len(stats.build_ids) == 2
@@ -304,7 +304,7 @@ async def test_approval_and_claims_attribute_only_selected_credits(
         assert not await uow.suggestions.creator_profiles("Shared", limit=5)
         hidden = await uow.builds.get(first.id)
         assert hidden is not None
-        assert hidden.credits[0].account_id is None
+        assert hidden.credits[0].creator_id is None
 
 
 async def test_listing_combines_selections_within_each_field(

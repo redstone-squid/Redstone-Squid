@@ -12645,7 +12645,7 @@
             "allowReserved": false
           },
           {
-            "name": "account_id",
+            "name": "creator_id",
             "in": "query",
             "schema": {
               "oneOf": [
@@ -12688,7 +12688,7 @@
             "allowReserved": false
           },
           {
-            "name": "account_match",
+            "name": "creator_id_match",
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/MatchMode"
@@ -16407,7 +16407,7 @@
             "allowReserved": false
           },
           {
-            "name": "account_id",
+            "name": "creator_id",
             "in": "query",
             "schema": {
               "oneOf": [
@@ -16450,7 +16450,7 @@
             "allowReserved": false
           },
           {
-            "name": "account_match",
+            "name": "creator_id_match",
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/MatchMode"
@@ -17730,7 +17730,7 @@
             "allowReserved": false
           },
           {
-            "name": "account_id",
+            "name": "creator_id",
             "in": "query",
             "schema": {
               "oneOf": [
@@ -17773,7 +17773,7 @@
             "allowReserved": false
           },
           {
-            "name": "account_match",
+            "name": "creator_id_match",
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/MatchMode"
@@ -19053,7 +19053,7 @@
             "allowReserved": false
           },
           {
-            "name": "account_id",
+            "name": "creator_id",
             "in": "query",
             "schema": {
               "oneOf": [
@@ -19096,7 +19096,7 @@
             "allowReserved": false
           },
           {
-            "name": "account_match",
+            "name": "creator_id_match",
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/MatchMode"
@@ -20465,7 +20465,7 @@
           "builds"
         ],
         "summary": "ListBuilds",
-        "description": "List builds in a named order, approved ones unless another status is selected.\n\nTag and restriction selections default to all, the others to any. Under restriction_match any and all, a stronger\ntier of a chosen restriction also matches; exact without restriction_slug keeps unrestricted builds. An opening\nkeeps only doors. account_id and creator_name_id select builds with a\nmatching credit in any role; together, both must match the same credit. unattributed keeps only\ncredits under creator_name_id that no public profile owns. With submitted_by=me the caller sees their own builds in every status;\nother unpublished listings require build.submission.view_pending permission. The q parameter accepts the build search query language and reads text it rejects as plain words.",
+        "description": "List builds in a named order, approved ones unless another status is selected.\n\nTag and restriction selections default to all, the others to any. Under restriction_match any and all, a stronger\ntier of a chosen restriction also matches; exact without restriction_slug keeps unrestricted builds. An opening\nkeeps only doors. creator_id and creator_name_id select builds with a\nmatching credit in any role; together, both must match the same credit. unattributed keeps only\ncredits under creator_name_id that no public profile owns. With submitted_by=me the caller sees their own builds in every status;\nother unpublished listings require build.submission.view_pending permission. The q parameter accepts the build search query language and reads text it rejects as plain words.",
         "operationId": "builds_list",
         "parameters": [
           {
@@ -20610,7 +20610,7 @@
             "allowReserved": false
           },
           {
-            "name": "account_id",
+            "name": "creator_id",
             "in": "query",
             "schema": {
               "oneOf": [
@@ -20653,7 +20653,7 @@
             "allowReserved": false
           },
           {
-            "name": "account_match",
+            "name": "creator_id_match",
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/MatchMode"
@@ -78762,7 +78762,7 @@
           "name": {
             "type": "string"
           },
-          "account_id": {
+          "creator_id": {
             "oneOf": [
               {
                 "type": "string",
@@ -78779,7 +78779,7 @@
         },
         "type": "object",
         "required": [
-          "account_id",
+          "creator_id",
           "name",
           "shared_builds"
         ],
@@ -79306,7 +79306,7 @@
       },
       "CreditedNameOwnerDetail": {
         "properties": {
-          "account_id": {
+          "creator_id": {
             "type": "string",
             "format": "uuid"
           },
@@ -79329,9 +79329,9 @@
         },
         "type": "object",
         "required": [
-          "account_id",
           "avatar_url",
           "build_count",
+          "creator_id",
           "name"
         ],
         "title": "CreditedNameOwnerDetail"
@@ -90289,7 +90289,7 @@
           "name": {
             "type": "string"
           },
-          "account_id": {
+          "creator_id": {
             "oneOf": [
               {
                 "type": "string",
@@ -90307,7 +90307,7 @@
         },
         "type": "object",
         "required": [
-          "account_id",
+          "creator_id",
           "name"
         ],
         "title": "PublicBuildCreator"
@@ -90336,7 +90336,7 @@
           "attribution": {
             "$ref": "#/components/schemas/CreditAttribution"
           },
-          "account_id": {
+          "creator_id": {
             "oneOf": [
               {
                 "type": "string",
@@ -90381,8 +90381,8 @@
         },
         "type": "object",
         "required": [
-          "account_id",
           "attribution",
+          "creator_id",
           "kind",
           "name",
           "role",

@@ -185,16 +185,16 @@ class BuildListFilters:
     tag_ids: tuple[int, ...] = ()
     tag_slugs: tuple[str, ...] = ()
     """Current or former slugs."""
-    public_account_ids: tuple[uuid.UUID, ...] = ()
-    """A publicly attributed account in any credit role, on the same credit as `creator_name_ids` when both are set."""
+    creator_ids: tuple[uuid.UUID, ...] = ()
+    """Creators credited in any credit role, on the same credit as `creator_name_ids` when both are set."""
     creator_name_ids: tuple[int, ...] = ()
     unattributed: bool = False
-    """Match only credits under `creator_name_ids` that no public account owns."""
+    """Match only credits under `creator_name_ids` that no visible creator owns."""
     door_opening: DoorOpeningFilter = ANY_DOOR_OPENING
     door_families: tuple[DoorMatch, ...] | None = None
     """The expandable and tileable doors `door_opening` keeps. The repository fills this in; callers leave it None."""
 
-    account_match: MatchMode = MatchMode.ANY
+    creator_id_match: MatchMode = MatchMode.ANY
     creator_match: SetMatchMode = SetMatchMode.ANY
     version_match: MatchMode = MatchMode.ANY
     tag_match: MatchMode = MatchMode.ALL

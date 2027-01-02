@@ -12,8 +12,8 @@ from whenever import Instant
 
 from squid.api import security
 from squid.api.security import UNBOUNDED, Caller
-from squid.api.v1.accounts import router as accounts_router
 from squid.api.v1.collections import router
+from squid.api.v1.creators import creators_router
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import AnonymousActor
@@ -82,7 +82,7 @@ async def test_mixed_collection_through_rest(
     application = build_application()
 
     def client_for(caller: Caller) -> httpx.AsyncClient:
-        app = route_app([router, accounts_router], overrides={}, caller=caller)
+        app = route_app([router, creators_router], overrides={}, caller=caller)
         app.state.runtime = SimpleNamespace(
             open=lambda context: replace(application, collections=CollectionService(factory, actor=context.effective))
         )
@@ -94,7 +94,7 @@ async def test_mixed_collection_through_rest(
         assert created.status_code == 201, created.text
         assert created.json()["visibility"] == "private"
         path = f"/collections/{created.json()['id']}"
-        discovery_path = f"/accounts/{owner.public_account_id}/collections"
+        discovery_path = f"/creators/{owner.public_account_id}/collections"
         assert (await client.get("/collections")).json()["items"][0]["id"] == created.json()["id"]
         targets = [
             ("build", door.id),

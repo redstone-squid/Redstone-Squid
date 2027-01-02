@@ -100,8 +100,8 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
             .where(BuildCompatibleVersion.build_id == Build.id, Version.numbered(filters.version, filters.edition))
             .exists()
         )
-    # A name and an account must describe the same credit. Each required name
-    # or account can use a different credit to satisfy its own group.
+    # A name and a creator must describe the same credit. Each required name
+    # or creator can use a different credit to satisfy its own group.
     creator_mode = MatchMode.ANY if filters.creator_match == SetMatchMode.ANY else MatchMode.ALL
     if filters.creator_name_ids and filters.creator_match == SetMatchMode.EXACT:
         statement = statement.where(
@@ -113,14 +113,11 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
             .exists()
         )
     credit_groups = dict.fromkeys(
-        [(names, filters.public_account_ids) for names in creator_mode.groups(filters.creator_name_ids)]
-        + [
-            (filters.creator_name_ids, accounts)
-            for accounts in filters.account_match.groups(filters.public_account_ids)
-        ]
+        [(names, filters.creator_ids) for names in creator_mode.groups(filters.creator_name_ids)]
+        + [(filters.creator_name_ids, creators) for creators in filters.creator_id_match.groups(filters.creator_ids)]
     )
-    for names, accounts in credit_groups:
-        statement = statement.where(_has_credit(names, accounts, unattributed=filters.unattributed))
+    for names, creators in credit_groups:
+        statement = statement.where(_has_credit(names, creators, unattributed=filters.unattributed))
     # Name subtype tables explicitly so SQLAlchemy leaves the parent build in the outer query.
     if filters.extender_directions:
         statement = statement.where(
@@ -414,21 +411,21 @@ def _in_edition(edition: Edition) -> ColumnElement[bool]:
     return Build.version_spec_json.contains({edition.lower(): {}})
 
 
-def _has_credit(names: tuple[int, ...], accounts: tuple[uuid.UUID, ...], *, unattributed: bool) -> ColumnElement[bool]:
+def _has_credit(names: tuple[int, ...], creators: tuple[uuid.UUID, ...], *, unattributed: bool) -> ColumnElement[bool]:
     credit = select(BuildCredit.id).where(BuildCredit.build_id == Build.id)
     if names:
         credit = credit.where(BuildCredit.name_id.in_(names))
-    if accounts or unattributed:
+    if creators or unattributed:
         linked = attributed_credits()
         owned = select(linked.c.build_id).where(
             linked.c.build_id == BuildCredit.build_id, linked.c.position == BuildCredit.position
         )
         if unattributed:
             credit = credit.where(~owned.exists())
-        if accounts:
+        if creators:
             identifiers = creator_public_ids()
             selected = owned.join(identifiers, identifiers.c.creator_id == linked.c.creator_id).where(
-                identifiers.c.public_id.in_(accounts)
+                identifiers.c.public_id.in_(creators)
             )
             credit = credit.where(selected.exists())
     return credit.exists()

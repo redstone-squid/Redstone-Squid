@@ -70,12 +70,12 @@ COLLABORATORS_SHOWN = 6
 class CreatorCollaborator:
     """Someone else credited on a creator's builds.
 
-    `account_id` is the public account the credits belong to, or None for an unlinked name
+    `creator_id` is the creator the credits belong to, or None for an unlinked name
     or a hidden profile, which appear only by their printed name.
     """
 
     name: str
-    account_id: UUID | None
+    creator_id: UUID | None
     shared_builds: int
 
 
@@ -233,8 +233,8 @@ class CatalogueBuildRow:
 @dataclass(frozen=True, slots=True)
 class PublicBuildCreator:
     name: str
-    account_id: UUID | None
-    """The public ID of the account credited under this name, if any."""
+    creator_id: UUID | None
+    """The public ID of the creator credited under this name, if any."""
     no_one: bool = False
     """Whether this credits no one, such as an unknown creator. It has no page to link to."""
 
@@ -248,7 +248,7 @@ class PublicBuildCredit:
     username: str | None
     role: CreditRole
     attribution: CreditAttribution
-    account_id: UUID | None
+    creator_id: UUID | None
     credit_id: UUID | None = None
     name_id: int | None = None
     display_role: str | None = None
@@ -417,7 +417,7 @@ class PublicBuildSummary:
             scaling=scaling,
             creators=tuple(
                 dict.fromkeys(
-                    PublicBuildCreator(credit.name, credit.account_id, no_one=isinstance(credit.who, NoOne))
+                    PublicBuildCreator(credit.name, credit.creator_id, no_one=isinstance(credit.who, NoOne))
                     for credit in build.credits
                     if credit.role in {CreditRole.CREATOR, CreditRole.DESIGNER}
                 )
@@ -427,7 +427,7 @@ class PublicBuildSummary:
                     name=credit.name,
                     credit_id=credit.credit_id,
                     name_id=credit.name_id,
-                    account_id=credit.account_id,
+                    creator_id=credit.creator_id,
                     kind=credit.kind,
                     username=credit.who.username if isinstance(credit.who, ProviderIdentity) else None,
                     role=credit.role,

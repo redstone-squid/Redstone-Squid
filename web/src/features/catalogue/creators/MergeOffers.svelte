@@ -18,7 +18,7 @@
     <Notice title={m.personOfferTitle({ name })}>
       <p>
         {m.personOfferBuilds({ count: page.build_count })}
-        <Link href={creatorHref({ name, account_id: page.id })}>{name}</Link>
+        <Link href={creatorHref({ name, creator_id: page.id })}>{name}</Link>
       </p>
       {#if offer.source !== ""}<p class="whitespace-pre-line">{offer.source}</p>{/if}
       {#snippet actions()}

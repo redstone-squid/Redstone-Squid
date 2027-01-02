@@ -105,7 +105,7 @@ class UnlinkedCreditDetail:
 class CreditedNameOwnerDetail:
     """A creator owning some credits under the name, with how many builds those cover."""
 
-    account_id: UUID
+    creator_id: UUID
     name: str
     avatar_url: str | None
     build_count: int
@@ -160,7 +160,7 @@ async def credited_name_summary(
         alias.name,
         stats,
         tuple(
-            CreditedNameOwnerDetail(owner.account_id, owner.name, owner.avatar_url, owner.build_count)
+            CreditedNameOwnerDetail(owner.creator_id, owner.name, owner.avatar_url, owner.build_count)
             for owner in ownership.owners
         ),
         tuple(
@@ -243,7 +243,7 @@ async def creator_stats(
 ) -> CreatorStats:
     """Summarize the builds publicly attributed to a creator, following merges."""
     await creators.resolve(creator_id)
-    return await statistics.creator_stats(BuildListFilters(public_account_ids=(creator_id,)))
+    return await statistics.creator_stats(BuildListFilters(creator_ids=(creator_id,)))
 
 
 @get(

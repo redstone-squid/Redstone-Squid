@@ -238,7 +238,7 @@ class CreditFields(TypedDict, total=False):
 class Credit:
     """A contribution to a build, who it names, and the evidence for it.
 
-    Account ownership is resolved separately from these attribution claims.
+    Ownership is resolved separately from these attribution claims.
     """
 
     who: Creditee
@@ -250,8 +250,8 @@ class Credit:
     details: CreditDetails | None = None
     name_id: int | None = field(default=None, compare=False)
     credit_id: UUID | None = field(default=None, compare=False)
-    account_id: UUID | None = field(default=None, compare=False)
-    """The public ID of the account the credit resolves to, filled on load."""
+    creator_id: UUID | None = field(default=None, compare=False)
+    """The public ID of the creator the credit resolves to, filled on load."""
 
     def __post_init__(self) -> None:
         if self.display_role is not None:

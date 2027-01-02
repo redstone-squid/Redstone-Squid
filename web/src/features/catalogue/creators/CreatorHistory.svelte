@@ -19,7 +19,7 @@
     <ListItem title={m.reviewDecidedOn({ date: entry.resolved_at ?? entry.created_at })}>
       {#snippet meta()}
         {#if author?.name != null}
-          {@const person = { name: author.name, account_id: author.account_id }}
+          {@const person = { name: author.name, creator_id: author.account_id }}
           <span
             >{#each formatMessageParts({ name: person.name }, m.personBy) as { name, value }, i (i)}{#if name === null}{value}{:else}<Link
                   href={creatorHref(person)}

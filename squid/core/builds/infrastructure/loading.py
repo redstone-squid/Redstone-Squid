@@ -138,7 +138,7 @@ class BuildLoader:
                 Credit(
                     credit_id=row.id,
                     name_id=row.name_id,
-                    account_id=row.public_id,
+                    creator_id=row.public_id,
                     proposed_creator_id=row.proposal_id,
                     who=read_creditee(row.kind, row.name, username=row.username, subject=row.subject),
                     role=row.role,

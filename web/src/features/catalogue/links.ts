@@ -25,10 +25,10 @@ export const linkPreview = {
   record: (record: ScopedRecordLink, recordScope?: RecordScope) =>
     hoverCard("record", `${String(record.record_id)}:${scopeOf(record, recordScope).scope}`),
   tag: (tag: { slug: string }) => hoverCard("tag", tag.slug),
-  creator: (creator: Pick<PublicBuildCreator, "name" | "account_id">) =>
-    creator.account_id == null
+  creator: (creator: Pick<PublicBuildCreator, "name" | "creator_id">) =>
+    creator.creator_id == null
       ? hoverCard("name", creator.name)
-      : hoverCard("creator", creator.account_id),
+      : hoverCard("creator", creator.creator_id),
 };
 
 /** A tag chip's link and hover card; only pattern and restriction tags have a page. */
@@ -46,7 +46,7 @@ export function tagListParts(names: string[], links: readonly TagLink[] = []) {
 }
 
 /** The owner's page once someone owns the credit, otherwise the credited name's. */
-export const creatorHref = (creator: Pick<PublicBuildCreator, "name" | "account_id">): string =>
-  creator.account_id == null
+export const creatorHref = (creator: Pick<PublicBuildCreator, "name" | "creator_id">): string =>
+  creator.creator_id == null
     ? creditedNameHref(creator.name)
-    : creatorRoute({ id: creator.account_id }).href();
+    : creatorRoute({ id: creator.creator_id }).href();

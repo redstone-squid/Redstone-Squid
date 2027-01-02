@@ -14,7 +14,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, BuildCredit
-from squid.core.creators.models import Creator
+from squid.core.creators.models import Creator, CreatorHandle
 from squid.core.errors import DataIntegrityError
 from squid.core.messages.models import Message
 from squid.core.pagination import FIRST_PAGE
@@ -79,6 +79,7 @@ _TABLES: tuple[Table, ...] = with_foreign_key_targets(
         Message,
         DiscordPost,
         Creator,
+        CreatorHandle,
         # Voters without a display name are named after their credits.
         BuildCredit,
     )

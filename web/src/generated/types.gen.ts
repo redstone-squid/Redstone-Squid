@@ -1291,7 +1291,7 @@ export type CreatorChoice = {
  */
 export type CreatorCollaborator = {
     name: string;
-    account_id: string | null;
+    creator_id: string | null;
     shared_builds: number;
 };
 
@@ -1458,7 +1458,7 @@ export type CreditedNameDetail = {
  * CreditedNameOwnerDetail
  */
 export type CreditedNameOwnerDetail = {
-    account_id: string;
+    creator_id: string;
     name: string;
     avatar_url: string | null;
     build_count: number;
@@ -4458,7 +4458,7 @@ export type ProtocolInterval = {
  */
 export type PublicBuildCreator = {
     name: string;
-    account_id: string | null;
+    creator_id: string | null;
     no_one?: boolean;
 };
 
@@ -4471,7 +4471,7 @@ export type PublicBuildCredit = {
     username: string | null;
     role: CreditRole;
     attribution: CreditAttribution;
-    account_id: string | null;
+    creator_id: string | null;
     credit_id?: string | null;
     name_id?: number | null;
     display_role?: string | null;
@@ -10811,9 +10811,9 @@ export type BuildsExportData = {
         version?: string | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
-        account_id?: Array<string> | null;
+        creator_id?: Array<string> | null;
         creator_name_id?: Array<number> | null;
-        account_match?: MatchMode;
+        creator_id_match?: MatchMode;
         /**
          * Compare a selection with the values on one candidate.
          */
@@ -11648,9 +11648,9 @@ export type BuildsOpeningsData = {
         version?: string | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
-        account_id?: Array<string> | null;
+        creator_id?: Array<string> | null;
         creator_name_id?: Array<number> | null;
-        account_match?: MatchMode;
+        creator_id_match?: MatchMode;
         /**
          * Compare a selection with the values on one candidate.
          */
@@ -11887,9 +11887,9 @@ export type BuildsCreatorsData = {
         version?: string | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
-        account_id?: Array<string> | null;
+        creator_id?: Array<string> | null;
         creator_name_id?: Array<number> | null;
-        account_match?: MatchMode;
+        creator_id_match?: MatchMode;
         /**
          * Compare a selection with the values on one candidate.
          */
@@ -12129,9 +12129,9 @@ export type BuildsChoicesData = {
         version?: string | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
-        account_id?: Array<string> | null;
+        creator_id?: Array<string> | null;
         creator_name_id?: Array<number> | null;
-        account_match?: MatchMode;
+        creator_id_match?: MatchMode;
         /**
          * Compare a selection with the values on one candidate.
          */
@@ -12415,9 +12415,9 @@ export type BuildsListData = {
         version?: string | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
-        account_id?: Array<string> | null;
+        creator_id?: Array<string> | null;
         creator_name_id?: Array<number> | null;
-        account_match?: MatchMode;
+        creator_id_match?: MatchMode;
         /**
          * Compare a selection with the values on one candidate.
          */

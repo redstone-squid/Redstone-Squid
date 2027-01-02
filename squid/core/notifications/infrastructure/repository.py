@@ -893,12 +893,12 @@ class PostgresNotificationRepository:
             return
         candidates.extend(await self._search_matches(session, event, build.id, snapshot))
         # Followers hear about a build's first confirmation, not every later review outcome.
-        public_account_ids = tuple(await self._creator_public_ids(session, build.id))
-        if public_account_ids:
+        creator_ids = tuple(await self._creator_public_ids(session, build.id))
+        if creator_ids:
             subscriptions = (
                 await session.execute(
                     select(NotificationSubscription.account_id, NotificationSubscription.id).where(
-                        NotificationSubscription.creator_id.in_(public_account_ids),
+                        NotificationSubscription.creator_id.in_(creator_ids),
                         NotificationSubscription.enabled.is_(True),
                     )
                 )
@@ -916,7 +916,7 @@ class PostgresNotificationRepository:
                     payload={
                         "build_id": build.id,
                         **snapshot,
-                        "account_ids": [str(value) for value in public_account_ids],
+                        "account_ids": [str(value) for value in creator_ids],
                     },
                     subscription_ids=tuple(sorted(follows)),
                 )

@@ -84,7 +84,7 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
             name = profile.name or tr(t"creator-page-fallback-name = Creator").resolve()
         return cls(
             name,
-            await app.catalogue_stats.portfolio(BuildListFilters(public_account_ids=(public_id,))),
+            await app.catalogue_stats.portfolio(BuildListFilters(creator_ids=(public_id,))),
             f"creator:{public_id}",
         )
 
@@ -122,8 +122,8 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
             await BuildBrowseScreen.open_detail(request, build_id=best.improvements[-1].build_id)
         elif tab == "people":
             person = self.portfolio.builds.collaborators[index]
-            if person.account_id:
-                await request.client.ui_router.dispatch(request, f"/creators/{person.account_id}")
+            if person.creator_id:
+                await request.client.ui_router.dispatch(request, f"/creators/{person.creator_id}")
             else:
                 await self.open_name(request, person.name)
         else:

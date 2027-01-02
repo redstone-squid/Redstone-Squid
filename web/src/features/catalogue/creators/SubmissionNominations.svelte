@@ -14,7 +14,7 @@
 {#if nominations.length > 0}
   <Section title={m.submissionNominations()} description={m.submissionNominationsDescription()}>
     {#each nominations as { credit, account }, index (index)}
-      {@const creator = { name: account.name ?? account.id, account_id: account.id }}
+      {@const creator = { name: account.name ?? account.id, creator_id: account.id }}
       <Text>
         {credit} →
         <Link href={creatorHref(creator)} hoverCard={linkPreview.creator(creator)}

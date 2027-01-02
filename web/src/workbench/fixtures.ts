@@ -59,7 +59,7 @@ export const DOOR_CHECKS = {
   },
 } satisfies Record<string, OpeningCheck>;
 
-const creators = (...names: string[]) => names.map((name) => ({ name, account_id: null }));
+const creators = (...names: string[]) => names.map((name) => ({ name, creator_id: null }));
 
 const fixtureName = (first_line: string, second_line: string | null = null) => ({
   formal: { first_line, second_line },
@@ -879,7 +879,7 @@ const credit = (name: string, creditId: string, nameId: number): PublicBuildCred
   username: null,
   role: "creator",
   attribution: "explicit",
-  account_id: null,
+  creator_id: null,
   credit_id: creditId,
   name_id: nameId,
 });
@@ -903,7 +903,7 @@ export function creatorStats(): CreatorStats {
     multi_size_records: buildSpans().map((span) => ({ ...span, build_id: copper.id })),
     record_holders: [holderOf(copper)],
     record_builds: 2,
-    collaborators: [{ name: "红石猫", account_id: null, shared_builds: 1 }],
+    collaborators: [{ name: "红石猫", creator_id: null, shared_builds: 1 }],
   };
 }
 
