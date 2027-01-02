@@ -54,7 +54,10 @@ test.describe("without JavaScript", () => {
 
 test("applies a typed opening on Enter and shows why the API rejects one", async ({ page }) => {
   await page.goto("/records/java?tag=flush");
-  const pill = page.getByRole("button", { name: new RegExp(`^${m.doorOpeningOther("en")}`) });
+  // "Other patterns" also starts with this word.
+  const pill = page.getByRole("button", {
+    name: new RegExp(`^${m.doorOpeningOther("en")}(?! patterns)`),
+  });
   const field = page.getByRole("textbox", { name: m.doorOpeningLabel("en") });
   // Before the filters hydrate, Enter would load the page instead of swapping the results.
   const button = page.locator("button", { hasText: m.doorOpeningOther("en") });
