@@ -12,10 +12,6 @@ ALTER TABLE ONLY public.tag_implications
 
 CREATE INDEX tag_implications_target_idx ON public.tag_implications USING btree (target_tag_id);
 
-CREATE TRIGGER tag_implications_enqueue_records_delete AFTER DELETE ON public.tag_implications FOR EACH ROW EXECUTE FUNCTION public.enqueue_record_tag_change();
-
-CREATE TRIGGER tag_implications_enqueue_records_insert AFTER INSERT ON public.tag_implications FOR EACH ROW EXECUTE FUNCTION public.enqueue_record_tag_change();
-
 ALTER TABLE ONLY public.tag_implications
     ADD CONSTRAINT tag_implications_source_fkey FOREIGN KEY (source_tag_id) REFERENCES public.tag_definitions(id) ON DELETE CASCADE;
 

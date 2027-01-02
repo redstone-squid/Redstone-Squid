@@ -279,6 +279,9 @@ class RecordInputGeneration(Base, kw_only=True):
         default=None,
         comment="The rules that the kind's records are published under.",
     )
+    tags_digest: Mapped[str | None] = mapped_column(
+        Text, default=None, comment="The official tag declarations the kind was last queued for."
+    )
 
 
 class ComputationRun(Base, kw_only=True):

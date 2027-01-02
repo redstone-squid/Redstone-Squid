@@ -5670,7 +5670,8 @@ COMMENT ON COLUMN public.oauth_states.provider IS 'The namespace this state was 
 
 CREATE TABLE public.official_tag_syncs (
     revision text NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    title_grammar integer
 );
 
 
@@ -5679,6 +5680,13 @@ CREATE TABLE public.official_tag_syncs (
 --
 
 COMMENT ON TABLE public.official_tag_syncs IS 'A revision of the official tag definitions that a deploy applied, newest by `created_at`.';
+
+
+--
+-- Name: COLUMN official_tag_syncs.title_grammar; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.official_tag_syncs.title_grammar IS 'The title rules it applied. Null for syncs from before this was kept.';
 
 
 --
@@ -6330,6 +6338,7 @@ CREATE TABLE public.record_input_generations (
     generation bigint DEFAULT 1 NOT NULL,
     frontier_baselined boolean DEFAULT false NOT NULL,
     rules_revision_id bigint,
+    tags_digest text,
     CONSTRAINT record_input_generations_generation_check CHECK ((generation >= 0)),
     CONSTRAINT record_input_generations_kind_check CHECK ((build_kind = ANY (ARRAY['door'::text, 'extender'::text, 'entrance'::text, 'utility'::text, 'flying_machine'::text])))
 );
@@ -6347,6 +6356,13 @@ COMMENT ON TABLE public.record_input_generations IS 'A permanent per-kind counte
 --
 
 COMMENT ON COLUMN public.record_input_generations.rules_revision_id IS 'The rules that the kind''s records are published under.';
+
+
+--
+-- Name: COLUMN record_input_generations.tags_digest; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.record_input_generations.tags_digest IS 'The official tag declarations the kind was last queued for.';
 
 
 --
@@ -8211,6 +8227,7 @@ CREATE TABLE public.tag_definitions (
     edition text,
     pattern_group text,
     previous_meanings jsonb DEFAULT '[]'::jsonb NOT NULL,
+    declaration_digest text,
     CONSTRAINT tag_definitions_authority_check CHECK ((authority = ANY (ARRAY['official'::text, 'user'::text]))),
     CONSTRAINT tag_definitions_edition_check CHECK ((edition = ANY (ARRAY['Java'::text, 'Bedrock'::text]))),
     CONSTRAINT tag_definitions_moderation_status_check CHECK ((moderation_status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'archived'::text]))),
@@ -8240,6 +8257,13 @@ COMMENT ON TABLE public.tag_definitions IS 'A canonical tag that may be assigned
 --
 
 COMMENT ON COLUMN public.tag_definitions.opposite_names IS 'Names for the absence of this tag, with the preferred title wording first.';
+
+
+--
+-- Name: COLUMN tag_definitions.declaration_digest; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.tag_definitions.declaration_digest IS 'The declaration an official tag was last synced from, so a sync writes only tags that changed.';
 
 
 --
@@ -13307,27 +13331,6 @@ CREATE TRIGGER tag_aliases_enqueue_search AFTER INSERT OR DELETE OR UPDATE ON pu
 
 
 --
--- Name: tag_definitions tag_definitions_enqueue_records_delete; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER tag_definitions_enqueue_records_delete AFTER DELETE ON public.tag_definitions FOR EACH ROW WHEN (((old.authority = 'official'::text) AND (old.semantic_kind <> 'showcase'::text))) EXECUTE FUNCTION public.enqueue_record_tag_change();
-
-
---
--- Name: tag_definitions tag_definitions_enqueue_records_insert; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER tag_definitions_enqueue_records_insert AFTER INSERT ON public.tag_definitions FOR EACH ROW WHEN (((new.authority = 'official'::text) AND (new.semantic_kind <> 'showcase'::text))) EXECUTE FUNCTION public.enqueue_record_tag_change();
-
-
---
--- Name: tag_definitions tag_definitions_enqueue_records_update; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER tag_definitions_enqueue_records_update AFTER UPDATE ON public.tag_definitions FOR EACH ROW WHEN ((((old.authority = 'official'::text) AND (old.semantic_kind <> 'showcase'::text)) OR ((new.authority = 'official'::text) AND (new.semantic_kind <> 'showcase'::text)))) EXECUTE FUNCTION public.enqueue_record_tag_change();
-
-
---
 -- Name: tag_definitions tag_definitions_enqueue_search; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -13339,20 +13342,6 @@ CREATE TRIGGER tag_definitions_enqueue_search AFTER INSERT OR DELETE OR UPDATE O
 --
 
 CREATE TRIGGER tag_definitions_reserve_slug BEFORE INSERT OR UPDATE OF slug ON public.tag_definitions FOR EACH ROW EXECUTE FUNCTION public.reserve_tag_slug();
-
-
---
--- Name: tag_implications tag_implications_enqueue_records_delete; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER tag_implications_enqueue_records_delete AFTER DELETE ON public.tag_implications FOR EACH ROW EXECUTE FUNCTION public.enqueue_record_tag_change();
-
-
---
--- Name: tag_implications tag_implications_enqueue_records_insert; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER tag_implications_enqueue_records_insert AFTER INSERT ON public.tag_implications FOR EACH ROW EXECUTE FUNCTION public.enqueue_record_tag_change();
 
 
 --

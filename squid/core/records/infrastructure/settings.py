@@ -23,6 +23,7 @@ from squid.core.records.models import (
     RulesRevision,
 )
 from squid.core.records.timeline_models import TimelineCurrent, TimelineOutcome, in_scope
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
@@ -46,6 +47,10 @@ def _ranking_version(kind: BuildKind) -> str:
     return RANKING_VERSION if own is None else f"{RANKING_VERSION}.{own}"
 
 
+_TAGS_DIGESTS = {kind: OFFICIAL_TAGS.record_digest(kind) for kind in RECORD_KINDS}
+"""Kept apart from the rules revision, since each revision keeps its own copy of every record title."""
+
+
 class PostgresRecordSettings:
     """Each kind's active rules revision and the release aliases records are published at."""
 
@@ -54,14 +59,14 @@ class PostgresRecordSettings:
         self._queue = queue
 
     async def activate_rules(self) -> None:
-        """Activate the rules of every kind, queuing a full recompute of each kind whose rules changed."""
+        """Activate every kind's rules and official tags, queuing a full recompute of each kind where either changed."""
         active = await self._active_rules()
         for kind in RECORD_KINDS:
             if kind not in active:
                 await self.active_rules_revision_id(kind)
 
     async def active_rules_revision_id(self, kind: BuildKind) -> int:
-        """Return the kind's rules revision, activating it and queuing a full recompute if its rules changed."""
+        """Return the kind's rules revision, activating it and queuing a full recompute if its rules or tags changed."""
         if (active := (await self._active_rules()).get(kind)) is not None:
             return active
         # Publications hold this lock until they commit, so take it only to activate. Whoever
@@ -92,22 +97,31 @@ class PostgresRecordSettings:
         await session.execute(
             update(RecordInputGeneration)
             .where(RecordInputGeneration.build_kind == kind)
-            .values(rules_revision_id=revision_id)
+            .values(rules_revision_id=revision_id, tags_digest=_TAGS_DIGESTS[kind])
         )
         await self._queue.enqueue(kind, RecomputeTarget.KIND, "rules_revision_activation")
         return revision_id
 
     async def _active_rules(self) -> dict[BuildKind, int]:
-        """Return the active revision of each kind whose rules match this release."""
+        """Return the active revision of each kind whose rules and official tags match this release."""
         rows = await self._active_session().execute(
-            select(RecordInputGeneration.build_kind, RulesRevision.id, RulesRevision.ranking_version)
+            select(
+                RecordInputGeneration.build_kind,
+                RulesRevision.id,
+                RulesRevision.ranking_version,
+                RecordInputGeneration.tags_digest,
+            )
             .join(RulesRevision, RulesRevision.id == RecordInputGeneration.rules_revision_id)
             .where(
                 RulesRevision.rules_source_digest == RULES_SOURCE_DIGEST,
                 RulesRevision.title_format_version == TITLE_FORMAT_VERSION,
             )
         )
-        return {kind: id_ for kind, id_, version in rows if version == _ranking_version(kind)}
+        return {
+            kind: id_
+            for kind, id_, version, tags in rows
+            if version == _ranking_version(kind) and tags == _TAGS_DIGESTS[kind]
+        }
 
     async def set_version_alias(self, edition: Edition, name: str, version_id: int) -> RecordReleaseAlias:
         """Assign a custom alias and queue publication if its target changed."""

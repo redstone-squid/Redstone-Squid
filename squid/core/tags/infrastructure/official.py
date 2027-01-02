@@ -5,9 +5,11 @@ Run after migrations on every deploy:
     python -m squid.core.tags.infrastructure.official sync
 
 A sync compares the declarations' revision with the last one applied, and does nothing when they
-match. Otherwise it writes each declared tag's definition, translations, applicability and
-implications, adds missing declared aliases, and queues every build for reprojection so stored
-titles follow the new definitions. Changed implications also queue a recompute of every record.
+match. Otherwise it writes the implications and each tag whose declaration changed, which queues
+builds with that tag for reprojection. New title rules (`TITLE_GRAMMAR_REVISION`) queue every build.
+
+Records don't follow this sync. Each release recomputes the build kinds whose tags it declares
+differently (`squid.core.records.infrastructure.settings`), so sync before starting it.
 
 A community tag with a declared key becomes official and keeps its builds.
 
@@ -19,11 +21,11 @@ declarations, to adopt them into `squid.core.tags.official`.
 import argparse
 import asyncio
 import sys
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, fields
 from enum import Enum
 
-from sqlalchemy import delete, insert, select, text, tuple_
+from sqlalchemy import delete, insert, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -35,7 +37,7 @@ from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import DataIntegrityError
 from squid.core.persistence.engine import DatabaseEngine
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind
-from squid.core.tags.domain.official import Implication, OfficialTag, OfficialTags
+from squid.core.tags.domain.official import TITLE_GRAMMAR_REVISION, Implication, OfficialTag, OfficialTags
 from squid.core.tags.models import (
     OfficialTagSync,
     TagAlias,
@@ -60,8 +62,8 @@ async def sync_official_tags(session: AsyncSession, tags: OfficialTags) -> SyncR
         DataIntegrityError: The database has official tags that `tags` does not declare.
     """
     await session.execute(select(text("pg_advisory_xact_lock(hashtextextended('official-tag-sync', 0))")))
-    latest = await session.scalar(select(OfficialTagSync.revision).order_by(OfficialTagSync.created_at.desc()))
-    if latest == tags.revision:
+    latest = await session.scalar(select(OfficialTagSync).order_by(OfficialTagSync.created_at.desc()).limit(1))
+    if latest is not None and latest.revision == tags.revision:
         return SyncResult(tags.revision, applied=False)
 
     keys = {tag.key for tag in tags}
@@ -75,8 +77,13 @@ async def sync_official_tags(session: AsyncSession, tags: OfficialTags) -> SyncR
     )
     rows |= {row.stable_key: row for row in await session.scalars(community)}
     now = Instant.now()
+    changed: list[OfficialTag] = []
     for tag in tags:
         row = rows.get(tag.key)
+        digest = tags.stored_digest(tag)
+        if row is not None and row.declaration_digest == digest:
+            continue
+        changed.append(tag)
         if row is None:
             row = rows[tag.key] = TagDefinition(
                 stable_key=tag.key,
@@ -88,77 +95,67 @@ async def sync_official_tags(session: AsyncSession, tags: OfficialTags) -> SyncR
             )
             session.add(row)
         _apply_definition(row, tag, now)
+        row.declaration_digest = digest
     await session.flush()
 
     ids = {key: row.id for key, row in rows.items()}
-    declared = [ids[tag.key] for tag in tags]
-    await session.execute(delete(TagTranslation).where(TagTranslation.tag_id.in_(declared)))
-    await session.execute(delete(TagApplicability).where(TagApplicability.tag_id.in_(declared)))
+    written = [ids[tag.key] for tag in changed]
+    await session.execute(delete(TagTranslation).where(TagTranslation.tag_id.in_(written)))
+    await session.execute(delete(TagApplicability).where(TagApplicability.tag_id.in_(written)))
     await _insert(
         session,
         TagTranslation,
         [
             {"tag_id": ids[tag.key], "locale": locale, "label": label}
-            for tag in tags
+            for tag in changed
             for locale, label in tag.translations
         ],
     )
     await _insert(
         session,
         TagApplicability,
-        [{"tag_id": ids[tag.key], "build_kind": kind} for tag in tags for kind in tag.applies_to],
+        [{"tag_id": ids[tag.key], "build_kind": kind} for tag in changed for kind in tag.applies_to],
     )
-    await _sync_implications(session, tags, ids)
-    aliases = select(TagAlias.tag_id, TagAlias.normalized_alias).where(TagAlias.tag_id.in_(declared))
+    aliases = select(TagAlias.tag_id, TagAlias.normalized_alias).where(TagAlias.tag_id.in_(written))
     existing_aliases = {(tag_id, alias) for tag_id, alias in await session.execute(aliases)}
     await _insert(
         session,
         TagAlias,
         [
             {"tag_id": ids[tag.key], "alias": alias, "normalized_alias": normalized}
-            for tag in tags
+            for tag in changed
             for alias in tag.aliases
             if (ids[tag.key], normalized := " ".join(alias.casefold().split())) not in existing_aliases
         ],
     )
-    # Titles are stored on each build's search projection, so rebuild them under the new rules.
+    # Writing these queues nothing. A tag's digest covers the titles that its implications change.
     await session.execute(
-        text("SELECT public.upsert_search_projection_request('build', id::text, 'upsert') FROM builds")
+        delete(TagImplication).where(TagImplication.source_tag_id.in_([ids[tag.key] for tag in tags]))
     )
-    # Translation-only edits leave the tag definition unchanged. Refresh the tag
-    # documents too so records that read their spellings get queued.
-    await session.execute(
-        text("""
-            SELECT public.upsert_search_projection_requests(
-                'metadata', array_agg('tag:' || id), 'upsert'
-            ) FROM tag_definitions WHERE authority = 'official'
-        """)
-    )
-    # A rollback applies a revision that was synced before, which must become the newest again.
-    await session.execute(
-        pg_insert(OfficialTagSync)
-        .values(revision=tags.revision, created_at=now)
-        .on_conflict_do_update(index_elements=[OfficialTagSync.revision], set_={"created_at": now})
-    )
-    return SyncResult(tags.revision, applied=True)
-
-
-async def _sync_implications(session: AsyncSession, tags: OfficialTags, ids: Mapping[str, int]) -> None:
-    """Write only the differences, since any change to this table recomputes every record."""
-    wanted = {(ids[tag.key], ids[key], kind) for tag in tags for kind in BuildKind for key in tag.implied(kind)}
-    columns = (TagImplication.source_tag_id, TagImplication.target_tag_id, TagImplication.build_kind)
-    declared = select(*columns).where(TagImplication.source_tag_id.in_([ids[tag.key] for tag in tags]))
-    stored = {(source, target, kind) for source, target, kind in await session.execute(declared)}
-    if removed := stored - wanted:
-        await session.execute(delete(TagImplication).where(tuple_(*columns).in_(sorted(removed))))
     await _insert(
         session,
         TagImplication,
         [
-            {"source_tag_id": source, "target_tag_id": target, "build_kind": kind}
-            for source, target, kind in sorted(wanted - stored)
+            {"source_tag_id": ids[tag.key], "target_tag_id": ids[key], "build_kind": kind}
+            for tag in tags
+            for kind in BuildKind
+            for key in tag.implied(kind)
         ],
     )
+    # Triggers queue the builds of each tag written. New title rules can reword any build.
+    if latest is None or latest.title_grammar != TITLE_GRAMMAR_REVISION:
+        await session.execute(
+            text("SELECT public.upsert_search_projection_request('build', id::text, 'upsert') FROM builds")
+        )
+    # A rollback applies a revision that was synced before, which must become the newest again.
+    await session.execute(
+        pg_insert(OfficialTagSync)
+        .values(revision=tags.revision, title_grammar=TITLE_GRAMMAR_REVISION, created_at=now)
+        .on_conflict_do_update(
+            index_elements=[OfficialTagSync.revision], set_={"created_at": now, "title_grammar": TITLE_GRAMMAR_REVISION}
+        )
+    )
+    return SyncResult(tags.revision, applied=True)
 
 
 def _apply_definition(row: TagDefinition, tag: OfficialTag, now: Instant) -> None:

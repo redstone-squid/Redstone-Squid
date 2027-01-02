@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from squid.core.records.domain.models import RECORD_KINDS
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.domain.official import Expansion, OfficialTag, OfficialTags, Trait
 from squid.core.tags.official import OFFICIAL_TAGS
@@ -70,3 +71,15 @@ def test_implied_tags_follow_chains_on_each_kind() -> None:
     assert "flush" not in OFFICIAL_TAGS.implied_keys(["full_seamless"], None)
     assert OFFICIAL_TAGS.without_implied(["hidden_sand", "sand", "funnel"], "door") == {"hidden_sand", "funnel"}
     assert OFFICIAL_TAGS.without_implied(["sand"], "door") == {"sand"}
+
+
+def test_record_digests_change_only_for_kinds_an_edit_affects() -> None:
+    def changed(key: str, **edit: object) -> set[str]:
+        edited = OfficialTags(replace(tag, **edit) if tag.key == key else tag for tag in OFFICIAL_TAGS)  # type: ignore[arg-type]
+        return {kind for kind in RECORD_KINDS if edited.record_digest(kind) != OFFICIAL_TAGS.record_digest(kind)}
+
+    assert changed("iris", aliases=("eye",), description="Changed.") == set()
+    # Full Seamless reaches Flush through this one, but only on extenders.
+    assert changed("quart_seamless", implies=()) == {"extender"}
+    # The database doesn't store incompatible tags, so only the digest notices this.
+    assert changed("semi_seamless", incompatible=("glass",)) == {"door"}

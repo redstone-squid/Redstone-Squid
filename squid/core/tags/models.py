@@ -245,6 +245,8 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
         default=None,
     )
     archived_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
+    declaration_digest: Mapped[str | None] = mapped_column(Text, default=None)
+    """The declaration an official tag was last synced from, so a sync writes only tags that changed."""
     withdrawn: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
 
     translations: Mapped[list[TagTranslation]] = relationship(
@@ -648,6 +650,8 @@ class OfficialTagSync(CreatedAtMixin, Base, kw_only=True):
     __tablename__ = "official_tag_syncs"
 
     revision: Mapped[str] = mapped_column(Text, primary_key=True)
+    title_grammar: Mapped[int | None] = mapped_column(Integer, default=None)
+    """The title rules it applied. Null for syncs from before this was kept."""
 
 
 def convert_display_value(

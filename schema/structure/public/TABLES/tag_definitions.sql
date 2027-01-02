@@ -28,6 +28,7 @@ CREATE TABLE public.tag_definitions (
     edition text,
     pattern_group text,
     previous_meanings jsonb DEFAULT '[]'::jsonb NOT NULL,
+    declaration_digest text,
     CONSTRAINT tag_definitions_authority_check CHECK ((authority = ANY (ARRAY['official'::text, 'user'::text]))),
     CONSTRAINT tag_definitions_edition_check CHECK ((edition = ANY (ARRAY['Java'::text, 'Bedrock'::text]))),
     CONSTRAINT tag_definitions_moderation_status_check CHECK ((moderation_status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'archived'::text]))),
@@ -48,6 +49,8 @@ COMMENT ON TABLE public.tag_definitions IS 'A canonical tag that may be assigned
 
 COMMENT ON COLUMN public.tag_definitions.opposite_names IS 'Names for the absence of this tag, with the preferred title wording first.';
 
+COMMENT ON COLUMN public.tag_definitions.declaration_digest IS 'The declaration an official tag was last synced from, so a sync writes only tags that changed.';
+
 ALTER TABLE ONLY public.tag_definitions
     ADD CONSTRAINT tag_definitions_id_value_type_key UNIQUE (id, value_type);
 
@@ -62,12 +65,6 @@ CREATE INDEX tag_definitions_created_by_idx ON public.tag_definitions USING btre
 CREATE INDEX tag_definitions_lookup_idx ON public.tag_definitions USING btree (normalized_name, semantic_kind);
 
 CREATE UNIQUE INDEX tag_definitions_query_name_key ON public.tag_definitions USING btree (query_name) WHERE ((moderation_status <> 'rejected'::text) AND (NOT withdrawn));
-
-CREATE TRIGGER tag_definitions_enqueue_records_delete AFTER DELETE ON public.tag_definitions FOR EACH ROW WHEN (((old.authority = 'official'::text) AND (old.semantic_kind <> 'showcase'::text))) EXECUTE FUNCTION public.enqueue_record_tag_change();
-
-CREATE TRIGGER tag_definitions_enqueue_records_insert AFTER INSERT ON public.tag_definitions FOR EACH ROW WHEN (((new.authority = 'official'::text) AND (new.semantic_kind <> 'showcase'::text))) EXECUTE FUNCTION public.enqueue_record_tag_change();
-
-CREATE TRIGGER tag_definitions_enqueue_records_update AFTER UPDATE ON public.tag_definitions FOR EACH ROW WHEN ((((old.authority = 'official'::text) AND (old.semantic_kind <> 'showcase'::text)) OR ((new.authority = 'official'::text) AND (new.semantic_kind <> 'showcase'::text)))) EXECUTE FUNCTION public.enqueue_record_tag_change();
 
 CREATE TRIGGER tag_definitions_enqueue_search AFTER INSERT OR DELETE OR UPDATE ON public.tag_definitions FOR EACH ROW EXECUTE FUNCTION public.enqueue_metadata_search_projection();
 

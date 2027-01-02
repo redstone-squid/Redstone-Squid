@@ -23,8 +23,8 @@ async def test_sync_writes_declarations_once(migrated_session_factory: async_ses
         exported = {tag.key: tag for tag in await export_official_tags(session)}
 
     for declared in OFFICIAL_TAGS:
-        # Record and block kinds, incompatible tags, family and translated descriptions, block rules, traits, expansion kinds and
-        # orientations live in git.
+        # Record and block kinds, incompatible tags, family and translated descriptions, block rules, traits,
+        # expansion kinds and orientations live in git.
         assert exported[declared.key] == replace(
             declared,
             record_kinds=None,
@@ -56,7 +56,11 @@ async def test_sync_updates_and_retires_tags(migrated_session_factory: async_ses
         for tag in OFFICIAL_TAGS
     )
     async with migrated_session_factory.begin() as session:
+        await session.execute(text("DELETE FROM search_projection_queue"))
         assert (await sync_official_tags(session, changed)).applied
+        queued = await session.scalars(text("SELECT source_key FROM search_projection_queue"))
+        edited = await session.scalars(select(TagDefinition.id).where(TagDefinition.stable_key.in_(("iris", "onion"))))
+        assert set(queued) == {f"tag:{id_}" for id_ in edited}
         rows = {
             row.stable_key: row
             for row in await session.scalars(select(TagDefinition).options(selectinload(TagDefinition.aliases)))

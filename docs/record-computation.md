@@ -153,7 +153,9 @@ answer different questions:
 | `title_format_version` | The implementation that names records | When the same category and criterion can produce different catalogue wording. |
 
 Each build kind has its own active combination. When a release changes it, the worker
-queues a full rebuild of that kind only. A build edit advances the input generation under
+queues a full rebuild of that kind only. Edits to official tags do the same for the kinds they
+apply to, compared through `record_input_generations.tags_digest`. They keep the rules revision,
+since each revision stores its own copy of every title. A build edit advances the input generation under
 the same rules revision.
 
 ## Publication

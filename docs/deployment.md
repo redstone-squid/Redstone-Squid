@@ -44,8 +44,9 @@ Set `compatible_with_parent = True` in a new migration only after checking that
 the previous release can still read and write the upgraded schema. Rollback
 readiness requires every intervening upgrade to declare compatibility.
 
-The tag sync does nothing unless `squid/core/tags/official.py` changed. Then it queues a full record
-rebuild and indexes every build again, which takes hours, so group tag edits into one release.
+The tag sync does nothing unless `squid/core/tags/official.py` changed. Then it indexes
+the builds of each changed tag again, or every build, which takes hours, when `TITLE_GRAMMAR_REVISION`
+changed. The new worker recomputes the records of each build kind whose tags changed.
 It stops the deploy before cutover if the database has an official tag that git doesn't declare.
 
 ## Search storage rollout

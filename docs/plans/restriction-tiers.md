@@ -10,8 +10,7 @@ Sync; the hipster and flush tiers. `squid/core/tags/official.py` declares them w
 
 Records, filters and titles follow `implies`. A build competes for everything its restrictions
 imply, filters that don't match exactly also accept tags that imply a chosen one, and titles leave
-out what is implied. The tag sync stores the implications of each build kind in `tag_implications`,
-where a change recomputes every record.
+out what is implied. The tag sync stores the implications of each build kind in `tag_implications`.
 
 ## Left to do
 

@@ -28,6 +28,22 @@ TITLE_GRAMMAR_REVISION = 2
 """Bump when a change to the title rules should rebuild stored titles on the next sync."""
 
 
+_UNSTORED_FIELDS = frozenset(
+    {"family", "translated_descriptions", "implies", "incompatible", "blocks", "block_kinds", "record_kinds"}
+)
+"""Fields that neither a tag's rows nor a build's title read. Titles do read what a tag implies, which is added back."""
+
+_NON_RECORD_FIELDS = (_UNSTORED_FIELDS - {"incompatible"}) | {
+    "applies_to",
+    "aliases",
+    "description",
+    "group",
+    "query_name",
+    "rules_anchor",
+}
+"""Fields that no record's competitors or title depend on, or that are added back for one build kind."""
+
+
 type Translations = tuple[tuple[str, str], ...]
 """One text in other languages, as pairs of locale and wording."""
 
@@ -302,13 +318,33 @@ class OfficialTags:
     @cached_property
     def revision(self) -> str:
         """Fingerprint of these definitions and the title rules, which the sync stores."""
-        tags = [asdict(self._tags[key]) for key in sorted(self._tags)]
-        # Sets are sorted because string hashing, and so set order, differs between processes.
-        state = json.dumps(
-            [TITLE_GRAMMAR_REVISION, tags],
-            default=lambda value: sorted(value) if isinstance(value, frozenset) else str(value),
+        return _digest([TITLE_GRAMMAR_REVISION, [asdict(self._tags[key]) for key in sorted(self._tags)]])
+
+    def stored_digest(self, tag: OfficialTag) -> str:
+        """Fingerprint of what the database stores about `tag` and the titles of builds with it."""
+        kinds = {kind for each in self for link in each.implies if isinstance(link, Implication) for kind in link.kinds}
+        implied = {kind or "": sorted(self._implied_by(tag.key, kind)) for kind in (None, *sorted(kinds))}
+        return _digest([_without(tag, _UNSTORED_FIELDS), implied])
+
+    def record_digest(self, kind: str) -> str:
+        """Fingerprint of what the records of `kind` depend on: how its tags compete and how titles name them."""
+        return _digest(
+            [
+                [_without(tag, _NON_RECORD_FIELDS), sorted(self._implied_by(tag.key, kind)), tag.has_records(kind)]
+                for tag in sorted(self, key=lambda tag: tag.key)
+                if tag.kind is not TagSemanticKind.SHOWCASE and kind in tag.applies_to
+            ]
         )
-        return hashlib.sha256(state.encode()).hexdigest()
+
+
+def _without(tag: OfficialTag, excluded: frozenset[str]) -> dict[str, object]:
+    return {name: value for name, value in asdict(tag).items() if name not in excluded}
+
+
+def _digest(state: object) -> str:
+    # Sets are sorted because string hashing, and so set order, differs between processes.
+    text = json.dumps(state, default=lambda value: sorted(value) if isinstance(value, frozenset) else str(value))
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def _name_key(name: str) -> str:
