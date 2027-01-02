@@ -68,7 +68,7 @@ const errorMessages = {
   COLLECTION_ENTRY_LIMIT: null,
   COLLECTION_LIMIT: null,
   CLAIM_NOT_FOUND: m.errorGone,
-  CREATOR_ALIAS_NOT_FOUND: m.errorGone,
+  CREDITED_NAME_NOT_FOUND: m.errorGone,
   CONFIGURATION_ERROR: m.errorGeneric,
   CONSENT_REQUIRED: m.errorConsent,
   CONSENT_VERSION_STALE: m.errorConsent,

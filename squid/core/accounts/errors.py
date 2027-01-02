@@ -258,15 +258,15 @@ class StaleConsentNoticeError(ConflictError):
         self.current = current
 
 
-class CreatorAliasNotFoundError(NotFoundError):
+class CreditedNameNotFoundError(NotFoundError):
     """No creator alias exists with the requested ID or normalized name."""
 
     default_message = tr(
         t"accounts-errors-no-build-credits-a-creator-by-that = No build credits a creator by that name."
     )
     default_title = tr(t"accounts-creator-name-not-found = Creator name not found")
-    default_code = ErrorCode.CREATOR_ALIAS_NOT_FOUND
-    default_resource = "creator_alias"
+    default_code = ErrorCode.CREDITED_NAME_NOT_FOUND
+    default_resource = "credited_name"
     default_end_user_action = tr(
         t"accounts-creator-name-check = Check the spelling against the creator list on a build you worked on."
     )
@@ -286,7 +286,7 @@ class AliasAlreadyClaimedError(ConflictError):
     default_message = tr(t"accounts-creator-name-claimed = A selected build credit already belongs to another account.")
     default_title = tr(t"accounts-creator-name-already-claimed = Build credit already assigned")
     default_code = ErrorCode.ALIAS_ALREADY_CLAIMED
-    default_resource = "creator_alias"
+    default_resource = "credited_name"
     default_end_user_action = tr(
         t"accounts-credit-confirm-reassign = Confirm the reassignment to move the credit to the claimant."
     )
@@ -312,7 +312,7 @@ class ClaimNotFoundError(NotFoundError):
     default_message = tr(t"accounts-no-pending-claim-matches-id = No pending claim matches that ID.")
     default_title = tr(t"accounts-errors-claim-not-found = Claim not found")
     default_code = ErrorCode.CLAIM_NOT_FOUND
-    default_resource = "creator_alias_claim"
+    default_resource = "credit_claim"
 
     def __init__(self, claim_id: int) -> None:
         super().__init__(context={"claim_id": claim_id}, public_context={"claim_id": claim_id})

@@ -182,7 +182,7 @@ class MockAccountManager(AccountService):
         """Answer from nothing; no repository is attached."""
 
     @override
-    async def get_creator_alias(self, alias: int | str) -> CreatorAlias | None:
+    async def get_credited_name(self, alias: int | str) -> CreatorAlias | None:
         return None
 
     @override

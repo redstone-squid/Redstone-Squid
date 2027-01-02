@@ -36,7 +36,7 @@ from squid.core.accounts.errors import (
     AccountNotFoundError,
     AliasAlreadyClaimedError,
     ClaimNotFoundError,
-    CreatorAliasNotFoundError,
+    CreditedNameNotFoundError,
     LastIdentityError,
     MinecraftAccountNotFoundError,
 )
@@ -799,7 +799,7 @@ class PostgresAccountRepository:
             select(CreatorAlias).where(CreatorAlias.normalized_name == fold_creator_name(name)).with_for_update()
         )
         if alias is None:
-            raise CreatorAliasNotFoundError(name)
+            raise CreditedNameNotFoundError(name)
         owners = func.build_credit_accounts().table_valued("build_id", "position", "account_id")
         query = (
             select(BuildCredit.id, BuildCredit.build_id, owners.c.account_id)

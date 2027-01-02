@@ -190,7 +190,7 @@ Creator pages are about people: `/creators/[id]` takes a public account ID. A na
   No activity, collaborators, counts strip or per-year chart: those describe a person, and the owner's P13 is one step away.
 - *Hidden profiles:* their credits count under "No public profile", so no segment shows which builds one hidden person owns. They are not offered for claiming.
 - *Actions:* "Ask to be credited" (primary while credits remain that nobody owns or the viewer has asked for; anonymous visitors go to sign-in and come back to the confirmation). It opens `claim=1`, which explains that a moderator decides which of the unlinked builds are the viewer's, and later builds under the name aren't included, with "Send request" and "Cancel". Afterwards the header says the request awaits review and links to Credits.
-- *Data:* `creator-aliases/summary` (`owners`, `unlinked_credits`, `viewer.pending_credit_ids`), `builds?creator_name_id=` with `account_id=` or `unattributed=true` (items 87, 101), claims (items 24–26).
+- *Data:* `credited-names/summary` (`owners`, `unlinked_credits`, `viewer.pending_credit_ids`), `builds?creator_name_id=` with `account_id=` or `unattributed=true` (items 87, 101), claims (items 24–26).
 
 **P18. Collection `/collections/[id]?edit=`**
 - *Goal:* read a list someone curated and open what is in it. For the owner, shape the list.

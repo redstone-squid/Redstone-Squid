@@ -993,7 +993,7 @@ async function routeRequest(request: Request): Promise<Response> {
     collaborators: [],
   };
   // Space Builder's credits all belong to the fixture account; CircuitSage's belong to nobody.
-  if (url.pathname === "/v1/creator-aliases/summary") {
+  if (url.pathname === "/v1/credited-names/summary") {
     const name = url.searchParams.get("name")?.toLowerCase();
     const user = cookie(request, "__Host-squid_session");
     const viewer =
@@ -1406,7 +1406,7 @@ async function routeRequest(request: Request): Promise<Response> {
     );
   }
   if (
-    url.pathname === "/v1/creator-aliases/7/claims" &&
+    url.pathname === "/v1/credited-names/7/claims" &&
     request.method === "POST" &&
     csrfMatches(request)
   ) {

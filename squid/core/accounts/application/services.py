@@ -394,7 +394,7 @@ class AccountService:
             surviving_account_id=surviving_account_id, absorbed_account_id=ticket.account_id
         )
 
-    async def get_creator_alias(self, alias: int | str) -> CreatorAlias | None:
+    async def get_credited_name(self, alias: int | str) -> CreatorAlias | None:
         """Return a creator credit by ID or by name without loading its linked account."""
         async with self._uow_factory() as uow:
             if isinstance(alias, int):

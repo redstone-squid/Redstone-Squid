@@ -6662,7 +6662,7 @@
           "accounts"
         ],
         "summary": "RefreshMinecraftIdentity",
-        "description": "Re-read an account's linked Minecraft name and reconcile its creator credit.\n\nAnother account's name needs `account.identity.refresh_any`. Rate limited and\nidempotency-gated because it reaches Mojang on every call.",
+        "description": "Re-read an account's linked Minecraft name. Credits on builds keep the name they were published with.\n\nAnother account's name needs `account.identity.refresh_any`. Rate limited and\nidempotency-gated because it reaches Mojang on every call.",
         "operationId": "account_minecraft_refresh",
         "parameters": [
           {
@@ -68970,17 +68970,17 @@
         ]
       }
     },
-    "/v1/creator-aliases/{alias_id}": {
+    "/v1/credited-names/{name_id}": {
       "get": {
         "tags": [
           "creators"
         ],
-        "summary": "GetCreatorAlias",
-        "description": "Return a creator credit without exposing its linked account.",
-        "operationId": "creator_alias_get",
+        "summary": "GetCreditedName",
+        "description": "Return a name that builds credit. Its summary says who owns those credits.",
+        "operationId": "credited_name_get",
         "parameters": [
           {
-            "name": "alias_id",
+            "name": "name_id",
             "in": "path",
             "schema": {
               "type": "integer"
@@ -69006,7 +69006,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatorAliasDetail"
+                  "$ref": "#/components/schemas/CreditedNameDetail"
                 }
               }
             }
@@ -69108,14 +69108,14 @@
         }
       }
     },
-    "/v1/creator-aliases/lookup": {
+    "/v1/credited-names/lookup": {
       "get": {
         "tags": [
           "creators"
         ],
-        "summary": "LookUpCreatorAlias",
-        "description": "Find a creator credit by name, ignoring case and Unicode spelling differences.",
-        "operationId": "creator_alias_lookup",
+        "summary": "LookUpCreditedName",
+        "description": "Find a credited name, ignoring case and Unicode spelling differences.",
+        "operationId": "credited_name_lookup",
         "parameters": [
           {
             "name": "name",
@@ -69148,7 +69148,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatorAliasDetail"
+                  "$ref": "#/components/schemas/CreditedNameDetail"
                 }
               }
             }
@@ -69250,14 +69250,14 @@
         }
       }
     },
-    "/v1/creator-aliases/summary": {
+    "/v1/credited-names/summary": {
       "get": {
         "tags": [
           "creators"
         ],
-        "summary": "CreatorNameSummary",
+        "summary": "CreditedNameSummary",
         "description": "Summarize the approved builds crediting this name, who owns those credits, and what the caller has claimed.",
-        "operationId": "creator_name_summary",
+        "operationId": "credited_name_summary",
         "parameters": [
           {
             "name": "name",
@@ -69395,17 +69395,17 @@
         }
       }
     },
-    "/v1/creator-aliases/{alias_id}/claims": {
+    "/v1/credited-names/{name_id}/claims": {
       "post": {
         "tags": [
           "creators"
         ],
         "summary": "ClaimCredits",
         "description": "Request attribution for every published credit under this name that the caller doesn't own.\n\nA moderator reviews the request and may approve only some of its credits.",
-        "operationId": "creator_credit_claim",
+        "operationId": "credited_name_claim",
         "parameters": [
           {
-            "name": "alias_id",
+            "name": "name_id",
             "in": "path",
             "schema": {
               "type": "integer"
@@ -77032,22 +77032,6 @@
         ],
         "title": "ConversationTimeline"
       },
-      "CreatorAliasDetail": {
-        "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "CreatorAliasDetail"
-      },
       "CreatorBuildNotification": {
         "properties": {
           "kind": {
@@ -77486,6 +77470,22 @@
           "id"
         ],
         "title": "CreditedBuild"
+      },
+      "CreditedNameDetail": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CreditedNameDetail"
       },
       "CreditedNameOwnerDetail": {
         "properties": {
@@ -80524,7 +80524,7 @@
           "COLLECTION_ENTRY_LIMIT",
           "COLLECTION_DUPLICATE_ENTRY",
           "CLAIM_NOT_FOUND",
-          "CREATOR_ALIAS_NOT_FOUND",
+          "CREDITED_NAME_NOT_FOUND",
           "CONFIGURATION_ERROR",
           "CONSENT_REQUIRED",
           "CONSENT_VERSION_STALE",

@@ -77,7 +77,7 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="verify"):
             member = members.get(user_id)
             label = member.display_name if member is not None else name
             return await self._discord_page(request, user_id, label, audience=audience)
-        alias = await self.bot.current_application().accounts.get_creator_alias(name)
+        alias = await self.bot.current_application().accounts.get_credited_name(name)
         if alias is None:
             return _personal(_missing_creator_page(name))
         await request.defer("private" if audience == "personal" else "public")

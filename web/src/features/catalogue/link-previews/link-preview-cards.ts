@@ -5,7 +5,7 @@ import {
   accountCreatorStats,
   accountPublicGet,
   buildsSummaryGet,
-  creatorNameSummary,
+  creditedNameSummary,
   recordsSummaryGet,
   tagsLookup,
 } from "@/generated/sdk.gen";
@@ -73,7 +73,7 @@ async function load(
       };
     }
     case "name": {
-      const summary = unwrap(await creatorNameSummary({ client, query: { name: value } }));
+      const summary = unwrap(await creditedNameSummary({ client, query: { name: value } }));
       const { name, stats } = summary;
       return { kind: "creator", name, avatar: null, pronouns: null, bio: null, stats };
     }

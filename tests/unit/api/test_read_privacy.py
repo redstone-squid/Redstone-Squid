@@ -39,7 +39,7 @@ class AccountFake(AccountService):
         pass
 
     @override
-    async def get_creator_alias(self, alias: int | str) -> CreatorAlias | None:
+    async def get_credited_name(self, alias: int | str) -> CreatorAlias | None:
         if alias != 7 and (not isinstance(alias, str) or alias.casefold() != "builder"):
             return None
         return CreatorAlias(id=7, name="Builder")
@@ -69,8 +69,8 @@ def test_creator_alias_never_exposes_linked_account() -> None:
     app, _database = build_app(accounts=AccountFake())
 
     with TestClient(app) as client:
-        response = client.get("/v1/creator-aliases/lookup", params={"name": "builder"})
-        by_id = client.get("/v1/creator-aliases/7")
+        response = client.get("/v1/credited-names/lookup", params={"name": "builder"})
+        by_id = client.get("/v1/credited-names/7")
 
     assert response.status_code == 200
     assert by_id.json() == response.json()

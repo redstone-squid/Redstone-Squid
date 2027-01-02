@@ -703,7 +703,7 @@ async def refresh_minecraft_identity(
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> MinecraftIdentityRefresh:
-    """Re-read an account's linked Minecraft name and reconcile its creator credit.
+    """Re-read an account's linked Minecraft name. Credits on builds keep the name they were published with.
 
     Another account's name needs `account.identity.refresh_any`. Rate limited and
     idempotency-gated because it reaches Mojang on every call.

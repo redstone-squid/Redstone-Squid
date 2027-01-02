@@ -4,7 +4,7 @@ A **creator** is a public person: a page, names, handles and credits. An **accou
 someone signs in, with its permissions and settings. Today they are one row, so we cannot show
 that a credited Discord user also runs a YouTube channel until they sign in and say so.
 
-Not started. Agreed on 2027-01-02: the split, and that staff can edit creators nobody has claimed
+Cleanup started, the split has not. Agreed on 2027-01-02: the split, and that staff can edit creators nobody has claimed
 while everyone else suggests changes to them.
 
 ## Rules
@@ -158,8 +158,10 @@ Each step can ship alone.
 
 ## Clean up in the same pass
 
-Step 1 rewrites all of this code anyway. Do the renames and deletions as separate commits before the
-migration, so the migration's diff shows only the split.
+Step 1 rewrites all of this code anyway. Done so far: the Minecraft link prompt counts the builds it
+attributes, claim conflicts name the current owner, `/creator-aliases` is `/credited-names`, and the
+records class named `BuildCredit` is `EntrantBuilds`. The rest changes stored values or tables, so it
+goes in the same migration as the split.
 
 **One rule for ownership.** `build_credit_accounts()` in SQL and `attributed_credits()` in Python both
 decide who owns a credit, and some queries join both. Keep one SQL view that returns the
@@ -171,9 +173,8 @@ enum. `CreditKind` then only says whether a credit is a name, a platform referen
 
 **One word per thing.** "Alias", "credited name" and "creator name" are the same thing, and "creator"
 sometimes means an account. Use *credited name* for the spelling and *creator* for the person.
-`/creator-aliases` becomes `/credited-names`, creator pages move from `/accounts/{id}` to
-`/creators/{id}`, and `records.domain.credit.BuildCredit`, which has nothing to do with people, gets
-another name.
+The `creator_aliases` table and `CreatorAlias` follow the API's rename, and creator pages move from
+`/accounts/{id}` to `/creators/{id}`.
 
 **Split `accounts`.** Its service has 818 lines and its repository 1,369, covering sign-in, profiles,
 claims, merges and verification codes. Creators, handles, suggestions and attribution become
@@ -190,15 +191,7 @@ themselves. Return people and bare names from one source, with the second line d
 **Delete what no longer does anything.**
 
 - `account_source = 'conflict'`, which nothing writes.
-- `CreatorProfile`, which duplicates `PublicCreatorProfile`. Only the claim conflict error uses it, to
-  name the current owner, but nothing passes it the owner's public ID, so the name never appears.
-  Show the reviewer the owner again.
-- `CreditPreview`'s contested state and the docstrings about linking claiming aliases. Linking has not
-  done that since ownership moved to credits.
 - The empty `selected_credits` path for old claims, after the migration fills in or closes them.
-
-**Fix the Minecraft link prompt.** `_preview_link` never fills `credit`, so the bot always says linking
-reattributes nothing. Count the credits whose stable ID matches. This one can ship before the rest.
 
 ## Migration
 

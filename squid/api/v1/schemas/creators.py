@@ -11,8 +11,8 @@ from squid.core.accounts.models import AccountIdentity, AliasClaim, CreatorAlias
 from squid.core.builds.history import HistoryActor
 
 
-class CreatorAliasDetail(BaseModel):
-    """A public creator credit with no linked account information."""
+class CreditedNameDetail(BaseModel):
+    """A name that builds credit, which several people can share."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -20,7 +20,7 @@ class CreatorAliasDetail(BaseModel):
     name: str
 
     @classmethod
-    def from_domain(cls, alias: CreatorAlias) -> CreatorAliasDetail:
+    def from_domain(cls, alias: CreatorAlias) -> CreditedNameDetail:
         assert alias.id is not None
         return cls(id=alias.id, name=alias.name)
 

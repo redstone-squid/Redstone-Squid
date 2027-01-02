@@ -23,12 +23,12 @@ from squid.api.idempotency import reserve_idempotent_request
 from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.security import requires
 from squid.api.v1.schemas.creators import (
-    CreatorAliasDetail,
     CreditClaimApproval,
     CreditClaimDetail,
     CreditClaimReview,
+    CreditedNameDetail,
 )
-from squid.core.accounts.errors import CreatorAliasNotFoundError
+from squid.core.accounts.errors import CreditedNameNotFoundError
 from squid.core.builds.domain import BuildListFilters
 from squid.core.builds.domain.credits import CreditRole
 from squid.core.catalogue.application import CreatorStats
@@ -43,35 +43,35 @@ from squid.core.permissions.domain.catalogue import (
 
 
 @get(
-    "/{alias_id:int}",
+    "/{name_id:int}",
     responses=responses(404, 422, 503),
-    operation_id="creator_alias_get",
+    operation_id="credited_name_get",
     security=[ANONYMOUS],
     opt=contract(cli=transport_only()),
 )
-async def get_creator_alias(alias_id: FromPath[int], accounts: Accounts, caller: CurrentCaller) -> CreatorAliasDetail:
-    """Return a creator credit without exposing its linked account."""
-    alias = await accounts.get_creator_alias(alias_id)
+async def get_credited_name(name_id: FromPath[int], accounts: Accounts, caller: CurrentCaller) -> CreditedNameDetail:
+    """Return a name that builds credit. Its summary says who owns those credits."""
+    alias = await accounts.get_credited_name(name_id)
     if alias is None:
-        raise CreatorAliasNotFoundError(alias_id)
-    return CreatorAliasDetail.from_domain(alias)
+        raise CreditedNameNotFoundError(name_id)
+    return CreditedNameDetail.from_domain(alias)
 
 
 @get(
     "/lookup",
     responses=responses(404, 422, 503),
-    operation_id="creator_alias_lookup",
+    operation_id="credited_name_lookup",
     security=[ANONYMOUS],
     opt=contract(cli=transport_only()),
 )
-async def look_up_creator_alias(
+async def look_up_credited_name(
     name: Annotated[str, QueryParameter(min_length=1, max_length=255)], accounts: Accounts, caller: CurrentCaller
-) -> CreatorAliasDetail:
-    """Find a creator credit by name, ignoring case and Unicode spelling differences."""
-    alias = await accounts.get_creator_alias(name)
+) -> CreditedNameDetail:
+    """Find a credited name, ignoring case and Unicode spelling differences."""
+    alias = await accounts.get_credited_name(name)
     if alias is None:
-        raise CreatorAliasNotFoundError(name)
-    return CreatorAliasDetail.from_domain(alias)
+        raise CreditedNameNotFoundError(name)
+    return CreditedNameDetail.from_domain(alias)
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,11 +122,11 @@ class CreditedNameSummary:
 @get(
     "/summary",
     responses=responses(404, 422, 503),
-    operation_id="creator_name_summary",
+    operation_id="credited_name_summary",
     security=[ANONYMOUS, WEB],
     opt=contract(cli=transport_only()),
 )
-async def creator_name_summary(
+async def credited_name_summary(
     name: Annotated[str, QueryParameter(min_length=1, max_length=255)],
     accounts: Accounts,
     build_queries: BuildQueries,
@@ -134,9 +134,9 @@ async def creator_name_summary(
     caller: CurrentCaller,
 ) -> CreditedNameSummary:
     """Summarize the approved builds crediting this name, who owns those credits, and what the caller has claimed."""
-    alias = await accounts.get_creator_alias(name)
+    alias = await accounts.get_credited_name(name)
     if alias is None:
-        raise CreatorAliasNotFoundError(name)
+        raise CreditedNameNotFoundError(name)
     stats = await statistics.creator_stats(BuildListFilters(creator_name_ids=(alias.id,)))
     ownership = await accounts.credit_ownership(alias.id)
     builds = {
@@ -162,8 +162,8 @@ async def creator_name_summary(
 
 
 @post(
-    "/{alias_id:int}/claims",
-    operation_id="creator_credit_claim",
+    "/{name_id:int}/claims",
+    operation_id="credited_name_claim",
     response_headers={"Cache-Control": "private, no-store"},
     security=[WEB_WRITE, DEVICE],
     guards=[requires(ACCOUNT_SELF_MANAGE)],
@@ -172,7 +172,7 @@ async def creator_name_summary(
     dependencies={"_reservation": Provide(reserve_idempotent_request)},
 )
 async def claim_credits(
-    alias_id: FromPath[int],
+    name_id: FromPath[int],
     accounts: Accounts,
     caller: CurrentCaller,
     *,
@@ -182,9 +182,9 @@ async def claim_credits(
 
     A moderator reviews the request and may approve only some of its credits.
     """
-    name = await accounts.get_creator_alias(alias_id)
+    name = await accounts.get_credited_name(name_id)
     if name is None:
-        raise CreatorAliasNotFoundError(alias_id)
+        raise CreditedNameNotFoundError(name_id)
     claim = await accounts.request_alias_claim(name.name)
     return CreditClaimDetail.from_claim(claim)
 
@@ -271,7 +271,7 @@ router = Router(
         "build_queries": Provide(get_build_queries, sync_to_thread=False),
         "statistics": Provide(get_catalogue_stats, sync_to_thread=False),
     },
-    path="/creator-aliases",
+    path="/credited-names",
     tags=["creators"],
-    route_handlers=[get_creator_alias, look_up_creator_alias, creator_name_summary, claim_credits],
+    route_handlers=[get_credited_name, look_up_credited_name, credited_name_summary, claim_credits],
 )

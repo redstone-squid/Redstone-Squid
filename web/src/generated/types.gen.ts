@@ -1305,14 +1305,6 @@ export type ConversationTimeline = {
 };
 
 /**
- * CreatorAliasDetail
- */
-export type CreatorAliasDetail = {
-    id: number;
-    name: string;
-};
-
-/**
  * CreatorBuildNotification
  */
 export type CreatorBuildNotification = {
@@ -1467,6 +1459,14 @@ export type CreditedAlias = {
 export type CreditedBuild = {
     id: number;
     catalogue_name: CatalogueName;
+};
+
+/**
+ * CreditedNameDetail
+ */
+export type CreditedNameDetail = {
+    id: number;
+    name: string;
 };
 
 /**
@@ -2279,7 +2279,7 @@ export type EntryKind = 'message' | 'note' | 'event';
  *
  * Stable machine-readable application error codes.
  */
-export type ErrorCode = 'ACCOUNT_ALREADY_LINKED' | 'ACCOUNT_DELETION_BLOCKED' | 'ACCOUNT_IDENTITY_NOT_FOUND' | 'ACCOUNT_NOT_FOUND' | 'ALIAS_ALREADY_ADDED' | 'ALIAS_ALREADY_CLAIMED' | 'ALIAS_IN_USE' | 'BUILD_BUSY' | 'BUILD_NOT_FOUND' | 'COLLECTION_LIMIT' | 'COLLECTION_ENTRY_LIMIT' | 'COLLECTION_DUPLICATE_ENTRY' | 'CLAIM_NOT_FOUND' | 'CREATOR_ALIAS_NOT_FOUND' | 'CONFIGURATION_ERROR' | 'CONSENT_REQUIRED' | 'CONSENT_VERSION_STALE' | 'DATA_INTEGRITY_ERROR' | 'DOMAIN_ERROR' | 'INFRASTRUCTURE_ERROR' | 'IDEMPOTENCY_CONFLICT' | 'IDEMPOTENCY_IN_PROGRESS' | 'INTERNAL_ERROR' | 'INVALID_BUILD' | 'INVALID_MESSAGE' | 'INVALID_PAGE_CURSOR' | 'INVALID_QUERY' | 'INVALID_REQUEST' | 'INVALID_STATE' | 'INVALID_ACCOUNT' | 'INVALID_MERGE_CODE' | 'INVALID_PROFILE' | 'INVALID_VERIFICATION_CODE' | 'INVALID_VERSION' | 'LAST_IDENTITY' | 'LINK_RESERVATION_EXPIRED' | 'INVALID_VOTE_CONFIGURATION' | 'MESSAGE_NOT_FOUND' | 'MINECRAFT_ACCOUNT_NOT_FOUND' | 'MINECRAFT_SERVICE_UNAVAILABLE' | 'NOT_FOUND' | 'PERSISTENCE_ERROR' | 'RATE_LIMITED' | 'RECENT_SIGN_IN_REQUIRED' | 'RECORD_NOT_FOUND' | 'REVISION_CONFLICT' | 'REVISION_REQUIRED' | 'SCHEMATIC_INVALID' | 'SCHEMATIC_NOT_FOUND' | 'SCHEMATIC_RENDER_REFUSED' | 'SCHEMATIC_RENDER_UNAVAILABLE' | 'SCHEMATIC_SUPPORT_UNAVAILABLE' | 'SCHEMATIC_TIMEOUT' | 'SCHEMATIC_TOO_LARGE' | 'SCHEMATIC_WORKER_CRASHED' | 'TAG_NOT_FOUND' | 'UNAUTHORIZED' | 'VALIDATION_ERROR' | 'VERIFICATION_ATTEMPTS_EXHAUSTED' | 'VERSION_CATALOG_UNAVAILABLE' | 'VERSION_EXISTS' | 'VERSION_IN_USE' | 'VERSION_NOT_FOUND' | 'VOTE_SESSION_NOT_FOUND';
+export type ErrorCode = 'ACCOUNT_ALREADY_LINKED' | 'ACCOUNT_DELETION_BLOCKED' | 'ACCOUNT_IDENTITY_NOT_FOUND' | 'ACCOUNT_NOT_FOUND' | 'ALIAS_ALREADY_ADDED' | 'ALIAS_ALREADY_CLAIMED' | 'ALIAS_IN_USE' | 'BUILD_BUSY' | 'BUILD_NOT_FOUND' | 'COLLECTION_LIMIT' | 'COLLECTION_ENTRY_LIMIT' | 'COLLECTION_DUPLICATE_ENTRY' | 'CLAIM_NOT_FOUND' | 'CREDITED_NAME_NOT_FOUND' | 'CONFIGURATION_ERROR' | 'CONSENT_REQUIRED' | 'CONSENT_VERSION_STALE' | 'DATA_INTEGRITY_ERROR' | 'DOMAIN_ERROR' | 'INFRASTRUCTURE_ERROR' | 'IDEMPOTENCY_CONFLICT' | 'IDEMPOTENCY_IN_PROGRESS' | 'INTERNAL_ERROR' | 'INVALID_BUILD' | 'INVALID_MESSAGE' | 'INVALID_PAGE_CURSOR' | 'INVALID_QUERY' | 'INVALID_REQUEST' | 'INVALID_STATE' | 'INVALID_ACCOUNT' | 'INVALID_MERGE_CODE' | 'INVALID_PROFILE' | 'INVALID_VERIFICATION_CODE' | 'INVALID_VERSION' | 'LAST_IDENTITY' | 'LINK_RESERVATION_EXPIRED' | 'INVALID_VOTE_CONFIGURATION' | 'MESSAGE_NOT_FOUND' | 'MINECRAFT_ACCOUNT_NOT_FOUND' | 'MINECRAFT_SERVICE_UNAVAILABLE' | 'NOT_FOUND' | 'PERSISTENCE_ERROR' | 'RATE_LIMITED' | 'RECENT_SIGN_IN_REQUIRED' | 'RECORD_NOT_FOUND' | 'REVISION_CONFLICT' | 'REVISION_REQUIRED' | 'SCHEMATIC_INVALID' | 'SCHEMATIC_NOT_FOUND' | 'SCHEMATIC_RENDER_REFUSED' | 'SCHEMATIC_RENDER_UNAVAILABLE' | 'SCHEMATIC_SUPPORT_UNAVAILABLE' | 'SCHEMATIC_TIMEOUT' | 'SCHEMATIC_TOO_LARGE' | 'SCHEMATIC_WORKER_CRASHED' | 'TAG_NOT_FOUND' | 'UNAUTHORIZED' | 'VALIDATION_ERROR' | 'VERIFICATION_ATTEMPTS_EXHAUSTED' | 'VERSION_CATALOG_UNAVAILABLE' | 'VERSION_EXISTS' | 'VERSION_IN_USE' | 'VERSION_NOT_FOUND' | 'VOTE_SESSION_NOT_FOUND';
 
 /**
  * ErrorReportDayDetail
@@ -23764,16 +23764,16 @@ export type TagAliasCreateResponses = {
 
 export type TagAliasCreateResponse = TagAliasCreateResponses[keyof TagAliasCreateResponses];
 
-export type CreatorAliasGetData = {
+export type CreditedNameGetData = {
     body?: never;
     path: {
-        alias_id: number;
+        name_id: number;
     };
     query?: never;
-    url: '/v1/creator-aliases/{alias_id}';
+    url: '/v1/credited-names/{name_id}';
 };
 
-export type CreatorAliasGetErrors = {
+export type CreditedNameGetErrors = {
     /**
      * Not Found
      */
@@ -23792,27 +23792,27 @@ export type CreatorAliasGetErrors = {
     503: ProblemDetail;
 };
 
-export type CreatorAliasGetError = CreatorAliasGetErrors[keyof CreatorAliasGetErrors];
+export type CreditedNameGetError = CreditedNameGetErrors[keyof CreditedNameGetErrors];
 
-export type CreatorAliasGetResponses = {
+export type CreditedNameGetResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: CreatorAliasDetail;
+    200: CreditedNameDetail;
 };
 
-export type CreatorAliasGetResponse = CreatorAliasGetResponses[keyof CreatorAliasGetResponses];
+export type CreditedNameGetResponse = CreditedNameGetResponses[keyof CreditedNameGetResponses];
 
-export type CreatorAliasLookupData = {
+export type CreditedNameLookupData = {
     body?: never;
     path?: never;
     query: {
         name: string;
     };
-    url: '/v1/creator-aliases/lookup';
+    url: '/v1/credited-names/lookup';
 };
 
-export type CreatorAliasLookupErrors = {
+export type CreditedNameLookupErrors = {
     /**
      * Not Found
      */
@@ -23831,27 +23831,27 @@ export type CreatorAliasLookupErrors = {
     503: ProblemDetail;
 };
 
-export type CreatorAliasLookupError = CreatorAliasLookupErrors[keyof CreatorAliasLookupErrors];
+export type CreditedNameLookupError = CreditedNameLookupErrors[keyof CreditedNameLookupErrors];
 
-export type CreatorAliasLookupResponses = {
+export type CreditedNameLookupResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: CreatorAliasDetail;
+    200: CreditedNameDetail;
 };
 
-export type CreatorAliasLookupResponse = CreatorAliasLookupResponses[keyof CreatorAliasLookupResponses];
+export type CreditedNameLookupResponse = CreditedNameLookupResponses[keyof CreditedNameLookupResponses];
 
-export type CreatorNameSummaryData = {
+export type CreditedNameSummaryData = {
     body?: never;
     path?: never;
     query: {
         name: string;
     };
-    url: '/v1/creator-aliases/summary';
+    url: '/v1/credited-names/summary';
 };
 
-export type CreatorNameSummaryErrors = {
+export type CreditedNameSummaryErrors = {
     /**
      * Not Found
      */
@@ -23870,18 +23870,18 @@ export type CreatorNameSummaryErrors = {
     503: ProblemDetail;
 };
 
-export type CreatorNameSummaryError = CreatorNameSummaryErrors[keyof CreatorNameSummaryErrors];
+export type CreditedNameSummaryError = CreditedNameSummaryErrors[keyof CreditedNameSummaryErrors];
 
-export type CreatorNameSummaryResponses = {
+export type CreditedNameSummaryResponses = {
     /**
      * Request fulfilled, document follows
      */
     200: CreditedNameSummary;
 };
 
-export type CreatorNameSummaryResponse = CreatorNameSummaryResponses[keyof CreatorNameSummaryResponses];
+export type CreditedNameSummaryResponse = CreditedNameSummaryResponses[keyof CreditedNameSummaryResponses];
 
-export type CreatorCreditClaimData = {
+export type CreditedNameClaimData = {
     body?: never;
     headers?: {
         /**
@@ -23890,13 +23890,13 @@ export type CreatorCreditClaimData = {
         'Idempotency-Key'?: string | null;
     };
     path: {
-        alias_id: number;
+        name_id: number;
     };
     query?: never;
-    url: '/v1/creator-aliases/{alias_id}/claims';
+    url: '/v1/credited-names/{name_id}/claims';
 };
 
-export type CreatorCreditClaimErrors = {
+export type CreditedNameClaimErrors = {
     /**
      * Bad Request
      */
@@ -23931,16 +23931,16 @@ export type CreatorCreditClaimErrors = {
     503: ProblemDetail;
 };
 
-export type CreatorCreditClaimError = CreatorCreditClaimErrors[keyof CreatorCreditClaimErrors];
+export type CreditedNameClaimError = CreditedNameClaimErrors[keyof CreditedNameClaimErrors];
 
-export type CreatorCreditClaimResponses = {
+export type CreditedNameClaimResponses = {
     /**
      * Document created, URL follows
      */
     201: CreditClaimDetail;
 };
 
-export type CreatorCreditClaimResponse = CreatorCreditClaimResponses[keyof CreatorCreditClaimResponses];
+export type CreditedNameClaimResponse = CreditedNameClaimResponses[keyof CreditedNameClaimResponses];
 
 export type MinecraftVersionsListData = {
     body?: never;

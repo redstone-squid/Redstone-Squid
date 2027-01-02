@@ -9,8 +9,8 @@ import {
   accountProfileGet,
   accountPublicCollections,
   accountPublicGet,
-  creatorCreditClaim,
-  creatorNameSummary,
+  creditedNameClaim,
+  creditedNameSummary,
   notificationSubscriptionCreate,
   notificationSubscriptionDelete,
 } from "@/generated/sdk.gen";
@@ -140,7 +140,7 @@ export async function loadCreditPage(
   const client = context.locals.api;
   const cookie = apiSessionCookie(context);
   const summary = await load(
-    creatorNameSummary({
+    creditedNameSummary({
       client,
       query: { name },
       headers: cookie === undefined ? {} : { Cookie: cookie },
@@ -155,7 +155,7 @@ export async function loadCreditPage(
     if (headers === undefined) throw new ApiError(401);
     const form = await context.request.formData();
     if (form.get("action") !== "claim") return new Response(null, { status: 400 });
-    await load(creatorCreditClaim({ client, headers, path: { alias_id: summary.id } }));
+    await load(creditedNameClaim({ client, headers, path: { name_id: summary.id } }));
     return context.redirect(route.href(), 303);
   }
 
