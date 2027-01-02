@@ -1,11 +1,9 @@
 # Creators without accounts
 
 A **creator** is a public person: a page, names, handles and credits. An **account** is how
-someone signs in, with its permissions and settings. Today they are one row, so we cannot show
-that a credited Discord user also runs a YouTube channel until they sign in and say so.
+someone signs in, with its permissions and settings. A creator may have no account.
 
-The split is built on local master and not deployed. Part of its cleanup and the later steps remain. Agreed on 2027-01-02: the split, and that staff can edit creators nobody has claimed
-while everyone else suggests changes to them.
+All of this is built on local master and not deployed. Agreed on 2027-01-02.
 
 ## Rules
 
@@ -25,30 +23,24 @@ while everyone else suggests changes to them.
 
 ## Model
 
-**`creators`** replaces `account_profiles`: public ID, display name, bio, pronouns, hidden, avatar
-handle, revision, and a nullable unique `account_id`. Every account gets one, as it gets a profile
-now. `merged_into_id` names the creator it was merged into, and `canonical_id` the end of that chain.
+**`creators`**: public ID, display name, bio, pronouns, hidden, avatar, revision, and a nullable
+unique `account_id`. Every account has one. `merged_into_id` names the creator it was merged into, and
+`canonical_id` the end of that chain. A `provisional` creator was proposed with a suggestion and is
+not public until staff approve it.
 
-**`creator_handles`** holds everything that identifies a creator elsewhere: platform (Discord, Java,
-Bedrock, YouTube, GitHub, website), value, stable ID when known, URL, label, `public` or `staff`
-visibility, and its source. It replaces profile links and the public half of `account_identities`.
-A verified handle points to its identity, which keeps only the proof used to sign in.
-Platform and stable ID are unique together, so one Discord user cannot belong to two creators.
+**`creator_handles`** holds what identifies a creator elsewhere without proof: platform, value, stable
+ID when known, and `public` or `staff` visibility. A linked sign-in identity is the verified handle, so
+it is not copied here. Platform and stable ID are unique together, so one Discord user cannot belong to
+two creators.
 
-**`build_credits`** swaps `account_id` and `proposed_account_id` for `creator_id` and
-`proposed_creator_id`. Resolution keeps its order: an explicit creator, then a handle with the
-credit's stable ID, then nobody. A matching username is only ever a suggestion, because usernames
-change hands. `attributed_credits` stays the one public rule and returns canonical creators. A
-staff-only handle does not attribute credits publicly, just like a private identity today.
+**`build_credits`** has `creator_id` and `proposed_creator_id`. A credit belongs to its explicit
+creator, then to whoever has its stable ID, then to nobody. The SQL function `credit_creators` is the
+one rule for this and for whether the public may know. A matching username is only ever a suggestion,
+because usernames change hands.
 
-**`creator_suggestions`** replaces `creator_alias_claims`. Each has a source link or a short
-explanation, the suggester, and one of these requests:
-
-- **Detail**: add, correct or remove a name or handle.
-- **Same person**: merge two creators.
-- **Credits**: give selected credits to a creator, which can be a new one. "These are mine" is this
-  request for the suggester's own creator. It keeps the snapshot of selected credits and the partial
-  approval that claims have now.
+**`creator_suggestions`** is one table for details, merges, credits and creators to add, with the
+source and who suggested it. Staff edits are filed there already approved, so the history has one
+source.
 
 ### Merging
 
@@ -93,45 +85,17 @@ Suggestion forms say that the suggester's name will be shown.
 
 ## Submission form
 
-[`CreditsField`](../../web/src/features/submissions/CreditsField.svelte) can only store a plain name
-or nominate an account. The form is where people know who made something, so it should take
-everything they know. New builds and edits share this field.
+People and bare names are one search. A chosen person is linked, and "Name on this build" can differ
+from their own name. A named credit without a claimed creator also takes accounts and links, and how the
+submitter knows. The source is optional here.
 
-**Finding someone.** Suggestions list creators, claimed or not, then bare credited names. A second
-line tells apart people with the same name: public handles and the number of builds. Typing or pasting
-a YouTube URL, Discord ID or Java UUID finds the creator with that public handle. If there is none,
-the field offers to add it as a detail instead of crediting a URL as a name.
+These details stay as typed in the draft. Saving the build files them as suggestions tied to it, and the
+stored credit drops them. An edit under vote files them once it is applied. Approving a build leaves
+them in the queue. Rejecting it closes them and removes people proposed only there. Staff can settle
+them on the submission page or in People.
 
-**A chosen creator** shows their name and public handles under the field, so the submitter can see
-they picked the right person. "Name on this build" can differ from the creator's own name without
-unlinking them, which renaming does today.
-
-**Adding details.** A named row without a claimed creator has **Add details**: a platform and value
-per line, recognised from a pasted URL, and where the submitter learned it. For a bare name
-this proposes a new creator. For an unclaimed creator it proposes new handles. A claimed creator shows
-"Managed by its owner" instead. Details stay collapsed, since most credits need only a name.
-
-```
-Credits
-[ Foo                        ] [Creator v] [...]
-  YouTube   youtube.com/@foo            [x]
-  Discord   foo_builds                  [x]
-  + Add another
-  How do you know?  [ Linked in the video's description ]
-```
-
-**After submitting.** Draft answers carry details beside the credit. Submitting turns them into
-suggestions tied to that submission, and the build keeps only the credit. The review page extends
-[`SubmissionNominations`](../../web/src/features/catalogue/creators/SubmissionNominations.svelte):
-for each person, the proposed creator, new handles with their source, possible matches, and a choice of
-public, staff-only or reject. Approving the build does not approve details nobody settled. They stay
-in the queue, which also covers builds approved by vote. Rejecting the build closes suggestions for
-creators with no other credit.
-
-Parsing handles, finding matches and filing suggestions belong in core. The bot's
-[`CreditEditor`](../../squid/bot/submission/ui/credits.py) uses the same functions and gains creator
-search and **Add details**. Its "Add identity reference" form goes away. Inference can propose details
-it finds in a post, quoting the message as the source.
+The bot's credit editor does the same. Inference adds YouTube and GitHub addresses that a post gives for
+a person, with the lines that do as the source.
 
 ## Other screens
 
@@ -143,55 +107,10 @@ it finds in a post, quoting the message as the source.
   owners. Recent merges have Undo.
 - **Settings**: handles replace linked identities and links in one list. Only verified ones sign in.
 
-## Steps
-
-Each step can ship alone.
-
-1. **Split the tables with no visible change.** Built. Creators replace profiles and redirects, and own
-   credits and collection entries. An account's creator shares its public ID. Links stay on the creator
-   and automatic credits still match `account_identities`, so handles can wait for step 2 and suggestions
-   for step 4. `merged_into_id` points straight at the survivor until step 2 makes merges undoable.
-2. **Staff editing.** Unclaimed creators, `creator_handles`, `canonical_id`, merge and undo, and creator pages for them.
-3. **Submission form.** Creator search and "Name on this build", then details and their review. Web
-   first, then the bot.
-4. **Suggestions from everywhere else**, the People queue, and claiming through a linked ID.
-5. **Inference** proposes details.
-
-## Clean up in the same pass
-
-Step 1 rewrites all of this code anyway. Done so far: the Minecraft link prompt counts the builds it
-attributes, claim conflicts name the current owner, `/creator-aliases` is `/credited-names`, and the
-records class named `BuildCredit` is `EntrantBuilds`. The SQL function `credit_creators` is the one rule
-for who owns a credit and whether the public may know. The rest below is still to do.
-
-**One list of platforms.** `IdentityProvider` says `java` where `CreditKind` says `minecraft_java`, so
-the translation is written out in three SQL functions and three Python modules. Use one `Platform`
-enum. `CreditKind` then only says whether a credit is a name, a platform reference, unknown or common.
-
-**One word per thing.** "Alias", "credited name" and "creator name" are the same thing, and "creator"
-sometimes means an account. Use *credited name* for the spelling and *creator* for the person.
-The `creator_aliases` table and `CreatorAlias` follow the API's rename, and creator pages move from
-`/accounts/{id}` to `/creators/{id}`.
-
-**Split `accounts`.** Its service has 818 lines and its repository 1,369, covering sign-in, profiles,
-claims, merges and verification codes. Creators, handles, suggestions and attribution become
-`squid/core/creators`.
-
-**Fewer ways to say where a credit came from.** `attribution` has four values, but only
-`assumed_sender` changes behaviour. Nothing writes `confirmed`, and `legacy` is only set when
-`Build.creators_ign` is assigned. Keep `explicit` and `assumed_sender`.
-
-**Suggestions in one search.** Forms query `creators` and `creator_profiles` and join the results
-themselves. Return people and bare names from one source, with the second line described above.
-
-**Delete what no longer does anything.** The empty `selected_credits` path for old claims, after a
-migration fills in or closes them.
-
 ## Migration
 
-Step 1 is one incompatible migration, so the site answers 503 while it runs and `just rollback`
-cannot return to the earlier release. Supporting both schemas would mean keeping two owners in step on
-every credit.
+The split is incompatible, so the site answers 503 while it migrates and `just rollback` cannot return
+to the earlier release. The Minecraft plugin must be updated with it.
 
 - **Keep public IDs.** A creator takes its account's `public_account_id`, so page links, follows and
   drafts stay valid. Retired IDs become creators merged into the survivor.
@@ -207,9 +126,6 @@ every credit.
   fire the history and search triggers for every build.
 - **Create no creators in bulk.** Credits with an ID but no account keep grouping by that ID until someone
   adds details.
-
-Rehearse with `just rehearse`. Compare before and after: each public ID's builds, names and links, the
-creator count, pending claims, and who owns each credit. Every difference needs an explanation.
 
 Every new foreign key needs an entry in the [account deletion](../account-deletion.md) and merge
 architecture tests, and handles and suggestions belong in the account download.
