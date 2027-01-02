@@ -12,7 +12,8 @@
    *
    * `role` decides how it is announced: `status` for outcomes (saved, sent), `alert` for
    * failures that need attention now, and none for content present when the page loads.
-   * Keep one live notice per region. `banner` spans the top of a page.
+   * Keep one live notice per region. `banner` spans the top of a page, with its text
+   * lined up with the centered page content.
    *
    * `outcome` marks what a form just did, such as "Profile saved". Site pages show it as a
    * toast; without JavaScript it stays where it is.
@@ -57,7 +58,7 @@
 <div
   class={cn(
     "flex min-w-0 gap-3 text-sm text-fg",
-    variant === "banner" ? "border-y px-gutter py-3" : "rounded-sm border-s-4 px-4 py-3",
+    variant === "banner" ? "border-y px-inset py-3" : "rounded-sm border-s-4 px-4 py-3",
     style.class,
     className,
   )}

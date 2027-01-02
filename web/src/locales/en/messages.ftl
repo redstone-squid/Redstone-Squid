@@ -41,6 +41,8 @@ nav-language = Language
 nav-language-en = English
 nav-language-zh-cn = Simplified Chinese
 nav-skip = Skip to content
+# $discord is a link to the community server.
+site-notice = This site is in early testing. Report any issues on { $discord }.
 footer-note = Minecraft redstone builds and records.
 footer-discord = Join the Discord
 footer-invite = Invite the bot

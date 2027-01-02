@@ -37,6 +37,7 @@ nav-language = 语言
 nav-language-en = 英语
 nav-language-zh-cn = 简体中文
 nav-skip = 跳到正文
+site-notice = 本站正处于早期测试阶段。如遇问题，请在 { $discord } 上反馈。
 footer-note = Minecraft 红石作品与纪录。
 footer-discord = 加入 Discord
 footer-invite = 邀请机器人
