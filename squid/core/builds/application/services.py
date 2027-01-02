@@ -277,14 +277,16 @@ class BuildService:
             raise BuildEditValidationError((SimpleIssue(field="schematic", code=FieldErrorCode.REQUIRED),))
 
     @staticmethod
-    async def write_edit(uow: BuildUnitOfWork, build: Build) -> None:
+    async def write_edit(uow: BuildUnitOfWork, build: Build, author_account_id: int) -> None:
         """Save a prepared edit in the caller's history scope, first moving the build to its new category."""
         current = await uow.builds.get_for_update(build.id)
         if current is None:
             raise BuildNotFoundError(build.id)
         if current.category is not build.category:
             build.revision = await uow.builds.change_category(current, build)
+        credits = build.credits
         await uow.builds.save(build)
+        await uow.creators.file_credit_details(build.id, credits, account_id=author_account_id)
 
     async def apply_reviewed_edit(self, target: BuildEditVoteTarget, *, author_account_id: int, vote_id: int) -> bool:
         """Apply the exact reviewed change once, if its base revision still exists."""
@@ -342,7 +344,7 @@ class BuildService:
             correlation_kind="vote_session",
             correlation_id=str(vote_id),
         ):
-            await self.write_edit(uow, build)
+            await self.write_edit(uow, build, author_account_id)
             if files is not None:
                 await uow.builds.apply_files(build, files, author_account_id)
         return True

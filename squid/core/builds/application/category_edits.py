@@ -123,6 +123,6 @@ class BuildCategoryEdit:
             correlation_kind="edit_operation",
             correlation_id=str(command.operation_id),
         ):
-            await self._builds.write_edit(uow, prepared.build)
+            await self._builds.write_edit(uow, prepared.build, actor.require_account_id())
         await uow.conversations.record_edit(prepared.build, actor.require_account_id())
         return (Revision(EditTarget.build(prepared.build.id), prepared.build.revision),)

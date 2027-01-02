@@ -136,7 +136,7 @@ it("keeps a credit's identity while its part changes, and drops the part once cl
   render(CreditsField, { label: "Credits", value: [linked], onedit });
   screen.getByRole("button", { name: "Person 1" }).focus();
   await userEvent.keyboard("{Enter}");
-  await userEvent.click(await screen.findByText("Their part"));
+  await userEvent.click(await screen.findByText("Details"));
   const part = screen.getByRole("textbox", { name: /Their part/ });
 
   await userEvent.type(part, "ROM");

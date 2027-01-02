@@ -5,7 +5,7 @@
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
-  import { handleName, platformLabel } from "./handles";
+  import { handleName, platformLabel } from "@/locales/people";
 
   /** Where else to find someone. Accounts they signed in with are marked as confirmed. */
   let { handles }: { handles: PublicHandle[] } = $props();

@@ -8,7 +8,7 @@
   import Text from "@/ui/content/Text.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import HandleList from "./HandleList.svelte";
-  import { handleName, platformLabel } from "./handles";
+  import { handleName, platformLabel } from "@/locales/people";
 
   /**
    * What a suggestion asks for, or once settled, what was approved. `choosable` leaves out the

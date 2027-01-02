@@ -7,7 +7,7 @@
   import Badge from "@/ui/feedback/Badge.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import ConfirmForm from "@/ui/patterns/ConfirmForm.svelte";
-  import { handleName, platformLabel } from "./handles";
+  import { handleName, platformLabel } from "@/locales/people";
 
   /**
    * Every account and link recorded for someone, including those only staff see, each with who

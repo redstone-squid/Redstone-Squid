@@ -2538,13 +2538,23 @@ credits-add = Add credit
 
 credits-add-common = Common design
 
+credits-add-details = Add account or link
+
 credits-add-discord = Choose Discord user
 
 credits-add-name = Add name or Minecraft player
 
-credits-add-reference = Add identity reference
-
 credits-add-unknown = Creator unknown
+
+credits-clear-details = Clear accounts and links
+
+credits-detail-account = Username, ID or address
+
+credits-detail-link = Web address
+
+credits-detail-platform = Platform
+
+credits-detail-source = How do you know?
 
 credits-discord-user = Discord user
 
@@ -2564,15 +2574,13 @@ credits-kind-name = Name
 
 credits-kind-unknown = Unknown creator
 
-credits-match-name = Credited name
+credits-linked = Linked to their page
 
-credits-match-profile = Public profile · { $account_id }
+credits-managed = They manage their own page.
+
+credits-match-name = Name only
 
 credits-name = Display name
-
-credits-no-profile = No public account matched that search.
-
-credits-nominate = Credit a public account (optional)
 
 credits-player-name = Name or username
 
@@ -2582,29 +2590,11 @@ credits-profile-clear = Clear profile
 
 credits-profile-keep = Keep profile
 
-credits-profile-query = Search by name or public account ID
-
-credits-proposed-account = Proposed profile: { $profile_id }
-
-credits-reference = Identity reference
-
-credits-reference-bedrock = Minecraft Bedrock XUID
-
-credits-reference-discord = Discord user ID
-
-credits-reference-discord-name = Discord username
-
-credits-reference-help = Paste the ID or username for the identity type you chose.
-
-credits-reference-java = Minecraft Java UUID
-
-credits-reference-type = Identity type
-
 credits-remove = Remove credit
 
 credits-role = Contribution
 
-credits-select = Select a name or public profile
+credits-select = Who is this?
 
 daily-empty = No approved builds yet.
 

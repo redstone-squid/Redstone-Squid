@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { UnlinkedCreditDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
+  import { handleFieldLabels, platformOptions, visibilityOptions } from "@/locales/people";
   import { catalogueReference } from "@/locales/openings";
   import { creditSuggestRoute } from "@/navigation/accounts";
   import Button from "@/ui/actions/Button.svelte";
@@ -10,8 +11,9 @@
   import TextField from "@/ui/forms/TextField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
-  import HandleFields from "./HandleFields.svelte";
-  import { blankHandle, type TypedSuggestion } from "./handles";
+  import HandleFields from "@/ui/forms/HandleFields.svelte";
+  import { blankHandle } from "@/ui/forms/handle-rows";
+  import type { TypedSuggestion } from "./handles";
   import PersonField from "./PersonField.svelte";
   import SourceField from "./SourceField.svelte";
 
@@ -63,7 +65,12 @@
           width="md"
           value={typed?.name ?? name}
         />
-        <HandleFields bind:rows {staff} />
+        <HandleFields
+          bind:rows
+          labels={handleFieldLabels()}
+          platforms={platformOptions()}
+          visibilities={staff ? visibilityOptions() : undefined}
+        />
       {/if}
       <FieldGroup label={m.personWhoBuilds()}>
         {#each credits as { credit_id, build } (credit_id)}

@@ -220,7 +220,7 @@ class BuildFieldsEdit:
             correlation_kind="edit_operation",
             correlation_id=str(command.operation_id),
         ):
-            await self._builds.write_edit(uow, prepared.build)
+            await self._builds.write_edit(uow, prepared.build, actor.linked_account_id)
             if prepared.files is not None:
                 await uow.builds.apply_files(prepared.build, prepared.files, actor.linked_account_id)
         await uow.conversations.record_edit(prepared.build, actor.linked_account_id)

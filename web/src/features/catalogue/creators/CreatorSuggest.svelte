@@ -1,6 +1,13 @@
 <script lang="ts">
   import type { OtherHandle, PublicCreatorDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
+  import {
+    handleFieldLabels,
+    handleName,
+    platformLabel,
+    platformOptions,
+    visibilityOptions,
+  } from "@/locales/people";
   import { creatorSuggestRoute } from "@/navigation/accounts";
   import Button from "@/ui/actions/Button.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -11,8 +18,9 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import HandleFields from "./HandleFields.svelte";
-  import { blankHandle, handleName, platformLabel, type TypedSuggestion } from "./handles";
+  import HandleFields from "@/ui/forms/HandleFields.svelte";
+  import { blankHandle } from "@/ui/forms/handle-rows";
+  import type { TypedSuggestion } from "./handles";
   import ManagedHandles from "./ManagedHandles.svelte";
   import PersonField from "./PersonField.svelte";
   import SourceField from "./SourceField.svelte";
@@ -71,7 +79,12 @@
           width="md"
           value={typed?.name ?? profile.display_name ?? name}
         />
-        <HandleFields bind:rows {staff} />
+        <HandleFields
+          bind:rows
+          labels={handleFieldLabels()}
+          platforms={platformOptions()}
+          visibilities={staff ? visibilityOptions() : undefined}
+        />
         {#if (profile.handles ?? []).length > 0}
           <FieldGroup label={m.personHandleWrong()}>
             {#each profile.handles ?? [] as handle (handle.id)}

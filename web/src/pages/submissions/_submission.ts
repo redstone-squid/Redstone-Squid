@@ -4,6 +4,7 @@ import { errorMessage } from "@/api-client/mutation";
 import { nominatedCredits, type SubmissionFailure } from "@/features/submissions/status";
 import {
   creatorGet,
+  creatorSuggestionQueue,
   submissionsConverse,
   submissionsDecide,
   submissionsGet,
@@ -69,13 +70,25 @@ export async function loadSubmission(
     build?.viewer?.edit_mode === "direct"
       ? build
       : null;
-  const [vote, editor, nominations] = await Promise.all([
+  const permissions = context.locals.session?.permissions ?? [];
+  const reviewsPeople =
+    permissions.includes("account.claim.list") && detail.submission.status === "pending";
+  const [vote, editor, people, nominations] = await Promise.all([
     detail.vote_session_id === null
       ? null
       : load(
           voteSessionGet({ client, headers, path: { vote_session_id: detail.vote_session_id } }),
         ),
     editable && loadReviewEditor(context, headers, editable, submissionRoute({ id }).href()),
+    reviewsPeople
+      ? load(
+          creatorSuggestionQueue({
+            client,
+            headers,
+            query: { build_id: detail.submission.build_id, page_size: 20 },
+          }),
+        ).then(({ items }) => items)
+      : [],
     Promise.all(
       nominatedCredits(detail.changes ?? []).map(async ({ name, accountId }) => ({
         credit: name,
@@ -91,6 +104,11 @@ export async function loadSubmission(
       query: { review_session_id: round === undefined ? undefined : String(round) },
     }),
     nominations,
+    people,
+    can: {
+      approve: permissions.includes("account.claim.approve"),
+      reject: permissions.includes("account.claim.reject"),
+    },
     failure,
     status,
     historical: round !== undefined,

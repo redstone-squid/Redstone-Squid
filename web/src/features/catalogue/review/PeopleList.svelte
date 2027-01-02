@@ -1,6 +1,6 @@
 <script lang="ts">
   import HandleList from "@/features/catalogue/creators/HandleList.svelte";
-  import { handleName, platformLabel } from "@/features/catalogue/creators/handles";
+  import { handleName, platformLabel, visibilityOptions } from "@/locales/people";
   import SuggestionContent from "@/features/catalogue/creators/SuggestionContent.svelte";
   import { creatorHref } from "@/features/catalogue/links";
   import type { CreatorSuggestionDetail } from "@/generated/types.gen";
@@ -27,14 +27,12 @@
     label: string;
     canApprove: boolean;
     canReject: boolean;
+    /** Where decisions post, when that is not this page. */
+    action?: string;
   };
-  let { suggestions, label, canApprove, canReject }: Props = $props();
+  let { suggestions, label, canApprove, canReject, action }: Props = $props();
 
-  const visibilities = [
-    { value: "public", label: m.personHandlePublic() },
-    { value: "staff", label: m.personHandleStaff() },
-    { value: "", label: m.personHandleLeaveOut() },
-  ];
+  const visibilities = [...visibilityOptions(), { value: "", label: m.personHandleLeaveOut() }];
 </script>
 
 <List {label}>
@@ -54,7 +52,7 @@
         >
         <span>{waitingSince(suggestion.created_at)}</span>
       {/snippet}
-      <form method="post">
+      <form method="post" {action}>
         <input type="hidden" name="suggestion_id" value={suggestion.id} />
         <Layout pattern="stack" gap="sm">
           <SuggestionContent {suggestion} choosable={canApprove} />

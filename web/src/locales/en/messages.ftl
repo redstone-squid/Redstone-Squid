@@ -3173,6 +3173,9 @@ review-batch = Decision group { $batch }
 review-round = Review #{ $id } · { $result }
 review-current = Current submission · { $status }
 
+draft-credit-details = Details
+draft-credit-name-here = Name on this build
+draft-credit-managed = They manage their own page.
 draft-credit-search = Search creators or enter a name
 draft-credit-plain = Credit by name
 draft-credit-common = Common design

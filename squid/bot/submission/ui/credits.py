@@ -8,18 +8,23 @@ from uuid import UUID
 import discord
 
 import squid_ui as ui
+from squid.bot.accounts.profile_render import PLATFORM_LABELS
 from squid.bot.routes import AppRequest
 from squid.bot.ui import tr
 from squid.core.builds.domain.credits import (
     Credit,
+    CreditDetails,
     CreditedName,
     CreditKind,
     CreditRole,
+    HandleText,
     NoOne,
     ProviderIdentity,
     read_creditee,
     read_credits,
 )
+from squid.core.creators.domain.handles import Handle
+from squid.core.creators.domain.platforms import Platform
 from squid.core.suggestions.domain import SuggestionRequest
 from squid.core.vocabulary import CREDIT_ROLES
 from squid_i18n import Text
@@ -61,7 +66,8 @@ def edit_credit(credit: Credit, name: str | None, role: CreditRole) -> Credit:
 class CreditEditor(ui.Component[ComponentsV2Target, Request]):
     workspace: AnswerWorkspace
     field_id: str
-    matches: tuple[tuple[Credit, str], ...] = ui.state(())
+    matches: tuple[tuple[Credit, str, ui.TextLike], ...] = ui.state(())
+    """Who the last typed name may be: the credit to add, its label, and what tells it apart."""
     match_revision: int = ui.state(0)
 
     @override
@@ -96,13 +102,6 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                             ui.forms.TextField(
                                 key="name", label=tr(t"credits-player-name = Name or username"), maximum=120
                             ),
-                            ui.forms.TextField(
-                                key="profile_query",
-                                label=tr(t"credits-nominate = Credit a public account (optional)"),
-                                placeholder=tr(t"credits-profile-query = Search by name or public account ID"),
-                                required=False,
-                                maximum=120,
-                            ),
                             role_field(),
                         ),
                     ),
@@ -123,11 +122,6 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                     ),
                     on_submit=partial(self._add_discord, credits, revision),
                 ),
-                ui.form_trigger(
-                    tr(t"credits-add-reference = Add identity reference"),
-                    _IdentityReferenceForm().spec(),
-                    on_submit=partial(self._add_reference, credits, revision),
-                ),
                 ui.action(
                     tr(t"credits-add-unknown = Creator unknown"),
                     partial(self._add_no_one, credits, revision, CreditKind.UNKNOWN),
@@ -145,26 +139,21 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                     ui.choice(
                         label,
                         key=index,
-                        description=(
-                            tr(t"credits-match-profile = Public profile · {account_id!s}")
-                            if (account_id := match.proposed_creator_id)
-                            else tr(t"credits-match-name = Credited name")
-                        ),
+                        description=description,
                     )
-                    for index, (match, label) in enumerate(self.matches)
+                    for index, (_, label, description) in enumerate(self.matches)
                 ),
                 on_change=self._pick,
-                placeholder=tr(t"credits-select = Select a name or public profile"),
+                placeholder=tr(t"credits-select = Who is this?"),
             ),
         )
 
     def _credit(self, credits: tuple[Credit, ...], index: int, revision: int) -> ScreenNode:
         credit = credits[index]
-        profile_id = credit.proposed_creator_id
         return ui.stack(
             ui.paragraph(Text(t"{credit.name} · {_KINDS[credit.kind]} · {CREDIT_ROLES[credit.role]}")),
-            credit.proposed_creator_id is not None
-            and ui.note(tr(t"credits-proposed-account = Proposed profile: {profile_id!s}")),
+            credit.proposed_creator_id is not None and ui.note(tr(t"credits-linked = Linked to their page")),
+            credit.details is not None and ui.note(Text(t"{' · '.join(row.text for row in credit.details.handles)}")),
             ui.actions(
                 ui.form_trigger(
                     tr(t"credits-edit = Edit credit"),
@@ -207,6 +196,17 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                     ),
                     on_submit=partial(self._edit, credits, index, revision),
                 ),
+                not isinstance(credit.who, NoOne)
+                and ui.form_trigger(
+                    tr(t"credits-add-details = Add account or link"),
+                    _DetailForm.for_credit(credit),
+                    on_submit=partial(self._add_detail, credits, index, revision),
+                ),
+                credit.details is not None
+                and ui.action(
+                    tr(t"credits-clear-details = Clear accounts and links"),
+                    partial(self._clear_details, credits, index, revision),
+                ),
                 ui.action(
                     tr(t"credits-remove = Remove credit"),
                     partial(self._remove, credits, index, revision),
@@ -216,7 +216,7 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
         ).unbreakable()
 
     async def _pick(self, event: ui.ChoiceEvent[Any, int]) -> None:
-        credit, _ = self.matches[event.selected[0]]
+        credit, _, _ = self.matches[event.selected[0]]
         credits = tuple(read_credits(self.workspace.answers.get(self.field_id, [])))
         await self._save(event.transaction, (*credits, credit), self.match_revision)
         self.matches = ()
@@ -250,27 +250,20 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
             who=read_creditee(kind, name, username=name if kind is not CreditKind.NAME else None),
             role=cast(CreditRole, event.values["role"]),
         )
-        profile_query = str(event.values.get("profile_query") or "").strip()
-        if kind is CreditKind.NAME or profile_query:
+        if kind is CreditKind.NAME:
             service = cast(AppRequest, event.context).client.current_application().suggestions
-            choices = [] if profile_query else [(credit, credit.name)]
-            sources = ("creator_profiles",) if profile_query else ("creators", "creator_profiles")
-            for source in sources:
-                result = await service.suggest(SuggestionRequest(source, query=profile_query or name, limit=10))
-                for match in result.items:
-                    choice = (
-                        replace(credit, proposed_creator_id=UUID(match.value))
-                        if source == "creator_profiles"
-                        else replace(credit, who=CreditedName(match.label))
-                    )
-                    if (choice, match.label) not in choices:
-                        choices.append((choice, match.label))
-            if not choices:
-                self.matches = ()
-                await event.notice(tr(t"credits-no-profile = No public account matched that search."))
-                return
-            if profile_query or len(choices) > 1:
-                self.matches = tuple(choices)
+            found = (await service.suggest(SuggestionRequest("people", query=name, limit=10))).items
+            people = tuple(
+                (
+                    replace(credit, who=CreditedName(match.label), proposed_creator_id=UUID(match.value)),
+                    match.label,
+                    match.description or "",
+                )
+                for match in found
+                if match.kind == "creator"
+            )
+            if people:
+                self.matches = ((credit, name, tr(t"credits-match-name = Name only")), *people)
                 self.match_revision = revision
                 return
         await self._save(event.transaction, (*credits, credit), revision)
@@ -285,39 +278,46 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
         )
         await self._save(event.transaction, (*credits, credit), revision)
 
-    async def _add_reference(self, credits: tuple[Credit, ...], revision: int, event: SubmitEvent) -> None:
-        form = _IdentityReferenceForm.from_submission(event)
-        username = form.kind == "discord_username"
-        credit = Credit(
-            who=ProviderIdentity(
-                kind=CreditKind.DISCORD if username else CreditKind(form.kind),
-                name=form.name,
-                username=form.reference.removeprefix("@") if username else None,
-                subject=None if username else form.reference.strip(),
-            ),
-            role=form.role,
-        )
-        await self._save(event.transaction, (*credits, credit), revision)
+    async def _add_detail(self, credits: tuple[Credit, ...], index: int, revision: int, event: SubmitEvent) -> None:
+        credit = credits[index]
+        if credit.proposed_creator_id is not None:
+            creators = cast(AppRequest, event.context).client.current_application().creators
+            profile = await creators.get_public_profile(credit.proposed_creator_id)
+            if profile is not None and profile.claimed:
+                await event.notice(tr(t"credits-managed = They manage their own page."))
+                return
+        form = _DetailForm.from_submission(event)
+        platform = None if form.platform == "link" else Platform(form.platform)
+        Handle.parse(form.account, platform)
+        known = () if credit.details is None else credit.details.handles
+        details = CreditDetails((*known, HandleText(form.account.strip(), platform)), (form.source or "").strip())
+        changed = replace(credit, details=details)
+        await self._save(event.transaction, (*credits[:index], changed, *credits[index + 1 :]), revision)
+
+    async def _clear_details(self, credits: tuple[Credit, ...], index: int, revision: int, event: PressEvent) -> None:
+        changed = replace(credits[index], details=None)
+        await self._save(event.transaction, (*credits[:index], changed, *credits[index + 1 :]), revision)
 
 
-class _IdentityReferenceForm(ui.forms.Form[Request[Any, Any]]):
-    title = tr(t"credits-add-reference = Add identity reference")
+class _DetailForm(ui.forms.Form[Request[Any, Any]]):
+    title = tr(t"credits-add-details = Add account or link")
 
-    kind = ui.forms.ChoiceField(
-        label=tr(t"credits-reference-type = Identity type"),
+    platform = ui.forms.ChoiceField(
+        label=tr(t"credits-detail-platform = Platform"),
+        default="link",
         options=(
-            ui.forms.ChoiceOption("discord", tr(t"credits-reference-discord = Discord user ID"), "discord"),
-            ui.forms.ChoiceOption(
-                "discord_username", tr(t"credits-reference-discord-name = Discord username"), "discord_username"
+            ui.forms.ChoiceOption("link", tr(t"credits-detail-link = Web address"), "link"),
+            *(
+                ui.forms.ChoiceOption(platform.value, label, platform.value)
+                for platform, label in PLATFORM_LABELS.items()
+                if platform is not Platform.WEBSITE
             ),
-            ui.forms.ChoiceOption("java", tr(t"credits-reference-java = Minecraft Java UUID"), "java"),
-            ui.forms.ChoiceOption("bedrock", tr(t"credits-reference-bedrock = Minecraft Bedrock XUID"), "bedrock"),
         ),
     )
-    reference = ui.forms.TextField(
-        label=tr(t"credits-reference = Identity reference"),
-        description=tr(t"credits-reference-help = Paste the ID or username for the identity type you chose."),
-        maximum=100,
-    )
-    name = ui.forms.TextField(label=tr(t"credits-name = Display name"), maximum=120)
-    role = role_field()
+    account = ui.forms.TextField(label=tr(t"credits-detail-account = Username, ID or address"), maximum=2048)
+    source = ui.forms.TextField(label=tr(t"credits-detail-source = How do you know?"), required=False, maximum=1000)
+
+    @classmethod
+    def for_credit(cls, credit: Credit) -> ui.forms.FormSpec[Request]:
+        """The form, keeping what the author said before about how they know."""
+        return cls(source=credit.details.source if credit.details is not None else "").spec()

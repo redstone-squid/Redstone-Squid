@@ -212,9 +212,6 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
 
     @cached_property
     def creators(self) -> PostgresCreatorRepository:
-        if self._verification_code_pepper is None:
-            message = "Creator handles require a configured pepper."
-            raise InvalidStateError(message)
         return PostgresCreatorRepository(self._active_session, self._verification_code_pepper)
 
     @cached_property

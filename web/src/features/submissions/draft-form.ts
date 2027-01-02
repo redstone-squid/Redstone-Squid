@@ -1,3 +1,4 @@
+import { blankHandle, type HandleRow } from "@/ui/forms/handle-rows";
 import { isEqual } from "es-toolkit";
 import type {
   ChoiceOptionResponse,
@@ -66,6 +67,25 @@ export function readCredits(value: FieldValue): Credit[] {
       ? [{ ...item, name: item.name, role: typeof item.role === "string" ? item.role : "creator" }]
       : [],
   );
+}
+
+/** The accounts and links typed for a credited person, as `HandleFields` rows, and how the author knows. */
+export function readCreditDetails({ details }: Credit): { handles: HandleRow[]; source: string } {
+  if (!record(details) || !Array.isArray(details.handles)) return { handles: [], source: "" };
+  return {
+    handles: details.handles.flatMap((row) =>
+      record(row) && typeof row.text === "string"
+        ? [
+            {
+              ...blankHandle(),
+              text: row.text,
+              platform: typeof row.platform === "string" ? row.platform : "",
+            },
+          ]
+        : [],
+    ),
+    source: typeof details.source === "string" ? details.source : "",
+  };
 }
 
 /** Credits as one line, such as "Sam (Designer: Layout) and Alex (Creator)". */

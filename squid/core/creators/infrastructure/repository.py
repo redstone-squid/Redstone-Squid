@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.credits import Credit
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.creators.application.ports import (
@@ -30,7 +31,7 @@ from squid.core.creators.domain.names import (
     fold_creator_name,
 )
 from squid.core.creators.domain.platforms import Platform
-from squid.core.creators.domain.profiles import CreatorProfileRecord, PublicHandle
+from squid.core.creators.domain.profiles import MAX_DISPLAY_NAME_LENGTH, CreatorProfileRecord, PublicHandle
 from squid.core.creators.domain.suggestions import SuggestionStatus, owner_answer_due
 from squid.core.creators.errors import CreatorNotFoundError, CreditOwnedError, HandleTakenError
 from squid.core.creators.infrastructure.attribution import attributed_credits, creator_public_ids, credit_creators
@@ -42,15 +43,19 @@ from squid.core.creators.models import (
     CreditedNameEntry,
     RemovedHandle,
     SelectedCredit,
+    SuggestedHandle,
 )
-from squid.core.errors import ConflictError, ValidationError
+from squid.core.errors import ConflictError, InvalidStateError, ValidationError
 from squid.core.i18n import tr
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 
 
-def handle_digests(pepper: str, handles: Iterable[Handle]) -> set[str]:
+def handle_digests(pepper: str | None, handles: Iterable[Handle]) -> set[str]:
     """Digests that recognise these handles again without keeping them. Each covers one way to write a handle."""
+    if pepper is None:
+        msg = "Creator handles require a configured pepper."
+        raise InvalidStateError(msg)
     return {
         hmac.digest(pepper.encode(), f"creator-handle:{handle.platform}:{key}".encode(), hashlib.sha256).hex()
         for handle in handles
@@ -59,7 +64,7 @@ def handle_digests(pepper: str, handles: Iterable[Handle]) -> set[str]:
 
 
 class PostgresCreatorRepository:
-    def __init__(self, active_session: Callable[[], AsyncSession], pepper: str) -> None:
+    def __init__(self, active_session: Callable[[], AsyncSession], pepper: str | None) -> None:
         self._active_session = active_session
         self._pepper = pepper
 
@@ -456,6 +461,72 @@ class PostgresCreatorRepository:
         return {
             str(row.id): SelectedCredit(build_id=row.build_id, name=row.name, creator_id=row.creator_id) for row in rows
         }
+
+    async def file_credit_details(self, build_id: int, credits: Sequence[Credit], *, account_id: int) -> None:
+        detailed = [(position, credit, credit.details) for position, credit in enumerate(credits) if credit.details]
+        if not detailed:
+            return
+        session = self._active_session()
+        owners = credit_creators()
+        stored = {
+            row.position: row
+            for row in await session.execute(
+                select(
+                    BuildCredit.position,
+                    BuildCredit.id,
+                    func.coalesce(BuildCredit.proposed_creator_id, owners.c.creator_id).label("creator_id"),
+                )
+                .outerjoin(
+                    owners, (owners.c.build_id == BuildCredit.build_id) & (owners.c.position == BuildCredit.position)
+                )
+                .where(BuildCredit.build_id == build_id)
+            )
+        }
+        filed = [
+            [item["value"] for item in row.handles]
+            for row in await session.scalars(
+                select(CreatorSuggestion).where(
+                    CreatorSuggestion.build_id == build_id, CreatorSuggestion.suggested_by_account_id == account_id
+                )
+            )
+        ]
+        for position, credit, details in detailed:
+            handles = {Handle.parse(row.text, row.platform): None for row in details.handles}
+            kept = [handle for handle in handles if not await self.removed([handle])]
+            owner = stored[position].creator_id
+            creator = None if owner is None else await session.get_one(Creator, await self.canonical(owner))
+            for handle in kept:
+                if creator is None and handle.stable_id is not None:
+                    creator = await self.with_id(handle.platform, handle.stable_id)
+            if creator is not None:
+                known = {(row.platform, row.key) for row in await self.handles(creator.id) if row.is_public}
+                kept = (
+                    []
+                    if creator.account_id is not None
+                    else [handle for handle in kept if (handle.platform, handle.key) not in known]
+                )
+            # Redoing an edit files nothing twice.
+            if (not kept and (creator is None or owner is not None)) or [handle.value for handle in kept] in filed:
+                continue
+            if creator is None:
+                creator = Creator(provisional=True, display_name=credit.name[:MAX_DISPLAY_NAME_LENGTH])
+                self.add(creator)
+                await self.flush()
+            selected = (
+                await self.select_credits(creator, [stored[position].id], build_id=build_id) if owner is None else {}
+            )
+            self.add(
+                CreatorSuggestion(
+                    creator_id=creator.id,
+                    display_name=creator.display_name if creator.provisional else None,
+                    handles=[SuggestedHandle(**handle.to_json(), decision=None) for handle in kept],
+                    selected_credits=selected,
+                    source=details.source,
+                    build_id=build_id,
+                    suggested_by_account_id=account_id,
+                )
+            )
+        await self.flush()
 
     async def give_credits(
         self,

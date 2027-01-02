@@ -3036,6 +3036,9 @@ review-batch = 决定组 { $batch }
 review-round = 审核 #{ $id } · { $result }
 review-current = 当前投稿 · { $status }
 
+draft-credit-details = 详细信息
+draft-credit-name-here = 此作品上的署名
+draft-credit-managed = 此人自行管理其页面。
 draft-credit-search = 搜索作者或输入名字
 draft-credit-plain = 仅署名
 draft-credit-common = 通用设计

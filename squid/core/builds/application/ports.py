@@ -125,9 +125,22 @@ class BuildSchematicSummaryProvider(Protocol):
     async def summary_for(self, build_id: int) -> BuildSchematicSummary | None: ...
 
 
+class CreditDetailRepository(Protocol):
+    async def file_credit_details(self, build_id: int, credits: Sequence[Credit], *, account_id: int) -> None:
+        """File the details on a saved build's credits as suggestions, for staff to settle.
+
+        `credits` are the ones just saved, in order. Details about someone who manages their own page,
+        and anything already known or removed at the person's request, are left out.
+        """
+        ...
+
+
 class BuildUnitOfWork(PermissionUnitOfWork, Protocol):
     @property
     def builds(self) -> BuildRepository: ...
+
+    @property
+    def creators(self) -> CreditDetailRepository: ...
 
     @property
     def conversations(self) -> ConversationRepository:

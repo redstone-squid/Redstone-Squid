@@ -85,10 +85,9 @@ class Allowed(PermissionService):
 
 async def test_add_puts_patterns_and_credits_in_the_open_editor() -> None:
     accounts = FakeAccountRepository()
-    creators = SuggestionSource(
-        id="creators", provider=StaticProvider.labelled([("alice", "Alice")]), kind=SourceKind.ENUMERABLE
+    people = SuggestionSource(
+        id="people", provider=StaticProvider.labelled([("alice", "Alice")]), kind=SourceKind.ENUMERABLE
     )
-    profiles = SuggestionSource(id="creator_profiles", provider=StaticProvider.labelled([]), kind=SourceKind.ENUMERABLE)
     application = bot_application(
         accounts=InMemoryAccountService(accounts),
         builds=OneBuild(Door(id=1, submission_status=BuildStatus.PENDING, submitter_account_id=7)),
@@ -96,7 +95,7 @@ async def test_add_puts_patterns_and_credits_in_the_open_editor() -> None:
         submission_forms=EditForms(),
         permissions=Allowed(),
         tags=Tags(),
-        suggestions=SuggestionService(SuggestionRegistry.of((creators, profiles)), actor=TEST_WORKER.effective),
+        suggestions=SuggestionService(SuggestionRegistry.of((people,)), actor=TEST_WORKER.effective),
     )
     async with command_environment("squid.bot.submission.cog", "squid.bot.navigation.cog", application=application) as (
         _,

@@ -22,6 +22,7 @@ from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.showcase import read_showcase_tags
 from squid.core.builds.domain.spec import FlyingMachineSpec, MediaLink
 from squid.core.builds.domain.version_spec import VersionSpec
+from squid.core.creators.domain.handles import Handle
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.i18n import tr
 from squid.core.tags.official import OFFICIAL_TAGS
@@ -907,7 +908,9 @@ def _matches_kind(value: JSONValue, kind: ValueKind) -> bool:
             return isinstance(value, bool)
         case ValueKind.CREDIT_LIST:
             try:
-                read_credits(value)
+                for credit in read_credits(value):
+                    for handle in () if credit.details is None else credit.details.handles:
+                        Handle.parse(handle.text, handle.platform)
             except ValidationError:
                 return False
             return True

@@ -9,6 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
+from squid.core.builds.domain.credits import Credit, CreditDetails, CreditedName, HandleText
+from squid.core.builds.models import OtherBuild
 from squid.core.creators.application.ports import SuggestionReview
 from squid.core.creators.application.services import CreatorService
 from squid.core.creators.domain.handles import Handle
@@ -168,3 +170,39 @@ async def test_the_queue_reads_any_number_of_suggestions_at_one_cost(
     for index in range(1, 4):
         await suggest(f"Builder{index}")
     assert await cost() == one
+
+
+async def test_details_on_a_submitted_build_wait_for_staff_and_leave_with_it(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with migrated_session_factory.begin() as session:
+        account = Account()
+        session.add(account)
+        await session.flush()
+        account_id = account.id
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="pepper")
+    details = CreditDetails((HandleText("youtube.com/@redstoner"),), "Their video")
+    async with (
+        factory() as uow,
+        uow.builds.editing(actor=account_id, source="submission_finalization", operation="create"),
+    ):
+        build = OtherBuild(submitter_account_id=account_id, ai_generated=False)
+        build.credits = credits = [Credit(who=CreditedName("Redstoner"), details=details)]
+        await uow.builds.save(build)
+        for _ in range(2):
+            await uow.creators.file_credit_details(build.id, credits, account_id=account_id)
+        await uow.commit()
+    creators = creator_service(factory, account_id)
+    (review,) = (await creators.queue(selector=FIRST_PAGE, page_size=5, build_id=build.id)).items
+    assert [row.handle.value for row in review.handles] == ["@redstoner"]
+    assert [credit.credited_as for credit in review.credits] == ["Redstoner"]
+    assert review.source == "Their video"
+
+    async with factory() as uow, uow.builds.editing(actor=account_id, source="test", operation="moderation"):
+        stored = await uow.builds.get_for_update(build.id)
+        assert stored is not None
+        await uow.builds.reject(stored)
+        await uow.commit()
+    async with migrated_session_factory() as session:
+        assert await session.scalar(select(Creator).where(Creator.provisional)) is None
+    assert not (await creators.queue(selector=FIRST_PAGE, page_size=5)).items

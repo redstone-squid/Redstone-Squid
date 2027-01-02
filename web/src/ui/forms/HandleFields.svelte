@@ -1,44 +1,61 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import * as m from "@/locales/messages.gen";
-  import FieldGroup from "@/ui/forms/FieldGroup.svelte";
-  import ListField from "@/ui/forms/ListField.svelte";
-  import SelectField from "@/ui/forms/SelectField.svelte";
-  import TextField from "@/ui/forms/TextField.svelte";
+  import type { SelectOption } from "./field";
+  import FieldGroup from "./FieldGroup.svelte";
+  import ListField from "./ListField.svelte";
+  import SelectField from "./SelectField.svelte";
+  import TextField from "./TextField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
-  import { blankHandle, MAX_HANDLES, platformOptions, type HandleRow } from "./handles";
+  import { blankHandle, MAX_HANDLES, type HandleRow } from "./handle-rows";
 
   /**
    * Rows for accounts and links, each a platform with a username, ID or address. In a form they
-   * post as `handle_platform`, `handle_text` and, with `staff`, `handle_visibility`, paired by
-   * position. Without JavaScript there are three blank rows and no way to add more.
+   * post as `handle_platform`, `handle_text` and, with `visibilities`, `handle_visibility`, paired
+   * by position. `onedit` runs once a field is left or a row removed. Without JavaScript there are three blank rows and no way to add more.
    */
   type Props = {
     rows: HandleRow[];
-    /** Offer who may see each, for staff. */
-    staff?: boolean;
+    labels: {
+      label: string;
+      hint: string;
+      platform: string;
+      value: string;
+      example: string;
+      visibility: string;
+      add: string;
+      remove: (row: string) => string;
+      rowLabel: (n: number) => string;
+      removed: (n: number) => string;
+    };
+    /** The platforms, where "" reads the platform from a web address. */
+    platforms: SelectOption[];
+    /** Who may see each, for staff to choose. */
+    visibilities?: SelectOption[];
     error?: string | null;
     disabled?: boolean;
     onedit?: () => void;
   };
-  let { rows = $bindable(), staff = false, error, disabled = false, onedit }: Props = $props();
+  let {
+    rows = $bindable(),
+    labels,
+    platforms,
+    visibilities,
+    error,
+    disabled = false,
+    onedit,
+  }: Props = $props();
   let hydrated = $state(false);
   onMount(() => {
     hydrated = true;
   });
   const spare = Array.from({ length: 3 }, blankHandle);
-  const platforms = platformOptions();
-  const visibilities = [
-    { value: "public", label: m.personHandlePublic() },
-    { value: "staff", label: m.personHandleStaff() },
-  ];
 </script>
 
 {#snippet fields(row: HandleRow)}
   <Layout pattern="cluster" align="start">
     <SelectField
       name="handle_platform"
-      label={m.personHandlePlatform()}
+      label={labels.platform}
       options={platforms}
       width="sm"
       {disabled}
@@ -47,20 +64,20 @@
     />
     <TextField
       name="handle_text"
-      label={m.personHandleValue()}
-      placeholder={row.platform === "" ? m.personHandleExample() : undefined}
+      label={labels.value}
+      placeholder={row.platform === "" ? labels.example : undefined}
       maxlength={2048}
       autocapitalize="off"
       spellcheck={false}
       class="min-w-0 flex-1 basis-56"
       {disabled}
       bind:value={row.text}
-      oninput={onedit}
+      onchange={onedit}
     />
-    {#if staff}
+    {#if visibilities !== undefined}
       <SelectField
         name="handle_visibility"
-        label={m.personHandleVisibility()}
+        label={labels.visibility}
         options={visibilities}
         width="sm"
         {disabled}
@@ -72,8 +89,8 @@
 
 {#if hydrated}
   <ListField
-    label={m.personHandles()}
-    hint={m.personHandlesHint()}
+    label={labels.label}
+    hint={labels.hint}
     {error}
     bind:items={
       () => rows,
@@ -85,16 +102,16 @@
     newItem={blankHandle}
     max={MAX_HANDLES}
     labels={{
-      add: m.personHandleAdd(),
-      remove: (row) => m.personHandleRemove({ row }),
-      rowLabel: (n) => m.personHandleRow({ n }),
-      removed: (n) => m.personHandleRemoved({ n }),
+      add: labels.add,
+      remove: labels.remove,
+      rowLabel: labels.rowLabel,
+      removed: labels.removed,
     }}
   >
     {#snippet row(item: HandleRow)}{@render fields(item)}{/snippet}
   </ListField>
 {:else}
-  <FieldGroup label={m.personHandles()} hint={m.personHandlesHint()} {error}>
+  <FieldGroup label={labels.label} hint={labels.hint} {error}>
     <Layout pattern="stack" gap="md">
       {#each [...rows, ...spare].slice(0, MAX_HANDLES) as item, index (index)}{@render fields(
           item,

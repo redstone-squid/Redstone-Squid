@@ -142,9 +142,9 @@ class BuildSubmissionExecutor:
                     raise InvalidStateError(message)
                 candidate = existing
             else:
-                await uow.builds.save(
-                    candidate,
-                )
+                credits = candidate.credits
+                await uow.builds.save(candidate)
+                await uow.creators.file_credit_details(candidate.id, credits, account_id=actor_id)
             assert candidate.id is not None
             await uow.finalization_jobs.attach_schematics(job, candidate.id, now=now)
             result = FinalizedBuild(candidate.id)

@@ -45,7 +45,6 @@ const PAGES = new Set([
   "catalogue/creators/CreatorSuggest",
   "catalogue/creators/CreditSuggest",
   "catalogue/creators/CreditedName",
-  "catalogue/creators/HandleFields",
   "catalogue/creators/HandleList",
   "catalogue/creators/ManagedHandles",
   "catalogue/creators/PersonField",

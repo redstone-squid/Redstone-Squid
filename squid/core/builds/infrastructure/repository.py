@@ -53,8 +53,9 @@ from squid.core.builds.models import (
     FlyingMachine,
 )
 from squid.core.creators.domain.names import fold_creator_name
+from squid.core.creators.domain.suggestions import SuggestionStatus
 from squid.core.creators.infrastructure.attribution import creator_public_ids
-from squid.core.creators.models import Creator, CreditedNameEntry
+from squid.core.creators.models import Creator, CreatorSuggestion, CreditedNameEntry
 from squid.core.errors import InvalidStateError, PersistenceError
 from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.messages.domain import MessageSnapshot, snowflake_timestamp_ms
@@ -431,7 +432,7 @@ class PostgresBuildRepository:
         rows = []
         for position, credit in enumerate(build.credits):
             if credit.credit_id is None:
-                matches = by_value[replace(credit, proposed_creator_id=None)]
+                matches = by_value[replace(credit, proposed_creator_id=None, details=None)]
                 row = matches.pop() if matches else BuildCredit(position=position, name=credit.name)
             else:
                 existing = by_id.pop(credit.credit_id, None)
@@ -715,6 +716,29 @@ class PostgresBuildRepository:
                 update(BuildCredit)
                 .where(BuildCredit.build_id == build.id, BuildCredit.proposed_creator_id.is_not(None))
                 .values(creator_id=BuildCredit.proposed_creator_id, creator_source="reviewed", proposed_creator_id=None)
+            )
+        if status is BuildStatus.REJECTED:
+            # People proposed only for this build go with it.
+            await session.execute(
+                update(CreatorSuggestion)
+                .where(
+                    CreatorSuggestion.build_id == build.id,
+                    CreatorSuggestion.status == SuggestionStatus.PENDING,
+                    CreatorSuggestion.creator_id.in_(select(Creator.id).where(Creator.provisional)),
+                )
+                .values(status=SuggestionStatus.REJECTED, resolved_at=Instant.now())
+            )
+            await session.execute(
+                delete(Creator).where(
+                    Creator.provisional,
+                    Creator.id.in_(select(CreatorSuggestion.creator_id).where(CreatorSuggestion.build_id == build.id)),
+                    ~select(CreatorSuggestion.id)
+                    .where(
+                        CreatorSuggestion.creator_id == Creator.id,
+                        CreatorSuggestion.status == SuggestionStatus.PENDING,
+                    )
+                    .exists(),
+                )
             )
         for name, value in zip(("submission_status", "revision", "edited_time"), updated, strict=True):
             set_committed_value(build, name, value)

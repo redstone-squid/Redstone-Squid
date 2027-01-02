@@ -5,12 +5,15 @@ import BuildDetail from "@/features/catalogue/builds/BuildDetail.svelte";
 import { buildName } from "@/features/catalogue/builds/presentation";
 import SubmissionNominations from "@/features/catalogue/creators/SubmissionNominations.svelte";
 import ListPosition from "@/features/catalogue/ListPosition.svelte";
+import PeopleList from "@/features/catalogue/review/PeopleList.svelte";
 import PendingRecords from "@/features/catalogue/records/PendingRecords.svelte";
 import SubmissionEdit from "@/features/submissions/SubmissionEdit.svelte";
 import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
 import SubmissionStatus from "@/features/submissions/SubmissionStatus.svelte";
 import * as m from "@/locales/messages.gen";
 import { buildRoute } from "@/navigation/builds";
+import { reviewRoute } from "@/navigation/review";
+import Section from "@/ui/patterns/Section.svelte";
 
 // What was submitted. An edit shows what it changes. A new build shows its build page while the
 // reviewed revision is the build's current one, and its submitted details otherwise. In the
@@ -20,7 +23,7 @@ type Props = {
   parent?: { label: string; href: string };
 };
 const { page, parent } = Astro.props;
-const { detail, recordsUrl, nominations, historical } = page;
+const { detail, recordsUrl, nominations, people, historical } = page;
 const row = detail.submission;
 const queued = parent === undefined;
 const build = historical ? null : (detail.build ?? null);
@@ -59,4 +62,16 @@ const download = build?.schematics?.primary?.download_url;
     <ListPosition slot="position" />
     <PendingRecords client:load url={recordsUrl} />
   </SubmissionReview>
+)}
+
+{people.length > 0 && (
+  <Section title={m.personTab()}>
+    <PeopleList
+      suggestions={people}
+      label={m.personTab()}
+      canApprove={page.can.approve}
+      canReject={page.can.reject}
+      action={reviewRoute.href({ query: { tab: "people" } })}
+    />
+  </Section>
 )}

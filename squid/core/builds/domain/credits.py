@@ -9,6 +9,7 @@ from uuid import UUID
 from pydantic import GetCoreSchemaHandler
 from pydantic_core import CoreSchema, core_schema
 
+from squid.core.creators.domain.platforms import Platform
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.snowflake import DELETED_DISCORD_USER_ID, OPTIONAL_SNOWFLAKE, Snowflake
 
@@ -153,6 +154,70 @@ def read_creditee(kind: CreditKind, name: str, *, username: str | None = None, s
     return ProviderIdentity(kind=kind, name=name, username=username, subject=subject)
 
 
+@dataclass(frozen=True, slots=True)
+class HandleText:
+    """An account or link as someone typed it. `Handle.parse` reads it; a web address needs no platform."""
+
+    text: str
+    platform: Platform | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CreditDetails:
+    """What the author of a draft or edit knows about a credited person besides their name.
+
+    Saving the build files it as a suggestion for staff. The stored credit does not keep it.
+    """
+
+    handles: tuple[HandleText, ...]
+    source: str = ""
+    """How the author knows."""
+
+    def __post_init__(self) -> None:
+        if not 1 <= len(self.handles) <= 10 or any(not 1 <= len(row.text) <= 2048 for row in self.handles):
+            msg = "A credit's details need 1-10 accounts or links."
+            raise ValidationError(msg)
+        if len(self.source) > 1000:
+            msg = "How you know must fit in 1000 characters."
+            raise ValidationError(msg)
+
+    @classmethod
+    def from_json(cls, value: object) -> CreditDetails:
+        source = value.get("source", "") if isinstance(value, Mapping) else None
+        handles = value.get("handles") if isinstance(value, Mapping) else None
+        if not isinstance(handles, list) or not isinstance(source, str):
+            msg = "A credit's details must list accounts or links."
+            raise ValidationError(msg)
+        try:
+            rows = tuple(
+                HandleText(row["text"].strip(), None if row["platform"] is None else Platform(row["platform"]))
+                for row in handles
+            )
+        except (AttributeError, KeyError, TypeError, ValueError) as error:
+            msg = "Invalid account or link."
+            raise ValidationError(msg) from error
+        return cls(rows, source.strip())
+
+    def to_json(self) -> dict[str, JSONValue]:
+        return {
+            "handles": [
+                {"text": row.text, "platform": None if row.platform is None else row.platform.value}
+                for row in self.handles
+            ],
+            "source": self.source,
+        }
+
+
+class HandleTextFields(TypedDict):
+    text: str
+    platform: Platform | None
+
+
+class CreditDetailsFields(TypedDict, total=False):
+    handles: Required[list[HandleTextFields]]
+    source: str
+
+
 class CreditFields(TypedDict, total=False):
     """A credit's JSON, with who it names flattened beside the contribution."""
 
@@ -166,6 +231,7 @@ class CreditFields(TypedDict, total=False):
     display_role: str
     attribution: CreditAttribution
     source_message_id: Snowflake | None
+    details: CreditDetailsFields
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -181,6 +247,7 @@ class Credit:
     attribution: CreditAttribution = CreditAttribution.EXPLICIT
     source_message_id: Snowflake | None = None
     proposed_creator_id: UUID | None = None
+    details: CreditDetails | None = None
     name_id: int | None = field(default=None, compare=False)
     credit_id: UUID | None = field(default=None, compare=False)
     account_id: UUID | None = field(default=None, compare=False)
@@ -198,8 +265,8 @@ class Credit:
         ):
             msg = "A credit source message ID must be positive."
             raise ValidationError(msg)
-        if isinstance(self.who, NoOne) and self.proposed_creator_id is not None:
-            msg = "No account can own a credit to no one."
+        if isinstance(self.who, NoOne) and (self.proposed_creator_id is not None or self.details is not None):
+            msg = "No creator can own a credit to no one."
             raise ValidationError(msg)
         # A deleted account's post is still assumed to be its sender's, who is unknown.
         sender = self.who == NoOne(CreditKind.UNKNOWN) or (
@@ -240,18 +307,20 @@ class Credit:
             **({"display_role": self.display_role} if self.display_role is not None else {}),
             "attribution": self.attribution.value,
             "source_message_id": OPTIONAL_SNOWFLAKE.dump_python(self.source_message_id, mode="json"),
+            **({"details": self.details.to_json()} if self.details is not None else {}),
         }
 
     def public(self) -> Credit:
         """This credit for someone who may not see who it identifies.
 
-        Leaves out the provider subject, username and proposed account; `restore_credits` puts
+        Leaves out the provider subject, username, proposed creator and details; `restore_credits` puts
         them back when the credit comes back unchanged apart from its role.
         """
         return replace(
             self,
             who=replace(self.who, username=None, subject=None) if isinstance(self.who, ProviderIdentity) else self.who,
             proposed_creator_id=None,
+            details=None,
             attribution=CreditAttribution.EXPLICIT,
         )
 
@@ -267,6 +336,7 @@ class Credit:
         credit_id = value.get("credit_id")
         proposed = value.get("proposed_creator_id")
         display_role = value.get("display_role")
+        details = value.get("details")
         if (
             not isinstance(name, str)
             or (credit_id is not None and not isinstance(credit_id, str))
@@ -286,6 +356,7 @@ class Credit:
                 display_role=display_role,
                 attribution=CreditAttribution(value.get("attribution", "explicit")),
                 source_message_id=OPTIONAL_SNOWFLAKE.validate_python(value.get("source_message_id")),
+                details=None if details is None else CreditDetails.from_json(details),
             )
         except (TypeError, ValueError) as error:
             msg = "Invalid credit kind, role, attribution, or source message."

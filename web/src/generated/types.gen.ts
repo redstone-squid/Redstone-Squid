@@ -1385,6 +1385,14 @@ export type CreatorYear = {
 export type CreditAttribution = 'explicit' | 'assumed_sender';
 
 /**
+ * CreditDetailsFields
+ */
+export type CreditDetailsFields = {
+    handles: Array<HandleTextFields>;
+    source?: string;
+};
+
+/**
  * CreditFields
  */
 export type CreditFields = {
@@ -1398,6 +1406,7 @@ export type CreditFields = {
     display_role?: string;
     attribution?: CreditAttribution;
     source_message_id?: string | null;
+    details?: CreditDetailsFields;
 };
 
 /**
@@ -2868,6 +2877,14 @@ export type GroupedReport = {
 export type HandleInput = {
     text: string;
     platform?: Platform | null;
+};
+
+/**
+ * HandleTextFields
+ */
+export type HandleTextFields = {
+    text: string;
+    platform: Platform | null;
 };
 
 /**

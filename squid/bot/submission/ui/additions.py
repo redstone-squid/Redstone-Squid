@@ -84,13 +84,12 @@ class EditorAdditions:
         credited = {credit.name.casefold() for credit in read_credits(self.workspace.answers.get(field.id, []))}
         registry = interaction.client.current_application().suggestions.registry
         results: list[tuple[str, Addition]] = []
-        for source in ("creators", "creator_profiles"):
-            for match in (await suggest(interaction, registry.resolve(source), query, {})).items:
-                if match.label.casefold() in credited:
-                    continue
-                profile = UUID(match.value) if source == "creator_profiles" else None
-                credit = Credit(who=CreditedName(match.label), role=CreditRole.CREATOR, proposed_creator_id=profile)
-                results.append((f"{match.label} ({field.label})", Addition(field.id, match.label, credit)))
+        for match in (await suggest(interaction, registry.resolve("people"), query, {})).items:
+            if match.label.casefold() in credited:
+                continue
+            person = UUID(match.value) if match.kind == "creator" else None
+            credit = Credit(who=CreditedName(match.label), role=CreditRole.CREATOR, proposed_creator_id=person)
+            results.append((f"{match.label} ({field.label})", Addition(field.id, match.label, credit)))
         name = query.strip()
         if (
             0 < len(name) <= 255

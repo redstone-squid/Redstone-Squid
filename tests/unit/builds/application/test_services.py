@@ -6,12 +6,14 @@ from copy import copy
 from dataclasses import replace
 from functools import partial
 from typing import cast, override
+from unittest.mock import AsyncMock
 from uuid import UUID
 
 import pytest
 
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor, WorkerActor
 from squid.core.builds.application import RestrictionDefinition
+from squid.core.builds.application.ports import CreditDetailRepository
 from squid.core.builds.application.queries import BuildAccess
 from squid.core.builds.application.services import (
     BuildService,
@@ -152,6 +154,7 @@ class BuildScope(PublishingFakeUnitOfWork[FakeBuildRepository]):
         super().__init__(repository, clone=copy_repository)
         self.permissions = permissions or EmptyPermissions()
         self.conversations = cast(ConversationRepository, EntryLog())
+        self.creators = AsyncMock(spec=CreditDetailRepository)
 
     @override
     async def commit(self) -> None:

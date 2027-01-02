@@ -18,8 +18,10 @@ from squid.core.builds.domain import BuildSpec, MediaLink, RestrictionField, Res
 from squid.core.builds.domain.credits import (
     Credit,
     CreditAttribution,
+    CreditDetails,
     CreditKind,
     CreditRole,
+    HandleText,
     read_creditee,
 )
 from squid.core.builds.domain.measurements import EntranceSpec
@@ -28,6 +30,8 @@ from squid.core.builds.domain.spec import CategorySpec, DoorSpec, ExtenderSpec
 from squid.core.builds.domain.timing import TIMING_FIELDS, TimingConvention
 from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.concurrency import run_all
+from squid.core.creators.domain.handles import Handle
+from squid.core.creators.domain.platforms import Platform
 from squid.core.errors import ValidationError
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.versions.domain import ReleaseCatalogue, VersionEntry
@@ -95,6 +99,25 @@ class InferredCredit(BaseModel):
     source_message_id: int
     username: str | None = None
     subject: str | None = None
+    channels: list[str] = Field(
+        default_factory=list,
+        description="YouTube channel or GitHub addresses the post gives as this person's own. Never a video.",
+    )
+
+    def details_in(self, content: str) -> CreditDetails | None:
+        """The channels that `content` really gives, with the lines that give them as the source."""
+        handles: list[HandleText] = []
+        for address in dict.fromkeys(self.channels):
+            try:
+                found = address in content and Handle.parse(address).platform is not Platform.WEBSITE
+            except ValidationError:
+                continue
+            if found:
+                handles.append(HandleText(address))
+        if not handles:
+            return None
+        quoted = [line.strip() for line in content.splitlines() if any(row.text in line for row in handles)]
+        return CreditDetails(tuple(handles[:10]), "\n".join(quoted)[:1000])
 
 
 class InferredBuild(BaseModel):
@@ -550,6 +573,9 @@ class BuildInferenceService:
                     role=value.role,
                     display_role=display_role or None,
                     source_message_id=message.message_id,
+                    details=None
+                    if value.kind in {CreditKind.UNKNOWN, CreditKind.COMMON}
+                    else value.details_in(message.content),
                 )
             except ValidationError:
                 logger.warning("Discarded invalid credit name for message %s", message.message_id)

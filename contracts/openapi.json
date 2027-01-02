@@ -79139,6 +79139,24 @@
         "title": "CreditAttribution",
         "description": "How the attribution was obtained."
       },
+      "CreditDetailsFields": {
+        "properties": {
+          "handles": {
+            "items": {
+              "$ref": "#/components/schemas/HandleTextFields"
+            },
+            "type": "array"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": [
+          "handles"
+        ],
+        "title": "CreditDetailsFields"
+      },
       "CreditFields": {
         "properties": {
           "credit_id": {
@@ -79194,6 +79212,9 @@
                 "type": "null"
               }
             ]
+          },
+          "details": {
+            "$ref": "#/components/schemas/CreditDetailsFields"
           }
         },
         "type": "object",
@@ -84795,6 +84816,29 @@
           "text"
         ],
         "title": "HandleInput"
+      },
+      "HandleTextFields": {
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "platform": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Platform"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform",
+          "text"
+        ],
+        "title": "HandleTextFields"
       },
       "HandleVisibility": {
         "properties": {

@@ -9,7 +9,7 @@ from whenever import Instant
 from squid.core.actors import Actor
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT
-from squid.core.builds.application.ports import BuildRepository
+from squid.core.builds.application.ports import BuildRepository, CreditDetailRepository
 from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.errors import BuildRevisionMismatchError
@@ -56,6 +56,9 @@ class ReviewVotes(Protocol):
 class ReviewUnitOfWork(ConversationUnitOfWork, Protocol):
     @property
     def builds(self) -> ReviewBuilds: ...
+
+    @property
+    def creators(self) -> CreditDetailRepository: ...
 
     @property
     def votes(self) -> ReviewVotes: ...

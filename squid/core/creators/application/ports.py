@@ -8,7 +8,7 @@ from uuid import UUID
 
 from whenever import Instant
 
-from squid.core.builds.application.ports import BuildEditingUnitOfWork
+from squid.core.builds.application.ports import BuildEditingUnitOfWork, CreditDetailRepository
 from squid.core.builds.history import HistoryActor
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.creators.domain.handles import Handle
@@ -95,7 +95,7 @@ class SuggestionReview:
         return suggestion.display_name or next(iter(suggestion.names), None)
 
 
-class CreatorRepository(Protocol):
+class CreatorRepository(CreditDetailRepository, Protocol):
     async def get_name(self, name: int | str) -> CreditedNameEntry | None:
         """Find a name that approved builds credit, by ID or by any spelling of it."""
         ...

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { handleFieldLabels, platformOptions, visibilityOptions } from "@/locales/people";
+  import HandleFields from "@/ui/forms/HandleFields.svelte";
   import * as m from "@/locales/messages-pickers.gen";
   import Autocomplete from "@/ui/forms/Autocomplete.svelte";
   import CodeEntry from "@/ui/forms/CodeEntry.svelte";
@@ -57,6 +59,7 @@
   let starts = $state("19:30");
   let submittedFrom = $state({ name: "submitted-from", value: "2026-01-01", label: m.storyFrom() });
   let submittedUntil = $state({ name: "submitted-until", value: "", label: m.storyUntil() });
+  let handles = $state([{ platform: "youtube", text: "@circuitsage", visibility: "public" }]);
 </script>
 
 <Story name="DateField" source="forms/DateField" description={m.storyDateFieldDescription()}>
@@ -228,6 +231,15 @@
       />
     </Variant>
   </Layout>
+</Story>
+
+<Story name="HandleFields" source="forms/HandleFields">
+  <HandleFields
+    bind:rows={handles}
+    labels={handleFieldLabels()}
+    platforms={platformOptions()}
+    visibilities={visibilityOptions()}
+  />
 </Story>
 
 <Story name="ListField" source="forms/ListField" description={m.storyListFieldDescription()}>

@@ -8,16 +8,27 @@
   import { tick, untrack } from "svelte";
   import { unwrap } from "@/api-client/api-error";
   import { BrowserApi } from "@/api-client/mutation";
-  import { suggestionsGet } from "@/generated/sdk.gen";
+  import { creatorGet, suggestionsGet } from "@/generated/sdk.gen";
   import * as m from "@/locales/messages.gen";
+  import { handleFieldLabels, platformOptions } from "@/locales/people";
+  import { parseUuid } from "@/navigation/query";
+  import Text from "@/ui/content/Text.svelte";
   import Autocomplete from "@/ui/forms/Autocomplete.svelte";
+  import HandleFields from "@/ui/forms/HandleFields.svelte";
+  import { blankHandle } from "@/ui/forms/handle-rows";
   import FieldGroup from "@/ui/forms/FieldGroup.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import { focusAfterRemoval } from "@/ui/lib/focus";
   import Menu from "@/ui/overlays/Menu.svelte";
-  import { creditRoles, readCredits, type Credit, type FieldValue } from "./draft-form";
+  import {
+    creditRoles,
+    readCredits,
+    readCreditDetails,
+    type Credit,
+    type FieldValue,
+  } from "./draft-form";
 
   type Props = {
     label: string;
@@ -48,7 +59,15 @@
   const roles = creditRoles();
   let nextId = 0;
   function row(credit: Credit = { name: "", role: "creator" }) {
-    return { id: nextId++, credit, expanded: typeof credit.display_role === "string" };
+    const details = readCreditDetails(credit);
+    return {
+      id: nextId++,
+      credit,
+      ...details,
+      expanded: typeof credit.display_role === "string" || details.handles.length > 0,
+      /** Whether the linked person has an account, so only they change their page. */
+      claimed: false,
+    };
   }
   type Row = ReturnType<typeof row>;
   function rows(saved: Credit[]) {
@@ -59,8 +78,18 @@
   let items = $state(untrack(() => rows(readCredits(value))));
   const filled = $derived(items.filter((item) => item.credit.name.trim() !== ""));
   function answers() {
-    return filled.map(({ credit }) => {
+    return filled.map(({ credit, handles, source }) => {
       const result: Credit = { ...credit, name: credit.name.trim() };
+      const typed = handles.filter(({ text }) => text.trim() !== "");
+      if (typed.length > 0)
+        result.details = {
+          handles: typed.map(({ platform, text }) => ({
+            platform: platform === "" ? null : platform,
+            text: text.trim(),
+          })),
+          source: source.trim(),
+        };
+      else delete result.details;
       if (typeof result.display_role === "string") {
         result.display_role = result.display_role.trim();
         if (result.display_role === "") delete result.display_role;
@@ -91,6 +120,15 @@
     if (name === "" && items.at(-1)?.credit.name === "" && items.at(-1) !== item) items.pop();
     change();
   }
+  async function toggleDetails(item: Row) {
+    item.expanded = !item.expanded;
+    if (!item.expanded) return;
+    if (item.handles.length === 0) item.handles = [blankHandle()];
+    const id = item.credit.proposed_creator_id;
+    if (typeof id !== "string") return;
+    const found = await creatorGet({ client: api.client, path: { creator_id: id } });
+    if (item.credit.proposed_creator_id === id) item.claimed = found.data?.claimed === true;
+  }
   function move(item: Row, by: number) {
     const from = items.indexOf(item);
     items.splice(from, 1);
@@ -108,6 +146,7 @@
     focusAfterRemoval([...(names ?? [])], index, null);
   }
   function anonymous(item: Row, kind: "unknown" | "common") {
+    item.handles = [];
     item.credit = {
       name: kind === "unknown" ? m.recordsFilterUnknownCreator() : m.draftCreditCommon(),
       role: item.credit.role,
@@ -147,17 +186,22 @@
               items: unwrap(
                 await suggestionsGet({
                   client: api.client,
-                  path: { source: "creator_profiles" },
+                  path: { source: "people" },
                   query: { q },
                   signal,
                 }),
-              ).items.filter((option) => option.label !== option.value),
+              ).items,
             })}
             onChoose={(chosen) => {
+              item.handles = [];
+              item.source = "";
+              item.claimed = false;
               item.credit = {
                 name: chosen.label,
                 role: credit.role,
-                proposed_creator_id: chosen.value,
+                ...(parseUuid(chosen.value) !== undefined
+                  ? { proposed_creator_id: chosen.value }
+                  : {}),
                 ...(typeof credit.display_role === "string"
                   ? { display_role: credit.display_role }
                   : {}),
@@ -192,7 +236,7 @@
             }}
             items={named
               ? [
-                  { label: m.draftCreditPart(), onSelect: () => (item.expanded = !item.expanded) },
+                  { label: m.draftCreditDetails(), onSelect: () => void toggleDetails(item) },
                   ...(linked
                     ? [
                         {
@@ -243,6 +287,19 @@
         {/if}
       </Layout>
       {#if named && item.expanded}
+        {#if linked}
+          <TextField
+            label={m.draftCreditNameHere()}
+            maxlength={120}
+            {disabled}
+            value={credit.name}
+            onchange={(event) => {
+              const name = event.currentTarget.value.trim();
+              if (name !== "") credit.name = name;
+              change();
+            }}
+          />
+        {/if}
         <TextField
           label={m.draftCreditPart()}
           maxlength={100}
@@ -254,6 +311,27 @@
             change();
           }}
         />
+        {#if item.claimed}
+          <Text size="sm" tone="muted">{m.draftCreditManaged()}</Text>
+        {:else if credit.kind !== "unknown" && credit.kind !== "common"}
+          <HandleFields
+            bind:rows={item.handles}
+            labels={handleFieldLabels()}
+            platforms={platformOptions()}
+            {disabled}
+            onedit={change}
+          />
+          {#if item.handles.some(({ text }) => text.trim() !== "")}
+            <TextField
+              label={m.personSource()}
+              hint={m.personSourceHint()}
+              maxlength={1000}
+              {disabled}
+              bind:value={item.source}
+              onchange={change}
+            />
+          {/if}
+        {/if}
       {/if}
     </Layout>
   {/each}
