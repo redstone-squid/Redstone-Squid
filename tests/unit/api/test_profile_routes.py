@@ -38,7 +38,7 @@ from squid.core.accounts.domain import (
     ProfileUpdate,
 )
 from squid.core.accounts.errors import LastIdentityError
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile, MergeTicket
+from squid.core.accounts.models import Account, AccountIdentity, Creator, MergeTicket
 from squid.core.actors import current_acting_context
 from squid.core.errors import AuthenticationError, AuthorizationError
 from squid.core.sentinel import UNSET
@@ -68,12 +68,12 @@ class AccountRecorder(ActorBound, AccountService):
         self,
         *,
         identities: tuple[AccountIdentity, ...] = (DISCORD, JAVA),
-        profile: AccountProfile | None = None,
+        profile: Creator | None = None,
         unlink_error: Exception | None = None,
         merge_error: Exception | None = None,
     ) -> None:
         self.identities = identities
-        self.profile = profile or AccountProfile.empty(1)
+        self.profile = profile or Creator(account_id=1)
         self.unlink_error = unlink_error
         self.merge_error = merge_error
         self.profile_updates: list[tuple[int, ProfileUpdate]] = []
@@ -92,7 +92,7 @@ class AccountRecorder(ActorBound, AccountService):
     async def list_identities(self) -> tuple[AccountIdentity, ...]:
         return self.identities
 
-    async def upsert_profile(self, account_id: int, update_request: ProfileUpdate) -> AccountProfile:
+    async def upsert_profile(self, account_id: int, update_request: ProfileUpdate) -> Creator:
         self.profile_updates.append((account_id, update_request))
         return self.profile
 
@@ -143,7 +143,7 @@ class AccountRecorder(ActorBound, AccountService):
 def _accounts(
     *,
     identities: tuple[AccountIdentity, ...] = (DISCORD, JAVA),
-    profile: AccountProfile | None = None,
+    profile: Creator | None = None,
     unlink_error: Exception | None = None,
 ) -> AccountRecorder:
     return AccountRecorder(identities=identities, profile=profile, unlink_error=unlink_error)

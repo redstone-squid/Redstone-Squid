@@ -90,8 +90,8 @@ SECTIONS = (
             "tag_id": "id?",
             "creator_id": "id?",
         },
-        "SELECT e.collection_id, e.id, e.position, e.note, e.build_id, e.record_id, e.tag_id, a.public_account_id AS creator_id "
-        "FROM collection_entries e JOIN collections c ON c.id = e.collection_id LEFT JOIN accounts a ON a.id = e.creator_id "
+        "SELECT e.collection_id, e.id, e.position, e.note, e.build_id, e.record_id, e.tag_id, r.public_id AS creator_id "
+        "FROM collection_entries e JOIN collections c ON c.id = e.collection_id LEFT JOIN creators r ON r.id = e.creator_id "
         "WHERE c.owner_account_id = :account ORDER BY e.collection_id, e.position",
     ),
     Section(
@@ -118,7 +118,7 @@ SECTIONS = (
             "hidden": "boolean",
             "avatar_identity_id": "id?",
         },
-        "SELECT display_name, bio, pronouns, links, hidden, avatar_identity_id FROM account_profiles WHERE account_id = :account",
+        "SELECT display_name, bio, pronouns, links, hidden, avatar_identity_id FROM creators WHERE account_id = :account",
     ),
     Section(
         "identities",

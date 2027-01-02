@@ -50,7 +50,7 @@ class FakeBuildRepository(FakeBuildEditing):
         self.events.append("save")
         self.saved.append(build)
 
-    async def nominated_accounts(self, credits: Iterable[Credit]) -> dict[UUID, int]:
+    async def nominated_creators(self, credits: Iterable[Credit]) -> dict[UUID, int]:
         return {}
 
     async def apply_files(self, build: Build, files: DraftFileEdit, author_account_id: int) -> None:

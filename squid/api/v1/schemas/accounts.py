@@ -14,7 +14,7 @@ from squid.core.accounts.domain import (
     ProfileUpdate,
     avatar_url_for,
 )
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
+from squid.core.accounts.models import Account, AccountIdentity, Creator
 from squid.core.sentinel import UNSET
 
 
@@ -94,7 +94,7 @@ class ProfileDetail(BaseModel):
     avatar: AvatarDetail | None
 
     @classmethod
-    def from_domain(cls, profile: AccountProfile, identities: tuple[AccountIdentity, ...]) -> ProfileDetail:
+    def from_domain(cls, profile: Creator, identities: tuple[AccountIdentity, ...]) -> ProfileDetail:
         source = next(
             (identity for identity in identities if identity.id == profile.avatar_identity_id),
             None,
@@ -145,7 +145,7 @@ class AccountDetail(BaseModel):
     def from_domain(
         cls,
         account: Account,
-        profile: AccountProfile,
+        profile: Creator,
     ) -> AccountDetail:
         assert account.public_account_id is not None
         return cls(

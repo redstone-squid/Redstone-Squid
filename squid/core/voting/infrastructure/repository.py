@@ -16,10 +16,11 @@ from sqlalchemy.sql.selectable import ScalarSelect
 from whenever import Instant
 
 from squid.core.accounts.domain import IdentityProvider
+from squid.core.accounts.infrastructure.attribution import credit_creators
 from squid.core.accounts.infrastructure.names import account_names
 from squid.core.accounts.models import AccountIdentity
 from squid.core.builds.domain.credits import CreditRole
-from squid.core.builds.models import Build, BuildCredit
+from squid.core.builds.models import Build
 from squid.core.errors import DataIntegrityError
 from squid.core.messages.errors import MessageNotFoundError
 from squid.core.messages.models import Message
@@ -946,9 +947,8 @@ class PostgresVoteRepository:
     async def list_build_maintainers(self, build_id: int) -> frozenset[int]:
         session = self._active_session()
         submitter = select(Build.submitter_account_id).where(Build.id == build_id)
-        creators = select(BuildCredit.account_id).where(
-            BuildCredit.build_id == build_id, BuildCredit.role == CreditRole.CREATOR
-        )
+        credits = credit_creators(build_id)
+        creators = select(credits.c.account_id).where(credits.c.role == CreditRole.CREATOR.value)
         rows = await session.scalars(submitter.union(creators))
         return frozenset(account_id for account_id in rows if account_id is not None)
 

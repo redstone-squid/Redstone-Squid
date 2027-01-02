@@ -18,7 +18,7 @@ from squid.core.accounts.domain import (
     PublicCreatorProfile,
     avatar_url_for,
 )
-from squid.core.accounts.models import AccountIdentity, AccountProfile, AliasClaim
+from squid.core.accounts.models import AccountIdentity, AliasClaim, Creator
 from squid_i18n import Text, md_tr, text_link
 from squid_ui.content.text import TextLike
 from squid_ui.content.text import mention as text_mention
@@ -63,7 +63,7 @@ def links_field(links: tuple[ProfileLink, ...]) -> ui.semantic.Field:
     )
 
 
-def own_profile_fields(profile: AccountProfile) -> list[ui.semantic.Field]:
+def own_profile_fields(profile: Creator) -> list[ui.semantic.Field]:
     """Render pronouns and links; the account panel renders identity visibility separately."""
     fields = (
         profile.pronouns and ui.field(tr(t"bot-profile-render-pronouns = Pronouns"), profile.pronouns),
@@ -72,7 +72,7 @@ def own_profile_fields(profile: AccountProfile) -> list[ui.semantic.Field]:
     return [field for field in fields if field]
 
 
-def own_profile_avatar(profile: AccountProfile, identities: tuple[AccountIdentity, ...]) -> tuple[str, ...]:
+def own_profile_avatar(profile: Creator, identities: tuple[AccountIdentity, ...]) -> tuple[str, ...]:
     """Return the avatar to show on the caller's own card, if one resolves.
 
     Unlike the public view this ignores `is_public`: you are looking at your own profile, and

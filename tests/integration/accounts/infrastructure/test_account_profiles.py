@@ -21,7 +21,7 @@ from squid.core.accounts.domain import (
 from squid.core.accounts.errors import AccountIdentityNotFoundError, LastIdentityError
 from squid.core.accounts.models import AccountIdentity as AccountIdentityModel
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
-from squid.core.accounts.models import AccountProfile as AccountProfileModel
+from squid.core.accounts.models import Creator
 from squid.core.actors import UserActor
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.creator_credits import publish_credits
@@ -93,7 +93,7 @@ class TestProfileRow:
         assert first.id == second.id
 
         async with async_session_factory() as session:
-            profile_ids = (await session.scalars(select(AccountProfileModel.account_id))).all()
+            profile_ids = (await session.scalars(select(Creator.account_id))).all()
         assert list(profile_ids) == [first.id]
 
 

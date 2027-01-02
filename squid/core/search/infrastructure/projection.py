@@ -24,7 +24,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
-from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
+from squid.core.accounts.infrastructure.attribution import attributed_credits, creator_public_ids
 from squid.core.accounts.models import CreatorAlias
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_form import FixedDoor
@@ -482,13 +482,13 @@ class SearchProjectionLoader:
             if assignment.definition.authority == "official" and assignment.definition.semantic_kind == "pattern"
         )
         attributed = attributed_credits()
-        public_ids = public_account_ids()
+        public_ids = creator_public_ids()
         account_ids = tuple(
             str(public_id)
             for public_id in (
                 await self._session.scalars(
                     select(public_ids.c.public_id)
-                    .join(attributed, attributed.c.account_id == public_ids.c.account_id)
+                    .join(attributed, attributed.c.creator_id == public_ids.c.creator_id)
                     .where(attributed.c.build_id == build_id)
                     .distinct()
                     .order_by(public_ids.c.public_id)

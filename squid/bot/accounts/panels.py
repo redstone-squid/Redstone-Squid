@@ -32,7 +32,7 @@ from squid.core.accounts.domain import (
     PrivacyNoticeReceipt,
     ProfileUpdate,
 )
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
+from squid.core.accounts.models import Account, AccountIdentity, Creator
 from squid.core.actors import Actor
 from squid.core.edits.domain import EditTarget, EditValues
 from squid_i18n import md_tr, timestamp_text
@@ -76,7 +76,7 @@ class AccountEditor(ui.Reactive):
         return self.saved.latest_value.account
 
     @property
-    def profile(self) -> AccountProfile:
+    def profile(self) -> Creator:
         return self.saved.latest_value.profile
 
     def bind(self, kind: str) -> BoundEdit:

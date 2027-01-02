@@ -30,7 +30,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.accounts.infrastructure.attribution import attributed_credits
+from squid.core.accounts.infrastructure.attribution import attributed_credits, credit_creators
 from squid.core.accounts.infrastructure.names import account_names
 from squid.core.accounts.models import Account, AccountIdentity, AliasClaim, CreatorAlias
 from squid.core.builds.domain import BuildStatus
@@ -391,8 +391,7 @@ class PostgresNotificationRepository:
             credits = attributed_credits()
             statement = select(
                 exists().where(
-                    Account.public_account_id == target.creator_id,
-                    credits.c.account_id == Account.id,
+                    credits.c.public_id == target.creator_id,
                     Build.id == credits.c.build_id,
                     Build.submission_status == BuildStatus.APPROVED,
                 )
@@ -448,11 +447,10 @@ class PostgresNotificationRepository:
         )
         credits = attributed_credits()
         aliases = (
-            select(Account.public_account_id, func.min(credits.c.name).label("name"))
-            .join(credits, credits.c.account_id == Account.id)
+            select(credits.c.public_id, func.min(credits.c.name).label("name"))
             .join(Build, Build.id == credits.c.build_id)
             .where(Build.submission_status == BuildStatus.APPROVED)
-            .group_by(Account.public_account_id)
+            .group_by(credits.c.public_id)
             .subquery()
         )
         label = func.coalesce(latest.c.title, aliases.c.name)
@@ -465,7 +463,7 @@ class PostgresNotificationRepository:
             )
             .outerjoin(
                 aliases,
-                aliases.c.public_account_id == NotificationSubscription.creator_id,
+                aliases.c.public_id == NotificationSubscription.creator_id,
             )
             .where(NotificationSubscription.id.in_(subscription_ids), label.is_not(None))
         )
@@ -1347,12 +1345,7 @@ class PostgresNotificationRepository:
         credits = attributed_credits()
         return tuple(
             (
-                await session.execute(
-                    select(Account.public_account_id)
-                    .join(credits, credits.c.account_id == Account.id)
-                    .where(credits.c.build_id == build_id)
-                    .distinct()
-                )
+                await session.execute(select(credits.c.public_id).where(credits.c.build_id == build_id).distinct())
             ).scalars()
         )
 
@@ -1371,26 +1364,17 @@ class PostgresNotificationRepository:
         recipients: dict[int, dict[int, set[int] | None]] = {build_id: {} for build_id in build_ids}
         if not build_ids:
             return recipients
-        credits = func.build_credit_accounts().table_valued("build_id", "position", "account_id", "name", "role")
-        creator_rows = (
-            await session.execute(
-                select(credits.c.build_id, Account.id)
-                .select_from(credits)
-                .join(Account, Account.id == credits.c.account_id)
-                .where(credits.c.build_id.in_(build_ids))
-            )
-        ).all()
-        for build_id, account_id in creator_rows:
-            recipients[build_id][account_id] = None
-        visible = attributed_credits()
+        credits = credit_creators()
         builds_by_creator: dict[UUID, set[int]] = defaultdict(set)
-        for build_id, public_id in await session.execute(
-            select(visible.c.build_id, Account.public_account_id)
-            .join(Account, Account.id == visible.c.account_id)
-            .where(visible.c.build_id.in_(build_ids))
-            .distinct()
+        for build_id, account_id, public_id, published in await session.execute(
+            select(credits.c.build_id, credits.c.account_id, credits.c.public_id, credits.c.published).where(
+                credits.c.build_id.in_(build_ids)
+            )
         ):
-            builds_by_creator[public_id].add(build_id)
+            if account_id is not None:
+                recipients[build_id][account_id] = None
+            if published:
+                builds_by_creator[public_id].add(build_id)
 
         builds_by_scope: dict[tuple[int, str], set[int]] = defaultdict(set)
         for build_id, build_gains in gains.items():

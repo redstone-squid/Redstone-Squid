@@ -11,7 +11,7 @@ from squid.core.accounts.domain import CreditRetention, IdentityProvider, Privac
 from squid.core.accounts.errors import AccountDeletionBlockedError, AccountNotFoundError
 from squid.core.accounts.infrastructure.account_deletion import delete_account
 from squid.core.accounts.infrastructure.repository import PostgresAccountRepository
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
+from squid.core.accounts.models import Account, AccountIdentity, Creator
 from squid.core.auth.models.sessions import WebSession
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import CreditKind
@@ -23,7 +23,7 @@ from squid.core.submissions.domain import DraftStatus, FinalizationJobStatus
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.finalization import SubmissionFinalizationJob
 from tests.support.build_edits import build_edit_session
-from tests.support.creator_credits import publish_credits
+from tests.support.creator_credits import creator_of, publish_credits
 
 
 async def _account_with_identity(sessions: async_sessionmaker[AsyncSession], subject: str) -> Account:
@@ -35,7 +35,7 @@ async def _account_with_identity(sessions: async_sessionmaker[AsyncSession], sub
         session.add_all(
             [
                 AccountIdentity(account_id=account.id, provider=IdentityProvider.DISCORD, subject=subject),
-                AccountProfile(account_id=account.id, display_name="Red"),
+                Creator(account_id=account.id, public_id=account.public_account_id, display_name="Red"),
                 WebSession(token_hash=b"token", account_id=account.id, expires_at=Instant.now().add(hours=1)),
             ]
         )
@@ -52,7 +52,7 @@ async def test_deletion_keeps_credited_names_but_nothing_that_identifies_the_acc
         await session.execute(
             update(BuildCredit)
             .where(BuildCredit.id == linked.id)
-            .values(account_id=account.id, account_source="reviewed")
+            .values(creator_id=(await creator_of(session, account.id)).id, creator_source="reviewed")
         )
         # Credited through the Discord identity rather than an explicit link.
         await session.execute(
@@ -72,11 +72,11 @@ async def test_deletion_keeps_credited_names_but_nothing_that_identifies_the_acc
         assert tombstone.deleted_at is not None
         assert tombstone.privacy_notice_version is None
         assert (await session.scalars(select(DiscordLocalePreference.discord_id))).all() == [9999]
-        for model in (AccountIdentity, AccountProfile, WebSession):
+        for model in (AccountIdentity, Creator, WebSession):
             assert await session.scalar(select(model).where(model.account_id == account.id)) is None
         credits = (
             await session.execute(
-                select(BuildCredit.name, BuildCredit.kind, BuildCredit.subject, BuildCredit.account_id)
+                select(BuildCredit.name, BuildCredit.kind, BuildCredit.subject, BuildCredit.creator_id)
                 .where(BuildCredit.build_id == linked.build_id)
                 .order_by(BuildCredit.position)
             )
@@ -127,7 +127,11 @@ async def test_removing_credits_closes_the_gaps_they_leave(
     account = await _account_with_identity(sessions, "1002")
     _, removed, _ = await publish_credits(sessions, ["Alpha", "Red", "Beta"])
     async with build_edit_session(sessions) as session:
-        await session.execute(update(BuildCredit).where(BuildCredit.id == removed.id).values(account_id=account.id))
+        await session.execute(
+            update(BuildCredit)
+            .where(BuildCredit.id == removed.id)
+            .values(creator_id=(await creator_of(session, account.id)).id)
+        )
 
     async with build_edit_session(sessions) as session:
         await delete_account(session, account.id, CreditRetention.REMOVE)

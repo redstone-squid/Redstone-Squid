@@ -66,7 +66,7 @@ class CollectionEntry(Base, kw_only=True):
         ForeignKey("records.id", ondelete="CASCADE"), default=None, index=True
     )
     creator_id: Mapped[int | None] = mapped_column(
-        ForeignKey("accounts.id", ondelete="CASCADE"), default=None, index=True
+        ForeignKey("creators.id", ondelete="CASCADE"), default=None, index=True
     )
     tag_id: Mapped[int | None] = mapped_column(
         ForeignKey("tag_definitions.id", ondelete="CASCADE"), default=None, index=True

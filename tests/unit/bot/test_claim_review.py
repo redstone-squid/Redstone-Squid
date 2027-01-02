@@ -138,7 +138,7 @@ async def test_the_queue_pages_claims_and_decisions_remove_them() -> None:
 
 async def test_selecting_a_page_of_credits_keeps_other_pages_selected() -> None:
     claim = make_claim(7)
-    claim.selected_credits = {str(UUID(int=i)): {"build_id": i, "account_id": None} for i in range(1, 27)}
+    claim.selected_credits = {str(UUID(int=i)): {"build_id": i, "creator_id": None} for i in range(1, 27)}
     harness = make_component((claim,))
     async with stage(harness.component) as staged:
         await staged.select(["Claim #7 — Notch"])

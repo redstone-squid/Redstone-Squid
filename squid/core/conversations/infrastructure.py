@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
 from squid.core.accounts.domain import IdentityProvider
+from squid.core.accounts.infrastructure.attribution import credit_creators
 from squid.core.accounts.infrastructure.names import history_actors
 from squid.core.accounts.models import AccountIdentity
 from squid.core.builds.domain import BuildStatus
@@ -551,7 +552,7 @@ class PostgresConversations:
         ).one_or_none()
         if row is None:
             return None
-        credited = func.build_credit_accounts(row.build_id).table_valued("account_id", "role")
+        credited = credit_creators(row.build_id)
         creators = await session.scalars(
             select(credited.c.account_id).where(credited.c.role == CreditRole.CREATOR.value)
         )

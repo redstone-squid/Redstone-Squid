@@ -16,7 +16,7 @@ from whenever import Instant
 from squid.core.accounts.domain import IdentityDetails, IdentityProvider
 from squid.core.accounts.domain.profiles import CreditedAlias, account_name
 from squid.core.accounts.infrastructure.attribution import attributed_credits
-from squid.core.accounts.models import AccountIdentity, AccountProfile
+from squid.core.accounts.models import AccountIdentity, Creator
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit, CreditKind, ProviderIdentity
 from squid.core.builds.models import Build, BuildSourceConfirmation, BuildSourceMessage
@@ -436,8 +436,8 @@ class PostgresDraftRepository(DraftRepository):
     @override
     async def submitter_credit(self, account_id: int) -> Credit | None:
         session = self._active_session()
-        profile = await session.get(AccountProfile, account_id)
-        if profile is not None and profile.hidden:
+        creator = await session.scalar(select(Creator).where(Creator.account_id == account_id))
+        if creator is None or creator.hidden:
             return None
         # The credit links to the account through an identity, preferably a Minecraft one.
         identities = sorted(
@@ -457,7 +457,7 @@ class PostgresDraftRepository(DraftRepository):
             .group_by(attributed.c.name)
         )
         name = account_name(
-            None if profile is None else profile.display_name,
+            creator.display_name,
             (CreditedAlias(name, count) for name, count in aliases),
             (IdentityDetails(item.provider, item.subject, item.display_name) for item in identities),
         )

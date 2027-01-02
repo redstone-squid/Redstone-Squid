@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
+from squid.core.accounts.models import Account, AccountIdentity, Creator
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.errors import DataIntegrityError
@@ -48,6 +48,7 @@ from squid.core.voting.models import (
     VoteSessionOption,
     VoteSessionOptionAlias,
 )
+from tests.support.creator_credits import creator_of
 from tests.support.database import TEST_WORKER
 from tests.support.schema import model_tables, with_foreign_key_targets
 from tests.support.unit_of_work import transact
@@ -76,13 +77,14 @@ _TABLES: tuple[Table, ...] = with_foreign_key_targets(
         Vote,
         Message,
         DiscordPost,
-        AccountProfile,
+        Creator,
         # Voters without a display name are named after their credits.
         BuildCredit,
     )
 )
 
-_KIND_SUBTYPE_ENTITIES = {
+_MANAGED_ENTITIES = {
+    "credit_creators",
     "enforce_vote_session_kind_subtype",
     "vote_sessions_kind_subtype_check",
     "build_vote_sessions_kind_subtype_check",
@@ -90,13 +92,13 @@ _KIND_SUBTYPE_ENTITIES = {
 }
 
 
-def _kind_subtype_sql() -> list[str]:
+def _managed_sql() -> list[str]:
     statements = [
         entity.to_sql_statement_create().text
         for entity in current_entities()
-        if isinstance(entity, PGFunction | PGTrigger) and entity.signature.partition("(")[0] in _KIND_SUBTYPE_ENTITIES
+        if isinstance(entity, PGFunction | PGTrigger) and entity.signature.partition("(")[0] in _MANAGED_ENTITIES
     ]
-    assert len(statements) == len(_KIND_SUBTYPE_ENTITIES)
+    assert len(statements) == len(_MANAGED_ENTITIES)
     return statements
 
 
@@ -106,7 +108,7 @@ async def vote_schema(async_engine: AsyncEngine) -> AsyncGenerator[None]:
 
     Using the model definitions keeps repository tests aligned with the shipped columns
     and constraints, including references to accounts, guilds, and builds.
-    Install the deferred kind/subtype functions and triggers separately because
+    Install the functions and triggers these tests need separately because
     metadata.create_all does not create those managed PostgreSQL entities.
     """
     async with async_engine.begin() as connection:
@@ -114,7 +116,7 @@ async def vote_schema(async_engine: AsyncEngine) -> AsyncGenerator[None]:
         # pgvector column, so the type has to exist before the tables are created.
         await connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         await connection.run_sync(Base.metadata.create_all, tables=_TABLES)
-        for statement in _kind_subtype_sql():
+        for statement in _managed_sql():
             await connection.execute(text(statement))
     try:
         yield
@@ -122,6 +124,7 @@ async def vote_schema(async_engine: AsyncEngine) -> AsyncGenerator[None]:
         async with async_engine.begin() as connection:
             await connection.run_sync(Base.metadata.drop_all, tables=tuple(reversed(_TABLES)))
             await connection.execute(text("DROP FUNCTION public.enforce_vote_session_kind_subtype()"))
+            await connection.execute(text("DROP FUNCTION public.credit_creators(bigint)"))
 
 
 @pytest.fixture(autouse=True)
@@ -261,15 +264,16 @@ async def test_build_maintainers_are_the_submitter_and_linked_creators(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     async with async_session_factory.begin() as session:
+        linked, designer = [(await creator_of(session, account_id)).id for account_id in VOTER_ACCOUNT_IDS[:2]]
         await session.execute(
             insert(BuildCredit).values(
                 [
-                    {"build_id": BUILD_ID, "position": position, "name": name, "role": role, "account_id": account}
-                    for position, (name, role, account) in enumerate(
+                    {"build_id": BUILD_ID, "position": position, "name": name, "role": role, "creator_id": creator}
+                    for position, (name, role, creator) in enumerate(
                         [
-                            ("Creator", "creator", VOTER_ACCOUNT_IDS[0]),
+                            ("Creator", "creator", linked),
                             ("Unlinked", "creator", None),
-                            ("Designer", "designer", VOTER_ACCOUNT_IDS[1]),
+                            ("Designer", "designer", designer),
                         ]
                     )
                 ]

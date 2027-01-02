@@ -4,7 +4,7 @@ import hashlib
 import hmac
 import secrets
 import uuid
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from itertools import batched
 
 from sqlalchemy import ColumnElement, Nullable, case, delete, func, literal, or_, select, text, update
@@ -42,19 +42,18 @@ from squid.core.accounts.errors import (
 )
 from squid.core.accounts.infrastructure.account_deletion import delete_account
 from squid.core.accounts.infrastructure.account_merge import merge_accounts
-from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
+from squid.core.accounts.infrastructure.attribution import attributed_credits, creator_public_ids, credit_creators
 from squid.core.accounts.infrastructure.names import account_names, history_actors
 from squid.core.accounts.models import (
     Account,
     AccountIdentity,
-    AccountProfile,
     AliasClaim,
     CataloguePreference,
     ClaimedCredit,
+    Creator,
     CreatorAlias,
     MergeTicket,
     ProfileClearAudit,
-    PublicAccountRedirect,
 )
 from squid.core.accounts.models import VerificationAttempt as VerificationAttemptModel
 from squid.core.accounts.models import VerificationCode as VerificationCodeModel
@@ -91,10 +90,10 @@ def _hydrate_claim(claim: AliasClaim, alias_name: str, claimant: Account | None 
 
 
 async def _current_owners(session: AsyncSession, credit_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, int | None]:
-    """Map each existing credit to the account that owns it now under the shared attribution rule."""
-    owners = func.build_credit_accounts().table_valued("build_id", "position", "account_id")
+    """Map each existing credit to the creator that owns it now."""
+    owners = credit_creators()
     rows = await session.execute(
-        select(BuildCredit.id, owners.c.account_id)
+        select(BuildCredit.id, owners.c.creator_id)
         .select_from(BuildCredit)
         .outerjoin(owners, (owners.c.build_id == BuildCredit.build_id) & (owners.c.position == BuildCredit.position))
         .where(BuildCredit.id.in_(credit_ids))
@@ -144,7 +143,7 @@ class PostgresAccountRepository:
         )
         session.add(account)
         await session.flush()
-        session.add(AccountProfile(account_id=account.id))
+        session.add(Creator.for_account(account))
         rows = [self._attach_identity(account.id, identity) for identity in identities]
         session.add_all(rows)
         for identity in rows:
@@ -260,7 +259,7 @@ class PostgresAccountRepository:
         await session.flush()
         # Rides the same transaction as the candidate account: if the identity insert loses
         # the race below, deleting the candidate takes this row with it via CASCADE.
-        session.add(AccountProfile(account_id=candidate.id))
+        session.add(Creator.for_account(candidate))
         inserted_id = await session.scalar(
             insert(AccountIdentity)
             .values(
@@ -414,29 +413,20 @@ class PostgresAccountRepository:
             )
         )
 
-    async def get_profile(self, account_id: int) -> AccountProfile | None:
-        """Return an account's own profile, visibility flags and all."""
-        session = self._active_session()
-        model = await session.get(AccountProfile, account_id)
-        # Every account is given a profile row, but a read that predates its creation must
-        # render as an empty profile rather than a 500.
-        if model is None:
-            exists = await session.scalar(select(Account.id).where(Account.id == account_id))
-            return None if exists is None else AccountProfile.empty(account_id)
-        return model
+    async def get_profile(self, account_id: int) -> Creator | None:
+        """Return an account's own page, visibility flags and all."""
+        return await self._active_session().scalar(select(Creator).where(Creator.account_id == account_id))
 
-    async def upsert_profile(self, account_id: int, update_request: ProfileUpdate) -> AccountProfile:
-        """Apply a validated partial edit, creating the profile row if it is somehow missing."""
+    async def upsert_profile(self, account_id: int, update_request: ProfileUpdate) -> Creator:
+        """Apply a validated partial edit to the account's own page."""
         session = self._active_session()
         # Match unlink and merge lock order so an avatar cannot disappear after its ownership check.
         account = await session.get(Account, account_id, with_for_update=True)
         if account is None:
             raise AccountNotFoundError(account_id)
-        model = await session.get(AccountProfile, account_id, with_for_update=True)
+        model = await session.scalar(select(Creator).where(Creator.account_id == account_id).with_for_update())
         if model is None:
-            model = AccountProfile(account_id=account_id)
-            session.add(model)
-            await session.flush()
+            raise AccountNotFoundError(account_id)
         avatar_identity_id = update_request.avatar_identity_id
         # An `int` is the only case that needs checking: UNSET leaves the avatar alone and
         # `None` clears it, and neither can point at somebody else's identity.
@@ -456,7 +446,7 @@ class PostgresAccountRepository:
         if was_hidden != model.hidden:
             await session.execute(
                 text("""SELECT public.upsert_search_projection_request('build', target.build_id::text, 'upsert')
-                FROM (SELECT DISTINCT build_id FROM public.build_credit_accounts() WHERE account_id = :account_id ORDER BY build_id) target"""),
+                FROM (SELECT DISTINCT build_id FROM public.credit_creators() WHERE account_id = :account_id ORDER BY build_id) target"""),
                 {"account_id": account_id},
             )
         return model
@@ -473,7 +463,7 @@ class PostgresAccountRepository:
             )
         )
 
-    async def clear_profile(self, account_id: int) -> AccountProfile:
+    async def clear_profile(self, account_id: int) -> Creator:
         """Clear profile content and avatar selection, resetting hidden to False."""
         return await self.upsert_profile(
             account_id,
@@ -611,19 +601,15 @@ class PostgresAccountRepository:
     async def credit_ownership(self, alias_id: int, *, viewer_account_id: int | None) -> CreditedNameOwnership:
         """Report who owns the approved credits under an alias, and what the viewer has claimed."""
         session = self._active_session()
-        owners = func.build_credit_accounts().table_valued("build_id", "position", "account_id")
-        public = attributed_credits()
-        visible = (
-            select(Account.public_account_id)
-            .join(public, public.c.account_id == Account.id)
-            .where(public.c.build_id == BuildCredit.build_id, public.c.position == BuildCredit.position)
-            .order_by(Account.id)
-            .limit(1)
-            .correlate(BuildCredit)
-            .scalar_subquery()
-        )
+        owners = credit_creators()
         rows = await session.execute(
-            select(BuildCredit.id, BuildCredit.build_id, BuildCredit.role, owners.c.account_id, Nullable(visible))
+            select(
+                BuildCredit.id,
+                BuildCredit.build_id,
+                BuildCredit.role,
+                owners.c.creator_id,
+                case((owners.c.published, owners.c.public_id)),
+            )
             .join(Build, Build.id == BuildCredit.build_id)
             .outerjoin(
                 owners, (owners.c.build_id == BuildCredit.build_id) & (owners.c.position == BuildCredit.position)
@@ -657,24 +643,20 @@ class PostgresAccountRepository:
     async def _credited_name_owners(self, builds_by_owner: dict[uuid.UUID, set[int]]) -> tuple[CreditedNameOwner, ...]:
         if not builds_by_owner:
             return ()
-        public_ids = public_account_ids()
         session = self._active_session()
         rows = (
             await session.execute(
-                select(public_ids.c.public_id, Account.id, Nullable(AccountIdentity))
-                .select_from(public_ids)
-                .join(Account, Account.id == public_ids.c.account_id)
-                .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
+                select(Creator.public_id, Creator.account_id, Nullable(AccountIdentity))
                 .outerjoin(
                     AccountIdentity,
-                    (AccountIdentity.id == AccountProfile.avatar_identity_id)
-                    & (AccountIdentity.account_id == Account.id)
+                    (AccountIdentity.id == Creator.avatar_identity_id)
+                    & (AccountIdentity.account_id == Creator.account_id)
                     & AccountIdentity.is_public,
                 )
-                .where(public_ids.c.public_id.in_(builds_by_owner.keys()))
+                .where(Creator.public_id.in_(builds_by_owner.keys()), Creator.account_id.is_not(None))
             )
         ).all()
-        names = await account_names(session, {account_id for _, account_id, _ in rows})
+        names = await account_names(session, {account_id for _, account_id, _ in rows if account_id is not None})
         owners = [
             CreditedNameOwner(
                 public_id,
@@ -694,22 +676,13 @@ class PostgresAccountRepository:
     async def account_ids_for_public_ids(self, public_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, int]:
         if not public_ids:
             return {}
-        session = self._active_session()
-        rows = await session.execute(
-            select(Account.public_account_id, Account.id).where(
-                Account.public_account_id.in_(public_ids), Account.deleted_at.is_(None)
-            )
+        ids = creator_public_ids()
+        rows = await self._active_session().execute(
+            select(ids.c.public_id, Creator.account_id)
+            .join(Creator, Creator.id == ids.c.creator_id)
+            .where(ids.c.public_id.in_(public_ids))
         )
-        accounts = {public_id: account_id for public_id, account_id in rows}
-        missing = set(public_ids).difference(accounts)
-        if missing:
-            redirects = await session.execute(
-                select(PublicAccountRedirect.retired_public_account_id, Account.id)
-                .join(Account, PublicAccountRedirect.target_account_id == Account.id)
-                .where(PublicAccountRedirect.retired_public_account_id.in_(missing), Account.deleted_at.is_(None))
-            )
-            accounts.update((public_id, account_id) for public_id, account_id in redirects)
-        return accounts
+        return {public_id: account_id for public_id, account_id in rows if account_id is not None}
 
     async def public_ids_for(self, account_ids: Collection[int]) -> dict[int, uuid.UUID]:
         if not account_ids:
@@ -722,20 +695,6 @@ class PostgresAccountRepository:
     async def staff_names_for(self, account_ids: Collection[int]) -> dict[int, str]:
         return await account_names(self._active_session(), account_ids, private=True)
 
-    @staticmethod
-    async def _account_for_public_id(session: AsyncSession, public_id: uuid.UUID) -> Account | None:
-        # A deleted account keeps its row and public ID, but no longer answers to it.
-        account = await session.scalar(
-            select(Account).where(Account.public_account_id == public_id, Account.deleted_at.is_(None))
-        )
-        if account is not None:
-            return account
-        return await session.scalar(
-            select(Account)
-            .join(PublicAccountRedirect, PublicAccountRedirect.target_account_id == Account.id)
-            .where(PublicAccountRedirect.retired_public_account_id == public_id, Account.deleted_at.is_(None))
-        )
-
     async def get_creator_profile_record(self, public_id: uuid.UUID) -> CreatorProfileRecord | None:
         """Load a creator's profile, identities, and credits, following merge redirects.
 
@@ -743,28 +702,31 @@ class PostgresAccountRepository:
         result publicly.
         """
         session = self._active_session()
-        account = await self._account_for_public_id(session, public_id)
-        if account is None:
-            return None
-        canonical_id = account.public_account_id
-
-        profile_model = await session.get(AccountProfile, account.id)
-        profile = AccountProfile.empty(account.id) if profile_model is None else profile_model
-        identities = (
-            await session.scalars(
-                select(AccountIdentity)
-                .where(AccountIdentity.account_id == account.id)
-                .order_by(AccountIdentity.provider, AccountIdentity.id)
+        ids = creator_public_ids()
+        row = (
+            await session.execute(
+                select(Creator, Account.id, Account.created_at)
+                .join(ids, ids.c.creator_id == Creator.id)
+                .join(Account, Account.id == Creator.account_id)
+                .where(ids.c.public_id == public_id)
             )
-        ).all()
+        ).one_or_none()
+        if row is None:
+            return None
+        creator, account_id, joined_at = row
+        identities = await session.scalars(
+            select(AccountIdentity)
+            .where(AccountIdentity.account_id == account_id)
+            .order_by(AccountIdentity.provider, AccountIdentity.id)
+        )
         return CreatorProfileRecord(
             public_id=public_id,
-            account_id=account.id,
-            profile=profile,
-            identities=tuple(identity for identity in identities),
-            aliases=await self.credited_aliases(account.id),
-            joined_at=account.created_at,
-            canonical_public_id=canonical_id,
+            account_id=account_id,
+            profile=creator,
+            identities=tuple(identities),
+            aliases=await self.credited_aliases(account_id),
+            joined_at=joined_at,
+            canonical_public_id=creator.public_id,
         )
 
     async def credited_aliases(self, account_id: int) -> tuple[CreditedAlias, ...]:
@@ -782,9 +744,7 @@ class PostgresAccountRepository:
         """Map credit positions to public creator IDs, using the shared attribution rule."""
         attributed = attributed_credits()
         rows = await self._active_session().execute(
-            select(attributed.c.position, Account.public_account_id)
-            .join(Account, Account.id == attributed.c.account_id)
-            .where(attributed.c.build_id == build_id)
+            select(attributed.c.position, attributed.c.public_id).where(attributed.c.build_id == build_id)
         )
         return {position: public_id for position, public_id in rows}
 
@@ -800,9 +760,9 @@ class PostgresAccountRepository:
         )
         if alias is None:
             raise CreditedNameNotFoundError(name)
-        owners = func.build_credit_accounts().table_valued("build_id", "position", "account_id")
+        owners = credit_creators()
         query = (
-            select(BuildCredit.id, BuildCredit.build_id, owners.c.account_id)
+            select(BuildCredit.id, BuildCredit.build_id, owners.c.creator_id)
             .join(Build, Build.id == BuildCredit.build_id)
             .outerjoin(
                 owners, (owners.c.build_id == BuildCredit.build_id) & (owners.c.position == BuildCredit.position)
@@ -814,7 +774,7 @@ class PostgresAccountRepository:
             )
         )
         selected = {
-            str(row.id): ClaimedCredit(build_id=row.build_id, account_id=row.account_id)
+            str(row.id): ClaimedCredit(build_id=row.build_id, creator_id=row.creator_id)
             for row in await session.execute(query)
         }
         if not selected:
@@ -883,7 +843,8 @@ class PostgresAccountRepository:
         owners = await _current_owners(session, credit_ids)
         build_ids = sorted({item["build_id"] for claim in claims for item in claim.selected_credits.values()})
         builds = {build.id: build for build in await PostgresBuildRepository(self._active_session).get_many(build_ids)}
-        account_ids = {claim.account_id for claim in claims} | {owner for owner in owners.values() if owner is not None}
+        holders = await self._creator_accounts(owners.values())
+        account_ids = {claim.account_id for claim in claims} | set(holders.values())
         # Moderators decide claims, so hidden profiles keep their names here.
         people = await history_actors(session, account_ids, private=True)
 
@@ -896,7 +857,7 @@ class PostgresAccountRepository:
                 build_id,
                 name,
                 None if build is None or name is None else name.distinct(build.display_name),
-                None if owner is None else people.get(owner),
+                None if owner is None else people.get(holders[owner]),
             )
 
         return tuple(
@@ -927,6 +888,16 @@ class PostgresAccountRepository:
             await self._claimants(session, {claim.account_id for claim, _ in rows}) if with_claimants and rows else {}
         )
         return tuple(_hydrate_claim(claim, name, claimants.get(claim.account_id)) for claim, name in rows)
+
+    async def _creator_accounts(self, creator_ids: Iterable[int | None]) -> dict[int, int]:
+        """Map creators to the accounts behind them."""
+        rows = await self._active_session().execute(
+            select(Creator.id, Creator.account_id).where(
+                Creator.id.in_({creator_id for creator_id in creator_ids if creator_id is not None}),
+                Creator.account_id.is_not(None),
+            )
+        )
+        return {creator_id: account_id for creator_id, account_id in rows if account_id is not None}
 
     async def _claimants(self, session: AsyncSession, account_ids: set[int]) -> dict[int, Account]:
         models = (await session.scalars(select(Account).where(Account.id.in_(account_ids)).order_by(Account.id))).all()
@@ -974,22 +945,24 @@ class PostgresAccountRepository:
             current = await _current_owners(session, ids)
             if len(credits) != len(ids) or (
                 claim.selected_credits
-                and any(current[key] != claim.selected_credits[str(key)]["account_id"] for key in ids)
+                and any(current[key] != claim.selected_credits[str(key)]["creator_id"] for key in ids)
             ):
                 msg = "The selected credits changed after filing. Review a new request."
                 raise ConflictError(msg)
             if not claim.selected_credits:
                 claim.selected_credits = {
-                    str(credit.id): ClaimedCredit(build_id=credit.build_id, account_id=current[credit.id])
+                    str(credit.id): ClaimedCredit(build_id=credit.build_id, creator_id=current[credit.id])
                     for credit in credits
                 }
+            claimant = (await session.scalars(select(Creator.id).where(Creator.account_id == claim.account_id))).one()
             for credit in credits:
                 owner = current[credit.id]
-                if owner is not None and owner != claim.account_id and not reassign:
-                    holders = await self.staff_names_for([owner])
-                    raise AliasAlreadyClaimedError(alias.name, holder_account_id=owner, holder_name=holders.get(owner))
-                credit.account_id = claim.account_id
-                credit.account_source = "reviewed"
+                if owner is not None and owner != claimant and not reassign:
+                    holder = (await self._creator_accounts([owner]))[owner]
+                    names = await self.staff_names_for([holder])
+                    raise AliasAlreadyClaimedError(alias.name, holder_account_id=holder, holder_name=names.get(holder))
+                credit.creator_id = claimant
+                credit.creator_source = "reviewed"
             claim.approved_credit_ids = sorted(map(str, ids))
         claim.status = status
         claim.resolved_at = Instant.now()
@@ -1068,8 +1041,8 @@ class PostgresAccountRepository:
             .where(
                 BuildCredit.kind == CreditKind.MINECRAFT_JAVA,
                 BuildCredit.subject == java_subject,
-                BuildCredit.account_id.is_(None),
-                BuildCredit.account_source == "automatic",
+                BuildCredit.creator_id.is_(None),
+                BuildCredit.creator_source == "automatic",
                 Build.submission_status == BuildStatus.APPROVED,
             )
         )

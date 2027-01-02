@@ -89,11 +89,11 @@ class BuildRepository(BuildEditing, Protocol):
     async def list_for_source_message(self, message_id: int) -> Sequence[BuildAccess]: ...
 
     async def save(self, build: Build) -> None:
-        """Save the build. Accounts its credits nominate are linked if it is published, and wait for approval if not."""
+        """Save the build. Creators its credits nominate are linked if it is published, and wait for approval if not."""
         ...
 
-    async def nominated_accounts(self, credits: Iterable[Credit]) -> dict[UUID, int]:
-        """Resolve nominated accounts; raises InvalidBuildError if one is missing or hidden."""
+    async def nominated_creators(self, credits: Iterable[Credit]) -> dict[UUID, int]:
+        """Resolve nominated creators; raises InvalidBuildError if one is missing or hidden."""
         ...
 
     async def change_category(self, current: Build, target: Build) -> int:

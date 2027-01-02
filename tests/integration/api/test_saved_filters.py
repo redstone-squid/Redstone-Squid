@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.api.security import UNBOUNDED, Caller
 from squid.api.v1.accounts import router
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.models import Account
+from squid.core.accounts.models import Account, Creator
 from squid.core.builds.application.queries import BuildListSort
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import BuildKind
@@ -28,6 +28,8 @@ async def test_saved_filters_keep_one_default_through_edits_and_a_merge(
     async with migrated_session_factory.begin() as session:
         owner, other = Account(), Account()
         session.add_all([owner, other])
+        await session.flush()
+        session.add_all([Creator.for_account(owner), Creator.for_account(other)])
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
 
     def client(account: Account) -> httpx.AsyncClient:

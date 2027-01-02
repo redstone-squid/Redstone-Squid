@@ -11,7 +11,7 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.accounts.models import Account, AccountIdentity
+from squid.core.accounts.models import Account, AccountIdentity, Creator
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.domain.credits import Credit, CreditKind, ProviderIdentity
 from squid.core.builds.form import (
@@ -47,7 +47,7 @@ async def test_answers_undo_replay_and_external_change_conflict(
         await session.flush()
         identity = AccountIdentity.for_provider(IdentityProvider.DISCORD, "4207", display_name="Stone")
         identity.account_id = account.id
-        session.add(identity)
+        session.add_all([identity, Creator.for_account(account)])
         actor = UserActor(account_id=account.id)
     now = Instant.now()
     draft = StoredDraft(

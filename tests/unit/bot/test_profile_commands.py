@@ -11,7 +11,7 @@ from squid.core.accounts.domain import (
     ProfileLink,
     PublicCreatorProfile,
 )
-from squid.core.accounts.models import AccountIdentity, AccountProfile
+from squid.core.accounts.models import AccountIdentity, Creator
 from squid_ui.content.text import source_text
 
 JAVA_UUID = UUID("11111111-1111-1111-1111-111111111111")
@@ -31,7 +31,7 @@ class TestOwnProfile:
     """Profile fields and avatar projection; account-link controls are covered in test_account_panel.py."""
 
     def test_links_render_as_markdown(self) -> None:
-        profile = AccountProfile(account_id=1, links=(ProfileLink("Site", "https://example.com"),))
+        profile = Creator(account_id=1, links=(ProfileLink("Site", "https://example.com"),))
 
         fields = own_profile_fields(profile)
 
@@ -39,14 +39,14 @@ class TestOwnProfile:
 
     def test_your_own_avatar_shows_even_when_its_identity_is_hidden(self) -> None:
         """Hiding an identity from strangers is not a reason to hide your avatar from yourself."""
-        profile = AccountProfile(account_id=1, avatar_identity_id=2)
+        profile = Creator(account_id=1, avatar_identity_id=2)
 
         assert own_profile_avatar(profile, (replace(JAVA, is_public=False),)) == (
             f"https://mc-heads.net/avatar/{JAVA_UUID}",
         )
 
     def test_no_avatar_when_the_source_identity_is_gone(self) -> None:
-        assert own_profile_avatar(AccountProfile(account_id=1, avatar_identity_id=99), (JAVA,)) == ()
+        assert own_profile_avatar(Creator(account_id=1, avatar_identity_id=99), (JAVA,)) == ()
 
 
 class TestPublicProfile:

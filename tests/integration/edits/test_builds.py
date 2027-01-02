@@ -19,7 +19,7 @@ from whenever import Instant, TimeDelta
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.accounts.models import Account, AccountIdentity
+from squid.core.accounts.models import Account, AccountIdentity, Creator
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor, WorkerActor
 from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.attachments.service import AttachmentService, Original
@@ -126,6 +126,7 @@ from tests.integration.media.test_jobs_repository import (
     upload,
 )
 from tests.support.build_edits import build_edit_session
+from tests.support.creator_credits import creator_of
 from tests.support.database import TEST_WORKER, acting_as, edit_executor
 from tests.support.releases import declared
 from tests.support.submission_form import Forms
@@ -257,7 +258,7 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
         await session.flush()
         identity = AccountIdentity.discord(123)
         identity.account_id = creator.id
-        session.add(identity)
+        session.add_all([identity, Creator.for_account(creator)])
         # The single ballot below decides the edit, which the default quorum would not allow.
         session.add(RuntimeSetting(id=1, **RuntimeSettings(build_vote_quorum=1).model_dump()))
     async with factory() as uow, uow.builds.editing(actor=owner.require_account_id(), source="test"):
@@ -274,9 +275,9 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
     target = EditTarget.build(build.id)
 
     credits = [credit.to_json() for credit in current.credits]
-    async with migrated_session_factory() as session:
-        nominee = await session.scalar(select(Account.public_account_id).where(Account.id == owner.account_id))
-    credits.append(Credit(who=CreditedName("Helper"), proposed_account_id=nominee).to_json())
+    async with migrated_session_factory.begin() as session:
+        nominee = (await creator_of(session, owner.require_account_id())).public_id
+    credits.append(Credit(who=CreditedName("Helper"), proposed_creator_id=nominee).to_json())
     command = EditCommand(
         BUILD_EDIT,
         (Revision(target, current.revision),),
@@ -472,7 +473,7 @@ async def test_staff_decide_a_proposed_edit_without_waiting_for_its_vote(
         await session.flush()
         identity = AccountIdentity.discord(123)
         identity.account_id = creator.id
-        session.add(identity)
+        session.add_all([identity, Creator.for_account(creator)])
     async with factory() as uow, uow.builds.editing(actor=owner.require_account_id(), source="test"):
         credited = await uow.builds.get_for_update(build.id)
         assert credited is not None

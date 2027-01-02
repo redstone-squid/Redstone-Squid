@@ -21,7 +21,6 @@ def test_every_account_foreign_key_has_an_explicit_deletion_disposition() -> Non
         AccountReference("vote_sessions", "author_account_id"),
     )
     kept_on_tombstone = (
-        AccountReference("collection_entries", "creator_id"),
         AccountReference("conversation_entries", "author_account_id"),
         AccountReference("api_keys", "created_by_account_id"),
         AccountReference("build_schematics", "rights_attested_by_account_id"),
@@ -39,7 +38,6 @@ def test_every_account_foreign_key_has_an_explicit_deletion_disposition() -> Non
         AccountReference("permission_role_includes", "added_by_account_id"),
         AccountReference("permission_role_patterns", "added_by_account_id"),
         AccountReference("permission_roles", "created_by_account_id"),
-        AccountReference("public_account_redirects", "target_account_id"),
         AccountReference("runtime_setting_changes", "actor_account_id"),
         AccountReference("submission_draft_changes", "actor_account_id"),
         AccountReference("submission_drafts", "submission_actor_account_id"),
@@ -57,16 +55,12 @@ def test_every_account_foreign_key_has_an_explicit_deletion_disposition() -> Non
         AccountReference("submission_schematic_sources", "owner_account_id"),
         AccountReference("submission_schematic_sources", "uploaded_by_account_id"),
     )
-    unlinked = (
-        AccountReference("build_credits", "account_id"),
-        AccountReference("build_credits", "proposed_account_id"),
-    )
-    described = (*ERASED_REFERENCES, *blocked_while_pending, *kept_on_tombstone, *swept, *unlinked)
+    described = (*ERASED_REFERENCES, *blocked_while_pending, *kept_on_tombstone, *swept)
     actual = {
         AccountReference(table.name, foreign_key.parent.name)
         for table in Base.metadata.tables.values()
         for foreign_key in table.foreign_keys
-        if foreign_key.column.table is account_models.Account.__table__
+        if foreign_key.column is account_models.Account.__table__.c.id
     }
 
     assert len(described) == len(set(described)), "each reference needs exactly one deletion disposition"

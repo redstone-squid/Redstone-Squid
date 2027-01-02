@@ -15,7 +15,7 @@ from squid.api.security import UNBOUNDED, Caller
 from squid.api.v1.accounts import router as accounts_router
 from squid.api.v1.collections import router
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.models import Account, AccountProfile
+from squid.core.accounts.models import Account
 from squid.core.actors import AnonymousActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import BuildKind
@@ -27,6 +27,7 @@ from squid.core.records.application import RecordComputationService
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
 from tests.support.build_edits import build_edit_session
+from tests.support.creator_credits import creator_of
 from tests.support.database import TEST_WORKER
 from tests.support.litestar import asgi_transport, route_app
 from tests.unit.api.fakes import build_application
@@ -51,6 +52,7 @@ async def test_mixed_collection_through_rest(
         owner = Account()
         session.add(owner)
         await session.flush()
+        await creator_of(session, owner.id)
         door = Door(
             submitter_account_id=owner.id,
             submission_status=BuildStatus.APPROVED,
@@ -146,7 +148,7 @@ async def test_mixed_collection_through_rest(
         published = await client.put(path, json={"title": "Examples", "visibility": "public"})
         assert published.status_code == 200, published.text
         async with sessions.begin() as session:
-            session.add(AccountProfile(account_id=owner.id, hidden=True))
+            (await creator_of(session, owner.id)).hidden = True
         assert (await visitor.get(discovery_path)).json()["items"] == []
         shared = (await visitor.get(path)).json()
         assert all(entry["target"] for entry in shared["entries"])

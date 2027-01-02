@@ -1264,9 +1264,7 @@ class BuildCredit(Base):
         UniqueConstraint(
             "build_id", "position", name="build_credits_position_key", deferrable=True, initially="DEFERRED"
         ),
-        CheckConstraint(
-            "account_source IN ('automatic', 'reviewed', 'conflict')", name="build_credits_account_source_check"
-        ),
+        CheckConstraint("creator_source IN ('automatic', 'reviewed')", name="build_credits_creator_source_check"),
         Index("build_credits_alias_idx", "alias_id"),
         Index("build_credits_subject_idx", "kind", "subject"),
         CheckConstraint("position >= 0", name="build_credits_position_nonnegative"),
@@ -1284,7 +1282,7 @@ class BuildCredit(Base):
         ),
         CheckConstraint(
             "kind NOT IN ('unknown','common') OR (subject IS NULL AND username IS NULL AND alias_id IS NULL"
-            " AND account_id IS NULL AND proposed_account_id IS NULL)",
+            " AND creator_id IS NULL AND proposed_creator_id IS NULL)",
             name="build_credits_no_one_reference",
         ),
     )
@@ -1314,12 +1312,13 @@ class BuildCredit(Base):
         default=None,
     )
 
-    account_id: Mapped[int | None] = mapped_column(
-        ForeignKey("accounts.id", ondelete="SET NULL"), default=None, index=True
+    creator_id: Mapped[int | None] = mapped_column(
+        ForeignKey("creators.id", ondelete="SET NULL"), default=None, index=True
     )
-    account_source: Mapped[str] = mapped_column(Text, default="automatic", server_default=text("'automatic'"))
-    proposed_account_id: Mapped[int | None] = mapped_column(
-        ForeignKey("accounts.id", ondelete="SET NULL"), default=None, index=True
+    """The creator staff gave this credit to. Without one, `credit_creators` matches linked identities."""
+    creator_source: Mapped[str] = mapped_column(Text, default="automatic", server_default=text("'automatic'"))
+    proposed_creator_id: Mapped[int | None] = mapped_column(
+        ForeignKey("creators.id", ondelete="SET NULL"), default=None, index=True
     )
 
     build: Mapped[Build] = relationship(back_populates="build_credits", lazy="raise_on_sql", repr=False, default=None)

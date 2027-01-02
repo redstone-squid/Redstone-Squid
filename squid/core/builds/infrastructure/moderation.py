@@ -247,7 +247,7 @@ class PostgresModeration:
         return Inbox(category, tuple(items), len(ids), offset)
 
     async def copy_credits(self, keep: Build, duplicate: Build) -> None:
-        """Copy the underlying ownership, including hidden and conflict states that public DTOs omit."""
+        """Copy the underlying ownership, including what public DTOs omit."""
         session = self._session()
         credits = (
             await session.scalars(
@@ -259,10 +259,10 @@ class PostgresModeration:
         ).all()
         retained = [c for c in credits if c.build_id == keep.id]
         position = max((c.position for c in retained), default=-1) + 1
-        seen = {(c.to_credit(), c.account_source, c.account_id) for c in retained}
+        seen = {(c.to_credit(), c.creator_source, c.creator_id) for c in retained}
         additions = []
         for row in credits:
-            key = (row.to_credit(), row.account_source, row.account_id)
+            key = (row.to_credit(), row.creator_source, row.creator_id)
             if row.build_id == keep.id or key in seen:
                 continue
             seen.add(key)
@@ -279,8 +279,8 @@ class PostgresModeration:
                     attribution=row.attribution,
                     source_message_id=row.source_message_id,
                     alias_id=row.alias_id,
-                    account_id=row.account_id,
-                    account_source=row.account_source,
+                    creator_id=row.creator_id,
+                    creator_source=row.creator_source,
                 )
             )
             position += 1

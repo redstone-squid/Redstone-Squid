@@ -7,10 +7,9 @@ from functools import partial
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
+from squid.core.accounts.models import Account, AccountIdentity, Creator
 from squid.core.suggestions.application.queries import AccountEntry, SuggestionQueryService
 from tests.support.creator_credits import publish_credits
 from tests.support.database import TEST_WORKER
@@ -67,16 +66,16 @@ async def test_only_staff_find_people_by_hidden_names(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     async with async_session_factory.begin() as session:
-        shown, hidden, deleted = Account(), Account(), Account(deleted_at=Instant.now())
-        session.add_all([shown, hidden, deleted])
+        shown, hidden = Account(), Account()
+        session.add_all([shown, hidden])
         await session.flush()
         discord = AccountIdentity.discord(123)
         discord.account_id, discord.username = shown.id, "squidfan"
         session.add_all(
             [
                 discord,
-                AccountProfile(account_id=hidden.id, display_name="Recluse", hidden=True),
-                AccountProfile(account_id=deleted.id, display_name="Recluse gone"),
+                Creator.for_account(shown),
+                Creator(account_id=hidden.id, public_id=hidden.public_account_id, display_name="Recluse", hidden=True),
             ]
         )
     await publish_credits(async_session_factory, ["Hermit"], owner=hidden.id)

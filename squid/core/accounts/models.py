@@ -1,13 +1,11 @@
-"""Store Squid accounts, their external identities, and the names credited on builds.
+"""Store Squid accounts, their external identities, and the creators they own.
 
-AccountIdentity links a provider subject to one Account; AccountProfile stores
-that account's editable public presentation. CreatorAlias separately associates
-a credited name with an account, and AliasClaim records requests for staff review
-when that association needs approval. Changing profile text does not move credit.
+AccountIdentity links a provider subject to one Account; Creator stores the public
+page. CreatorAlias is a name printed on builds, and AliasClaim asks staff to attribute
+builds under such a name. Changing a page's text does not move credit.
 
 VerificationCode rows support Java identity linking. MergeTicket rows authorize
-combining existing accounts; PublicAccountRedirect preserves the absorbed
-account's public creator ID after the merge.
+combining existing accounts.
 """
 
 import uuid
@@ -19,6 +17,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     ForeignKey,
+    ForeignKeyConstraint,
     Identity,
     Index,
     Integer,
@@ -99,6 +98,7 @@ class Account(CreatedAtMixin, Revisioned, Base, kw_only=True):
     __tablename__ = "accounts"
     __table_args__ = (
         UniqueConstraint("public_account_id", name="accounts_public_account_id_key"),
+        UniqueConstraint("id", "public_account_id", name="accounts_id_public_account_id_key"),
         CheckConstraint("revision > 0", name="accounts_revision_positive"),
         CheckConstraint(
             "(privacy_notice_version IS NULL) = (privacy_notice_acknowledged_at IS NULL)",
@@ -301,41 +301,57 @@ class AccountIdentity(CreatedAtMixin, Base, kw_only=True):
         return uuid.UUID(self.subject) if self.provider is IdentityProvider.JAVA else None
 
 
-class AccountProfile(AuditTimestampsMixin, Base, kw_only=True):
-    """Public profile content and visibility choices for an account."""
+class Creator(AuditTimestampsMixin, Base, kw_only=True):
+    """A public person: their page and what it shows.
 
-    __tablename__ = "account_profiles"
+    Every account has one until it is deleted, with the account's own public ID. A creator without an account was merged
+    into another, and keeps its row so that old links lead to the survivor.
+    """
+
+    __tablename__ = "creators"
     __table_args__ = (
+        UniqueConstraint("public_id", name="creators_public_id_key"),
+        UniqueConstraint("account_id", name="creators_account_id_key"),
+        # An account's public ID is also its creator's, so either one links to the page.
+        ForeignKeyConstraint(
+            ["account_id", "public_id"],
+            ["accounts.id", "accounts.public_account_id"],
+            name="creators_account_fkey",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("merged_into_id <> id", name="creators_not_merged_into_itself"),
+        CheckConstraint("account_id IS NULL OR merged_into_id IS NULL", name="creators_merged_has_no_account"),
         # Length and shape only. The application owns normalization (NFKC-fold, trim, control
         # character rejection) for the same reason `creator_aliases.normalized_name` does, so
         # these catch a hand-written SQL insert rather than defining the value.
         CheckConstraint(
-            "display_name IS NULL OR char_length(display_name) BETWEEN 1 AND 64",
-            name="account_profiles_display_name_length",
+            "display_name IS NULL OR char_length(display_name) BETWEEN 1 AND 64", name="creators_display_name_length"
         ),
         CheckConstraint(
-            "display_name IS NULL OR display_name = btrim(display_name)",
-            name="account_profiles_display_name_trimmed",
+            "display_name IS NULL OR display_name = btrim(display_name)", name="creators_display_name_trimmed"
         ),
-        CheckConstraint("bio IS NULL OR char_length(bio) BETWEEN 1 AND 500", name="account_profiles_bio_length"),
+        CheckConstraint("bio IS NULL OR char_length(bio) BETWEEN 1 AND 500", name="creators_bio_length"),
+        CheckConstraint("pronouns IS NULL OR char_length(pronouns) BETWEEN 1 AND 40", name="creators_pronouns_length"),
         CheckConstraint(
-            "pronouns IS NULL OR char_length(pronouns) BETWEEN 1 AND 40",
-            name="account_profiles_pronouns_length",
+            "jsonb_typeof(links) = 'array' AND jsonb_array_length(links) <= 10", name="creators_links_shape"
         ),
-        CheckConstraint(
-            "jsonb_typeof(links) = 'array' AND jsonb_array_length(links) <= 10",
-            name="account_profiles_links_shape",
-        ),
-        # Index the foreign key so deleting an identity does not scan every profile.
-        Index("account_profiles_avatar_identity_idx", "avatar_identity_id"),
+        # Index the foreign keys so deleting an identity or a creator does not scan every creator.
+        Index("creators_avatar_identity_idx", "avatar_identity_id"),
+        Index("creators_merged_into_idx", "merged_into_id"),
     )
-    account_id: Mapped[int] = mapped_column(
-        Integer,
-        ForeignKey("accounts.id", name="account_profiles_account_id_fkey", ondelete="CASCADE"),
-        primary_key=True,
+    # Starts far above account IDs, so using one in place of the other finds nobody rather than someone else.
+    id: Mapped[int] = mapped_column(Integer, Identity(start=1_000_001), primary_key=True, default=None)
+    public_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), nullable=False, server_default=text("gen_random_uuid()"), default_factory=uuid.uuid4
     )
+    account_id: Mapped[int | None] = mapped_column(Integer, default=None)
+    merged_into_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("creators.id", name="creators_merged_into_id_fkey", ondelete="CASCADE"), default=None
+    )
+    """The creator this one was merged into, which is never itself merged."""
+
     display_name: Mapped[str | None] = mapped_column(Text, default=None)
-    """Public display name, independent of the creator aliases used for build credits."""
+    """Public display name, independent of the names printed on builds."""
 
     bio: Mapped[str | None] = mapped_column(Text, default=None)
     pronouns: Mapped[str | None] = mapped_column(Text, default=None)
@@ -345,35 +361,19 @@ class AccountProfile(AuditTimestampsMixin, Base, kw_only=True):
     """Published links, stored as a JSON array. Replace the tuple when editing links."""
 
     hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"), default=False)
-    """Whether to hide profile content. Aliases and build credits remain public."""
+    """Whether to hide the page. Names printed on builds stay, without leading to the creator."""
 
     avatar_identity_id: Mapped[int | None] = mapped_column(
         BigInteger,
-        ForeignKey("account_identities.id", name="account_profiles_avatar_identity_id_fkey", ondelete="SET NULL"),
+        ForeignKey("account_identities.id", name="creators_avatar_identity_id_fkey", ondelete="SET NULL"),
         default=None,
     )
     """Linked identity used for the avatar. Unlinking it clears this choice; writes check account ownership."""
 
     @classmethod
-    def empty(cls, account_id: int) -> AccountProfile:
-        """Return an empty, visible profile for the account."""
-        return cls(account_id=account_id)
-
-
-class PublicAccountRedirect(Base):
-    """Permanent redirect from a merged public creator identifier."""
-
-    __tablename__ = "public_account_redirects"
-    __table_args__ = (Index("public_account_redirects_target_idx", "target_account_id"),)
-    retired_public_account_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
-    target_account_id: Mapped[int] = mapped_column(
-        Integer,
-        ForeignKey("accounts.id", name="public_account_redirects_target_account_id_fkey", ondelete="CASCADE"),
-        nullable=False,
-    )
-    created_at: Mapped[Instant] = mapped_column(
-        InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now
-    )
+    def for_account(cls, account: Account) -> Creator:
+        """An empty, visible creator for a saved account."""
+        return cls(account_id=account.id, public_id=account.public_account_id)
 
 
 class CreatorAlias(CreatedAtMixin, Base, kw_only=True):
@@ -416,7 +416,7 @@ def _refold_on_name_change(_mapper: object, _connection: object, target: Creator
 
 class ClaimedCredit(TypedDict):
     build_id: int
-    account_id: int | None
+    creator_id: int | None
 
 
 class AliasClaim(CreatedAtMixin, Base, kw_only=True):

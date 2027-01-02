@@ -67,6 +67,7 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.creator_credits import creator_of
 from tests.support.database import TEST_WORKER
 from tests.support.releases import declared
 from tests.support.submission_targets import seed_account_and_version
@@ -255,15 +256,15 @@ async def test_approval_and_claims_attribute_only_selected_credits(
         creator = Account()
         session.add(creator)
         await session.flush()
-        public_id = creator.public_account_id
-    assert public_id is not None
+        public_id = (await creator_of(session, creator.id)).public_id
+        await creator_of(session, account_id)
     first = _make_build(BuildKind.UTILITY, account_id)
-    first.credits = [replace(name_credits(["Shared"])[0], proposed_account_id=public_id)]
+    first.credits = [replace(name_credits(["Shared"])[0], proposed_creator_id=public_id)]
     await _resolve_and_save(migrated_session_factory, factory, first)
     pending = await transact(factory, lambda uow: uow.builds.get(first.id))
     assert pending is not None
     assert pending.credits[0].account_id is None
-    assert pending.credits[0].proposed_account_id == public_id
+    assert pending.credits[0].proposed_creator_id == public_id
     assert not pending.is_maintainer(creator.id)
     await transact(factory, lambda uow: uow.builds.approve(first), commit=True)
     approved = await transact(factory, lambda uow: uow.builds.get(first.id))

@@ -25,6 +25,9 @@ COMMENT ON COLUMN public.accounts.time_zone IS 'IANA name of the zone the person
 ALTER TABLE ONLY public.accounts ALTER COLUMN id SET DEFAULT nextval('public.accounts_id_seq'::regclass);
 
 ALTER TABLE ONLY public.accounts
+    ADD CONSTRAINT accounts_id_public_account_id_key UNIQUE (id, public_account_id);
+
+ALTER TABLE ONLY public.accounts
     ADD CONSTRAINT accounts_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY public.accounts

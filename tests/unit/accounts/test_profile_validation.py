@@ -7,7 +7,7 @@ from squid.core.accounts.domain import (
     ProfileLink,
     ProfileUpdate,
 )
-from squid.core.accounts.models import AccountProfile
+from squid.core.accounts.models import Creator
 from squid.core.errors import ValidationError
 
 
@@ -47,7 +47,7 @@ class TestLinks:
 
 class TestPatchSemantics:
     def test_absent_fields_are_left_alone_and_null_clears(self) -> None:
-        profile = AccountProfile(account_id=1, display_name="Kept", bio="Gone")
+        profile = Creator(account_id=1, display_name="Kept", bio="Gone")
         applied = ProfileUpdate(bio=None).validated().apply(profile)
         assert applied.display_name == "Kept"
         assert applied.bio is None

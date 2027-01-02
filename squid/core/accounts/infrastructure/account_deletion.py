@@ -33,7 +33,7 @@ ERASED_REFERENCES = (
     AccountReference("collections", "owner_account_id"),
     AccountReference("saved_filters", "account_id"),
     AccountReference("staged_build_edits", "account_id"),
-    AccountReference("account_profiles", "account_id"),
+    AccountReference("creators", "account_id"),
     AccountReference("account_identities", "account_id"),
     AccountReference("account_merge_tickets", "account_id"),
     AccountReference("account_merge_tickets", "offered_to_account_id"),
@@ -60,12 +60,12 @@ ERASED_REFERENCES = (
 
 # A credit names the account through an explicit link or a matching provider identity,
 # so it must be resolved before the identities are erased.
-_CREDITED = "SELECT build_id, position FROM build_credit_accounts() WHERE account_id = :account"
+_CREDITED = "SELECT build_id, position FROM credit_creators() WHERE account_id = :account"
 
 _LOCK_CREDITED_BUILDS = f"""
     SELECT id FROM builds WHERE id IN (
         SELECT build_id FROM ({_CREDITED}) AS credited
-        UNION SELECT build_id FROM build_credits WHERE proposed_account_id = :account
+        UNION SELECT build_id FROM build_credits WHERE proposed_creator_id IN (SELECT account_creator_ids(:account))
     ) ORDER BY id FOR UPDATE
 """
 
@@ -73,7 +73,7 @@ _LOCK_CREDITED_BUILDS = f"""
 # one the same person links to a new account later.
 _KEEP_NAMES = f"""
     UPDATE build_credits AS credit
-    SET kind = 'name', subject = NULL, username = NULL, account_id = NULL, account_source = 'automatic'
+    SET kind = 'name', subject = NULL, username = NULL, creator_id = NULL, creator_source = 'automatic'
     FROM ({_CREDITED}) AS credited
     WHERE credit.build_id = credited.build_id AND credit.position = credited.position
 """
@@ -123,7 +123,11 @@ async def delete_account(session: AsyncSession, account_id: int, credits: Credit
         if builds:
             await session.execute(text(_RENUMBER_CREDITS), {"builds": builds})
     await session.execute(
-        text("UPDATE build_credits SET proposed_account_id = NULL WHERE proposed_account_id = :account"), parameters
+        text(
+            "UPDATE build_credits SET proposed_creator_id = NULL "
+            "WHERE proposed_creator_id IN (SELECT account_creator_ids(:account))"
+        ),
+        parameters,
     )
 
     # Tombstoning redacts build history while provider identities are still available.

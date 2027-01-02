@@ -13,7 +13,7 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider
-from squid.core.accounts.models import Account, AccountIdentity
+from squid.core.accounts.models import Account, AccountIdentity, Creator
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
 from squid.core.actors import WorkerActor
 from squid.core.builds.application import BuildService
@@ -573,6 +573,8 @@ async def test_review_outcome_notifies_every_maintainer(
         await session.flush()
         session.add_all(
             [
+                Creator.for_account(creator),
+                Creator.for_account(designer),
                 AccountIdentity(account_id=creator.id, provider=IdentityProvider.DISCORD, subject="700000000000000011"),
                 AccountIdentity(
                     account_id=designer.id, provider=IdentityProvider.DISCORD, subject="700000000000000012"

@@ -21,6 +21,7 @@ from squid.core.builds.domain.credits import (
 from squid.core.builds.models import BuildCredit, OtherBuild
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.creator_credits import creator_of
 from tests.support.database import TEST_WORKER
 
 LEGACY = CreditAttribution.LEGACY
@@ -64,10 +65,11 @@ async def test_creators_count_each_person_on_approved_builds_once(
             )
             await transact(repository, lambda uow, build=build: uow.builds.save(build), commit=True)
     async with build_edit_session(migrated_session_factory) as session:
+        eve = await creator_of(session, eve_id)
         await session.execute(
             update(BuildCredit)
             .where(BuildCredit.name.in_(("Eve", "Eve Alt")))
-            .values(account_id=eve_id, account_source="reviewed")
+            .values(creator_id=eve.id, creator_source="reviewed")
         )
 
     # Alice under two spellings, Bob, Eve under two claimed names and a Discord identity, and

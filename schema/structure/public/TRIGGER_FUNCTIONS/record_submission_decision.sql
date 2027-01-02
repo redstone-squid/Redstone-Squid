@@ -44,7 +44,7 @@ BEGIN
                 AND (NEW.actor_account_id IS NULL OR (
                     NEW.actor_account_id IS DISTINCT FROM s.submitter_account_id
                     AND NEW.actor_account_id IS DISTINCT FROM b.submitter_account_id
-                    AND NOT EXISTS (SELECT 1 FROM public.build_credit_accounts(NEW.build_id) c
+                    AND NOT EXISTS (SELECT 1 FROM public.credit_creators(NEW.build_id) c
                         WHERE c.account_id = NEW.actor_account_id AND c.role = 'creator')))
         ) THEN
             UPDATE public.build_submissions SET decision = 'pending', decided_revision = NULL

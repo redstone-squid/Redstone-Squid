@@ -33,9 +33,9 @@ from squid.core.accounts.errors import AccountIdentityNotFoundError, AccountNotF
 from squid.core.accounts.models import (
     Account,
     AccountIdentity,
-    AccountProfile,
     AliasClaim,
     CataloguePreference,
+    Creator,
     CreatorAlias,
     MergeTicket,
 )
@@ -69,7 +69,7 @@ class FakeAccountRepository:
         self.failures: dict[tuple[IdentityProvider, str], int] = {}
         self.lockouts: dict[tuple[IdentityProvider, str], Instant] = {}
         self.preferences: dict[tuple[int, str], CataloguePreference] = {}
-        self.profiles: dict[int, AccountProfile] = {}
+        self.profiles: dict[int, Creator] = {}
         self.merge_tickets: dict[str, MergeTicket] = {}
         self.merge_offers: dict[int, MergeTicket] = {}
         self.avatar_keys: dict[tuple[int, int], str | None] = {}
@@ -239,13 +239,13 @@ class FakeAccountRepository:
         else:
             self.preferences.pop(key, None)
 
-    async def get_profile(self, account_id: int) -> AccountProfile | None:
+    async def get_profile(self, account_id: int) -> Creator | None:
         if account_id not in self.accounts:
             return None
-        return self.profiles.setdefault(account_id, AccountProfile.empty(account_id))
+        return self.profiles.setdefault(account_id, Creator(account_id=account_id))
 
-    async def upsert_profile(self, account_id: int, update_request: ProfileUpdate) -> AccountProfile:
-        current = self.profiles.setdefault(account_id, AccountProfile.empty(account_id))
+    async def upsert_profile(self, account_id: int, update_request: ProfileUpdate) -> Creator:
+        current = self.profiles.setdefault(account_id, Creator(account_id=account_id))
         avatar_identity_id = update_request.avatar_identity_id
         if isinstance(avatar_identity_id, int):
             account = self.accounts.get(account_id)
@@ -256,8 +256,8 @@ class FakeAccountRepository:
         self.profiles[account_id] = updated
         return updated
 
-    async def clear_profile(self, account_id: int) -> AccountProfile:
-        cleared = AccountProfile.empty(account_id)
+    async def clear_profile(self, account_id: int) -> Creator:
+        cleared = Creator(account_id=account_id)
         self.profiles[account_id] = cleared
         return cleared
 
@@ -296,7 +296,7 @@ class FakeAccountRepository:
         return CreatorProfileRecord(
             public_id=public_id,
             account_id=account.id,
-            profile=self.profiles.get(account.id, AccountProfile.empty(account.id)),
+            profile=self.profiles.get(account.id, Creator(account_id=account.id)),
             identities=account.identities,
             aliases=await self.credited_aliases(account.id),
             joined_at=account.created_at,

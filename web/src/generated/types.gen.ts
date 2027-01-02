@@ -1413,7 +1413,7 @@ export type CreditClaimReview = {
  */
 export type CreditFields = {
     credit_id?: string;
-    proposed_account_id?: string;
+    proposed_creator_id?: string;
     kind?: CreditKind;
     name: string;
     username?: string | null;

@@ -5,14 +5,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import Nullable, and_, case, func, null, select, text
+from sqlalchemy import Nullable, and_, case, null, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, raiseload, selectinload
 
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.accounts.infrastructure.attribution import attributed_credits
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
+from squid.core.accounts.infrastructure.attribution import credit_creators
+from squid.core.accounts.models import AccountIdentity, Creator
 from squid.core.builds.domain import BuildStatus, Credit
 from squid.core.builds.domain.compatibility import VersionCompatibility, VersionResultStatus
 from squid.core.builds.domain.credits import CreditRole, read_creditee
@@ -103,19 +103,9 @@ class BuildLoader:
 
     @staticmethod
     def credit_rows(build_ids: Sequence[int], *, include_proposals: bool = False):
-        """Resolve each credit to its current account and public creator identifier."""
-        linked = func.build_credit_accounts().table_valued("build_id", "position", "account_id")
-        public = attributed_credits()
-        public_id = (
-            select(Account.public_account_id)
-            .join(public, Account.id == public.c.account_id)
-            .where(public.c.build_id == BuildCredit.build_id, public.c.position == BuildCredit.position)
-            .order_by(Account.id)
-            .limit(1)
-            .correlate(BuildCredit)
-            .scalar_subquery()
-        )
-        proposal = aliased(Account)
+        """Resolve each credit to the account behind it and the public ID of its creator."""
+        linked = credit_creators()
+        proposal = aliased(Creator)
         statement = select(
             BuildCredit.build_id,
             BuildCredit.id,
@@ -129,11 +119,11 @@ class BuildLoader:
             BuildCredit.attribution,
             BuildCredit.source_message_id,
             linked.c.account_id.label("linked_account"),
-            public_id.label("public_id"),
-            (proposal.public_account_id if include_proposals else null()).label("proposal_id"),
+            case((linked.c.published, linked.c.public_id)).label("public_id"),
+            (proposal.public_id if include_proposals else null()).label("proposal_id"),
         ).outerjoin(linked, and_(linked.c.build_id == BuildCredit.build_id, linked.c.position == BuildCredit.position))
         if include_proposals:
-            statement = statement.outerjoin(proposal, proposal.id == BuildCredit.proposed_account_id)
+            statement = statement.outerjoin(proposal, proposal.id == BuildCredit.proposed_creator_id)
         return statement.where(BuildCredit.build_id.in_(build_ids)).order_by(BuildCredit.build_id, BuildCredit.position)
 
     @staticmethod
@@ -148,7 +138,7 @@ class BuildLoader:
                     credit_id=row.id,
                     name_id=row.alias_id,
                     account_id=row.public_id,
-                    proposed_account_id=row.proposal_id,
+                    proposed_creator_id=row.proposal_id,
                     who=read_creditee(row.kind, row.name, username=row.username, subject=row.subject),
                     role=row.role,
                     display_role=row.display_role,
@@ -221,15 +211,15 @@ class BuildLoader:
                 basis.edition,
                 basis.label,
                 Nullable(BuildVersionReport.reported_at),
-                AccountProfile.display_name,
+                Creator.display_name,
                 BuildVersionReport.server_key,
             )
             .join(Version, BuildCompatibleVersion.version_id == Version.id)
             .join(basis, BuildCompatibleVersion.basis_version_id == basis.id)
             .outerjoin(BuildVersionReport, BuildCompatibleVersion.report_id == BuildVersionReport.id)
             .outerjoin(
-                AccountProfile,
-                (AccountProfile.account_id == BuildVersionReport.account_id) & AccountProfile.hidden.is_not(True),
+                Creator,
+                (Creator.account_id == BuildVersionReport.account_id) & Creator.hidden.is_not(True),
             )
             .where(BuildCompatibleVersion.build_id.in_(build_ids))
             .order_by(Version.edition, Version.sort_order)
@@ -265,12 +255,12 @@ class BuildLoader:
                 BuildVersionReport.server_only,
                 Version.edition,
                 Version.label,
-                AccountProfile.display_name,
+                Creator.display_name,
             )
             .join(Version, BuildVersionReport.version_id == Version.id)
             .outerjoin(
-                AccountProfile,
-                (AccountProfile.account_id == BuildVersionReport.account_id) & AccountProfile.hidden.is_not(True),
+                Creator,
+                (Creator.account_id == BuildVersionReport.account_id) & Creator.hidden.is_not(True),
             )
             .where(
                 BuildVersionReport.id.in_(latest),

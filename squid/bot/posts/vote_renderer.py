@@ -112,7 +112,7 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         accounts = self.bot.current_application().accounts
         nominations: list[tuple[str, str]] = []
         for credit in read_credits(cast(JSONValue, credits)):
-            if (public_id := credit.proposed_account_id) is not None:
+            if (public_id := credit.proposed_creator_id) is not None:
                 profile = await accounts.get_public_profile(public_id)
                 nominations.append((credit.name, (profile and profile.name) or str(public_id)))
         return nominations

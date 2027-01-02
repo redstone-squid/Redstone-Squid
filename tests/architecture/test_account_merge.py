@@ -1,6 +1,6 @@
 """Account merges give every foreign key a policy without leaking feature rules into CRUD."""
 
-from squid.core.accounts.infrastructure.account_merge import CREATOR_CREDIT_REFERENCES, IDENTITY_PROFILE_REFERENCES
+from squid.core.accounts.infrastructure.account_merge import CLAIM_REVIEW_REFERENCES, IDENTITY_PROFILE_REFERENCES
 from squid.core.permissions.infrastructure.account_merge import PERMISSION_PROVENANCE_REFERENCES
 from squid.core.persistence.account_merge import AccountReference
 from squid.core.persistence.base import Base
@@ -12,7 +12,7 @@ from squid.core.voting.infrastructure.account_merge import VOTING_REFERENCES
 def test_every_account_foreign_key_has_an_explicit_merge_disposition() -> None:
     reassigned = (
         *IDENTITY_PROFILE_REFERENCES,
-        *CREATOR_CREDIT_REFERENCES,
+        *CLAIM_REVIEW_REFERENCES,
         *SUBMISSION_REFERENCES,
         *PERMISSION_PROVENANCE_REFERENCES,
         *VOTING_REFERENCES,
@@ -29,13 +29,13 @@ def test_every_account_foreign_key_has_an_explicit_merge_disposition() -> None:
         AccountReference("notification_deliveries", "account_id"),
         AccountReference("permission_grants", "subject_account_id"),
         AccountReference("permission_role_assignments", "subject_account_id"),
-        AccountReference("public_account_redirects", "target_account_id"),
+        # The absorbed creator keeps its public ID and points at the survivor's.
+        AccountReference("creators", "account_id"),
     )
-    # The survivor keeps its own profile; proof tickets for the absorbed account expire with it.
+    # Proof tickets for the absorbed account expire with it.
     deleted = (
         AccountReference("staged_build_edits", "account_id"),
         AccountReference("catalogue_preferences", "account_id"),
-        AccountReference("account_profiles", "account_id"),
         AccountReference("account_merge_tickets", "account_id"),
         AccountReference("account_merge_tickets", "offered_to_account_id"),
     )
@@ -56,7 +56,7 @@ def test_every_account_foreign_key_has_an_explicit_merge_disposition() -> None:
         AccountReference(table.name, foreign_key.parent.name): foreign_key
         for table in Base.metadata.tables.values()
         for foreign_key in table.foreign_keys
-        if foreign_key.column.table is account_models.Account.__table__
+        if foreign_key.column is account_models.Account.__table__.c.id
     }
 
     assert len(described) == len(set(described)), "each reference needs exactly one merge disposition"

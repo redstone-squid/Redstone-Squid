@@ -30,7 +30,7 @@ from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
+from squid.core.accounts.infrastructure.attribution import attributed_credits, creator_public_ids
 from squid.core.builds.domain import (
     FLIPPABLE_ORIENTATIONS,
     AttachmentKind,
@@ -422,8 +422,8 @@ def _has_credit(names: tuple[int, ...], accounts: tuple[uuid.UUID, ...], *, unat
         if unattributed:
             credit = credit.where(~owned.exists())
         if accounts:
-            identifiers = public_account_ids()
-            selected = owned.join(identifiers, identifiers.c.account_id == linked.c.account_id).where(
+            identifiers = creator_public_ids()
+            selected = owned.join(identifiers, identifiers.c.creator_id == linked.c.creator_id).where(
                 identifiers.c.public_id.in_(accounts)
             )
             credit = credit.where(selected.exists())

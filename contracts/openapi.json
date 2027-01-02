@@ -77349,7 +77349,7 @@
             "type": "string",
             "format": "uuid"
           },
-          "proposed_account_id": {
+          "proposed_creator_id": {
             "type": "string",
             "format": "uuid"
           },

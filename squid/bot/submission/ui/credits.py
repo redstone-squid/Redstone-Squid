@@ -147,7 +147,7 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                         key=index,
                         description=(
                             tr(t"credits-match-profile = Public profile · {account_id!s}")
-                            if (account_id := match.proposed_account_id)
+                            if (account_id := match.proposed_creator_id)
                             else tr(t"credits-match-name = Credited name")
                         ),
                     )
@@ -160,10 +160,10 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
 
     def _credit(self, credits: tuple[Credit, ...], index: int, revision: int) -> ScreenNode:
         credit = credits[index]
-        profile_id = credit.proposed_account_id
+        profile_id = credit.proposed_creator_id
         return ui.stack(
             ui.paragraph(Text(t"{credit.name} · {_KINDS[credit.kind]} · {CREDIT_ROLES[credit.role]}")),
-            credit.proposed_account_id is not None
+            credit.proposed_creator_id is not None
             and ui.note(tr(t"credits-proposed-account = Proposed profile: {profile_id!s}")),
             ui.actions(
                 ui.form_trigger(
@@ -200,7 +200,7 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                                         ),
                                     ),
                                 )
-                                if credit.proposed_account_id
+                                if credit.proposed_creator_id
                                 else ()
                             ),
                         ),
@@ -232,7 +232,7 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
             credits[index], None if name is None else str(name), cast(CreditRole, event.values["role"])
         )
         if event.values.get("profile") == "clear":
-            changed = replace(changed, proposed_account_id=None)
+            changed = replace(changed, proposed_creator_id=None)
         await self._save(event.transaction, (*credits[:index], changed, *credits[index + 1 :]), revision)
 
     async def _add_no_one(
@@ -259,7 +259,7 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                 result = await service.suggest(SuggestionRequest(source, query=profile_query or name, limit=10))
                 for match in result.items:
                     choice = (
-                        replace(credit, proposed_account_id=UUID(match.value))
+                        replace(credit, proposed_creator_id=UUID(match.value))
                         if source == "creator_profiles"
                         else replace(credit, who=CreditedName(match.label))
                     )

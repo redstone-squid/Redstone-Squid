@@ -28,9 +28,9 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.domain import fold_creator_name
-from squid.core.accounts.infrastructure.attribution import attributed_credits
+from squid.core.accounts.infrastructure.attribution import attributed_credits, credit_creators
 from squid.core.accounts.infrastructure.names import account_names
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile, CreatorAlias
+from squid.core.accounts.models import Account, AccountIdentity, Creator, CreatorAlias
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.catalogue.domain.titles import FormattedTitle
@@ -52,7 +52,7 @@ def _account_names(*, private: bool) -> Subquery:
 
     Public names leave out hidden profiles, private identities and Discord usernames.
     """
-    owners = attributed_credits(private=private)
+    owners = credit_creators() if private else attributed_credits()
     credits = (
         select(owners.c.account_id, owners.c.name, CreatorAlias.normalized_name.label("folded"))
         .join(BuildCredit, (BuildCredit.build_id == owners.c.build_id) & (BuildCredit.position == owners.c.position))
@@ -60,12 +60,12 @@ def _account_names(*, private: bool) -> Subquery:
         .join(Build, Build.id == BuildCredit.build_id)
         .where(Build.submission_status == BuildStatus.APPROVED)
     )
-    profiles = select(
-        AccountProfile.account_id, AccountProfile.display_name, func.lower(AccountProfile.display_name)
-    ).where(AccountProfile.display_name.is_not(None))
+    profiles = select(Creator.account_id, Creator.display_name, func.lower(Creator.display_name)).where(
+        Creator.display_name.is_not(None)
+    )
     identities = (
         select(AccountIdentity.account_id, AccountIdentity.display_name, func.lower(AccountIdentity.display_name))
-        .outerjoin(AccountProfile, AccountProfile.account_id == AccountIdentity.account_id)
+        .join(Creator, Creator.account_id == AccountIdentity.account_id)
         .where(AccountIdentity.display_name.is_not(None))
     )
     if private:
@@ -75,8 +75,8 @@ def _account_names(*, private: bool) -> Subquery:
         return union_all(credits, profiles, identities, usernames).subquery()
     return union_all(
         credits,
-        profiles.where(AccountProfile.hidden.is_(False)),
-        identities.where(AccountIdentity.is_public, AccountProfile.hidden.is_not(True)),
+        profiles.where(~Creator.hidden),
+        identities.where(AccountIdentity.is_public, ~Creator.hidden),
     ).subquery()
 
 
@@ -297,9 +297,9 @@ class PostgresSuggestionRepository:
             pass
         else:
             account = await self._active_session().scalar(
-                select(Account.public_account_id)
-                .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
-                .where(Account.public_account_id == public_id, AccountProfile.hidden.is_not(True))
+                select(Creator.public_id).where(
+                    Creator.public_id == public_id, Creator.merged_into_id.is_(None), ~Creator.hidden
+                )
             )
             return [(str(account), str(account))] if account else []
         found = await self._accounts_named(_account_names(private=False), query, limit=limit)

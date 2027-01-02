@@ -46,9 +46,9 @@ from squid.core.accounts.errors import (
 from squid.core.accounts.models import (
     Account,
     AccountIdentity,
-    AccountProfile,
     AliasClaim,
     CataloguePreference,
+    Creator,
     CreatorAlias,
     MergeTicket,
 )
@@ -606,7 +606,7 @@ class AccountService:
             assert profile is not None
             return AccountEditorSnapshot(account, profile)
 
-    async def get_profile(self, account_id: int) -> AccountProfile:
+    async def get_profile(self, account_id: int) -> Creator:
         """Return an account's own profile, including anything it has chosen to hide."""
         async with self._uow_factory() as uow:
             required = ACCOUNT_SELF_READ if account_id == self._actor.linked_account_id else ACCOUNT_PROFILE_MODERATE

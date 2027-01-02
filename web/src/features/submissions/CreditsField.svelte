@@ -122,7 +122,7 @@
     {@const credit = item.credit}
     {@const named = credit.name.trim() !== ""}
     {@const person = m.draftCreditRow({ n: index + 1 })}
-    {@const linked = credit.proposed_account_id != null || credit.subject != null}
+    {@const linked = credit.proposed_creator_id != null || credit.subject != null}
     <Layout gap="xs">
       <Layout pattern="cluster" align="center" gap="2xs">
         <div class="min-w-0 flex-1 basis-36">
@@ -157,7 +157,7 @@
               item.credit = {
                 name: chosen.label,
                 role: credit.role,
-                proposed_account_id: chosen.value,
+                proposed_creator_id: chosen.value,
                 ...(typeof credit.display_role === "string"
                   ? { display_role: credit.display_role }
                   : {}),

@@ -215,7 +215,7 @@ class ProfileUpdate:
             changes["links"] = tuple(ProfileLink.parse(link.label, link.url, index=i) for i, link in enumerate(links))
         return replace(self, **changes)  # type: ignore[arg-type]
 
-    def apply(self, profile: AccountProfile) -> AccountProfile:
+    def apply(self, profile: Creator) -> Creator:
         """Apply the present fields to the profile and return it."""
         changes = {
             name: value
@@ -272,7 +272,7 @@ class CreatorProfileRecord:
 
     public_id: UUID
     account_id: int
-    profile: AccountProfile
+    profile: Creator
     identities: tuple[AccountIdentity, ...] = ()
     aliases: tuple[CreditedAlias, ...] = ()
     joined_at: Instant | None = None
@@ -368,4 +368,4 @@ def avatar_url_for(identity: AccountIdentity) -> str | None:
 
 
 if TYPE_CHECKING:
-    from squid.core.accounts.models import AccountIdentity, AccountProfile
+    from squid.core.accounts.models import AccountIdentity, Creator

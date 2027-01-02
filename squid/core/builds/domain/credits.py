@@ -159,7 +159,7 @@ class CreditFields(TypedDict, total=False):
     """A credit's JSON, with who it names flattened beside the contribution."""
 
     credit_id: UUID
-    proposed_account_id: UUID
+    proposed_creator_id: UUID
     kind: CreditKind
     name: Required[str]
     username: str | None
@@ -182,7 +182,7 @@ class Credit:
     display_role: str | None = None
     attribution: CreditAttribution = CreditAttribution.EXPLICIT
     source_message_id: Snowflake | None = None
-    proposed_account_id: UUID | None = None
+    proposed_creator_id: UUID | None = None
     name_id: int | None = field(default=None, compare=False)
     credit_id: UUID | None = field(default=None, compare=False)
     account_id: UUID | None = field(default=None, compare=False)
@@ -200,7 +200,7 @@ class Credit:
         ):
             msg = "A credit source message ID must be positive."
             raise ValidationError(msg)
-        if isinstance(self.who, NoOne) and self.proposed_account_id is not None:
+        if isinstance(self.who, NoOne) and self.proposed_creator_id is not None:
             msg = "No account can own a credit to no one."
             raise ValidationError(msg)
         # A deleted account's post is still assumed to be its sender's, who is unknown.
@@ -233,7 +233,7 @@ class Credit:
     def to_json(self, *, include_id: bool = True) -> dict[str, JSONValue]:
         return {
             **({"credit_id": str(self.credit_id)} if include_id and self.credit_id is not None else {}),
-            **({"proposed_account_id": str(self.proposed_account_id)} if self.proposed_account_id else {}),
+            **({"proposed_creator_id": str(self.proposed_creator_id)} if self.proposed_creator_id else {}),
             "kind": self.kind.value,
             "name": self.name,
             "username": self.who.username if isinstance(self.who, ProviderIdentity) else None,
@@ -253,7 +253,7 @@ class Credit:
         return replace(
             self,
             who=replace(self.who, username=None, subject=None) if isinstance(self.who, ProviderIdentity) else self.who,
-            proposed_account_id=None,
+            proposed_creator_id=None,
             attribution=CreditAttribution.EXPLICIT
             if self.attribution is CreditAttribution.ASSUMED_SENDER
             else self.attribution,
@@ -269,7 +269,7 @@ class Credit:
         username = value.get("username")
         subject = value.get("subject")
         credit_id = value.get("credit_id")
-        proposed = value.get("proposed_account_id")
+        proposed = value.get("proposed_creator_id")
         display_role = value.get("display_role")
         if (
             not isinstance(name, str)
@@ -285,7 +285,7 @@ class Credit:
             return cls(
                 who=read_creditee(CreditKind(value.get("kind", "name")), name, username=username, subject=subject),
                 credit_id=UUID(credit_id) if credit_id is not None else None,
-                proposed_account_id=UUID(proposed) if proposed is not None else None,
+                proposed_creator_id=UUID(proposed) if proposed is not None else None,
                 role=CreditRole(value.get("role", "creator")),
                 display_role=display_role,
                 attribution=CreditAttribution(value.get("attribution", "explicit")),

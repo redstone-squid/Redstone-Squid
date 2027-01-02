@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.models import Account
+from squid.core.accounts.models import Account, Creator
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.application import BuildService
 from squid.core.builds.application.issues import ReviewBatch, ReviewPatch
@@ -26,6 +26,7 @@ from squid.core.permissions.application import PermissionService
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport
 from tests.support.build_edits import build_edit_session
+from tests.support.creator_credits import creator_of
 
 
 async def test_moderators_review_and_merge_without_losing_ownership_or_history(
@@ -67,10 +68,11 @@ async def test_moderators_review_and_merge_without_losing_ownership_or_history(
         )
         keep, duplicate, pending = builds
         builds += [unlimited, unknown]
+        alex, sam = await creator_of(session, owner.id), await creator_of(session, partner.id)
         for build in builds:
-            build.build_credits = [BuildCredit(position=0, name="Alex", account_id=owner.id, account_source="reviewed")]
+            build.build_credits = [BuildCredit(position=0, name="Alex", creator_id=alex.id, creator_source="reviewed")]
         duplicate.build_credits.append(
-            BuildCredit(position=1, name="Sam", account_id=partner.id, account_source="reviewed")
+            BuildCredit(position=1, name="Sam", creator_id=sam.id, creator_source="reviewed")
         )
         session.add_all(builds)
         await session.flush()
@@ -120,7 +122,10 @@ async def test_moderators_review_and_merge_without_losing_ownership_or_history(
         assert list(reasons) == [[{"code": "duplicate", "build_id": keep_id}]]
         for build_id in (keep_id, duplicate_id):
             owners = await session.scalars(
-                select(BuildCredit.account_id).where(BuildCredit.build_id == build_id).order_by(BuildCredit.position)
+                select(Creator.account_id)
+                .join(BuildCredit, BuildCredit.creator_id == Creator.id)
+                .where(BuildCredit.build_id == build_id)
+                .order_by(BuildCredit.position)
             )
             assert list(owners) == [owner_id, partner_id]
         history = (

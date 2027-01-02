@@ -19,7 +19,7 @@ from squid.core.accounts.domain import (
     ProfileLink,
     ProfileUpdate,
 )
-from squid.core.accounts.models import AccountProfile
+from squid.core.accounts.models import Creator
 from squid.core.errors import ValidationError
 from squid_i18n import md_tr
 from squid_ui.ext.discord import PressEvent, Request
@@ -33,7 +33,7 @@ def _link_count(count: int) -> ui.text.Text:
 class ProfileEditor(ui.Component[ComponentsV2Target, Request]):
     """Own a profile draft and its local history until save or cancel."""
 
-    profile: AccountProfile
+    profile: Creator
     _: KW_ONLY
     save: Callable[[ProfileUpdate], Awaitable[None]]
     close: Callable[[], None]

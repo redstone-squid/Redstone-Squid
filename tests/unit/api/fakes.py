@@ -22,7 +22,7 @@ from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain.profiles import PublicCreatorProfile
 from squid.core.accounts.errors import MinecraftAccountNotFoundError
 from squid.core.accounts.infrastructure.export import AccountExports
-from squid.core.accounts.models import AccountIdentity, AccountProfile, CreatorAlias
+from squid.core.accounts.models import AccountIdentity, Creator, CreatorAlias
 from squid.core.answer_cache import AnswerSharing
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.auth.application.web import WebSessionService
@@ -190,8 +190,8 @@ class MockAccountManager(AccountService):
         return None
 
     @override
-    async def get_profile(self, account_id: int) -> AccountProfile:
-        return AccountProfile.empty(account_id)
+    async def get_profile(self, account_id: int) -> Creator:
+        return Creator(account_id=account_id)
 
     @override
     async def list_identities(self) -> tuple[AccountIdentity, ...]:

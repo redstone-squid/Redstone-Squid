@@ -5,7 +5,7 @@ from typing import Protocol, override
 
 from squid.core.accounts.application.edits import UNLINK_EDIT, ProfileValues
 from squid.core.accounts.domain import ProfileUpdate
-from squid.core.accounts.models import AccountIdentity, AccountProfile
+from squid.core.accounts.models import AccountIdentity, Creator
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditOutcome, EditReceipt, EditResult, EditValues, Revision
 from tests.support.acting import ActorBound
@@ -14,7 +14,7 @@ from tests.support.acting import ActorBound
 class AccountStore(Protocol):
     """Where recorded edits land: the in-memory repository, or a test's own recorder."""
 
-    async def upsert_profile(self, account_id: int, update_request: ProfileUpdate) -> AccountProfile: ...
+    async def upsert_profile(self, account_id: int, update_request: ProfileUpdate) -> Creator: ...
     async def set_identity_visibility(
         self, account_id: int, identity_id: int, *, is_public: bool
     ) -> AccountIdentity: ...
@@ -45,7 +45,7 @@ class AccountEditRecorder(ActorBound, EditRunner):
                 )
                 await self.accounts.upsert_profile(account_id, update)
                 before = EditValues.of(
-                    ProfileValues.model_validate(AccountProfile.empty(account_id)).model_dump(mode="json")
+                    ProfileValues.model_validate(Creator(account_id=account_id)).model_dump(mode="json")
                 )
             case "accounts.visibility":
                 assert isinstance(values["identity_id"], int)

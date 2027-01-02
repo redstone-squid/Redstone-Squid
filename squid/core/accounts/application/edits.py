@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict
 from squid.core.accounts.application.ports import AccountRepository, AccountUnitOfWork
 from squid.core.accounts.domain import ProfileLink, ProfileUpdate
 from squid.core.accounts.errors import AccountIdentityNotFoundError
-from squid.core.accounts.models import Account, AccountProfile
+from squid.core.accounts.models import Account, Creator
 from squid.core.actors import Actor
 from squid.core.edits.application import EditUnitOfWork
 from squid.core.edits.domain import EditCommand, EditValues, PreparedEdit, Revision
@@ -40,7 +40,7 @@ class ProfileValues(BaseModel):
 
     @classmethod
     def patch(cls, update: ProfileUpdate) -> EditValues:
-        values = cls.model_validate(update.validated().apply(AccountProfile.empty(0))).model_dump(mode="json")
+        values = cls.model_validate(update.validated().apply(Creator(account_id=0))).model_dump(mode="json")
         return EditValues.of(
             {field.name: values[field.name] for field in fields(update) if getattr(update, field.name) is not UNSET}
         )
@@ -49,7 +49,7 @@ class ProfileValues(BaseModel):
 @dataclass(frozen=True, slots=True)
 class AccountEditorSnapshot:
     account: Account
-    profile: AccountProfile
+    profile: Creator
 
 
 class AccountEditRepository(AccountRepository, Protocol):

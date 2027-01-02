@@ -51,7 +51,7 @@ from tests.support.unit_of_work import transact
 _TABLES = [
     Base.metadata.tables["accounts"],
     Base.metadata.tables["account_identities"],
-    Base.metadata.tables["account_profiles"],
+    Base.metadata.tables["creators"],
     # Staff audience discovery reads persistent role assignments and patterns.
     Base.metadata.tables["permission_roles"],
     Base.metadata.tables["permission_role_patterns"],

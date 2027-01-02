@@ -206,8 +206,8 @@ export function nominatedCredits(changes: SubmissionChange[]) {
   return (Array.isArray(after) ? after : []).flatMap((credit: unknown) =>
     isRecord(credit) &&
     typeof credit.name === "string" &&
-    typeof credit.proposed_account_id === "string"
-      ? [{ name: credit.name, accountId: credit.proposed_account_id }]
+    typeof credit.proposed_creator_id === "string"
+      ? [{ name: credit.name, accountId: credit.proposed_creator_id }]
       : [],
   );
 }

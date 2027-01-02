@@ -89,7 +89,7 @@ class EditorAdditions:
                 if match.label.casefold() in credited:
                     continue
                 profile = UUID(match.value) if source == "creator_profiles" else None
-                credit = Credit(who=CreditedName(match.label), role=CreditRole.CREATOR, proposed_account_id=profile)
+                credit = Credit(who=CreditedName(match.label), role=CreditRole.CREATOR, proposed_creator_id=profile)
                 results.append((f"{match.label} ({field.label})", Addition(field.id, match.label, credit)))
         name = query.strip()
         if (

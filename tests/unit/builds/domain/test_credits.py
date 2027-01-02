@@ -106,4 +106,4 @@ def test_a_credit_to_no_one_round_trips_and_takes_in_deleted_discord_accounts() 
     assert Credit.from_json(unknown.to_json()) == unknown
     assert parse_credit_lines(format_credit(unknown)) == [unknown]
     with pytest.raises(ValidationError):
-        Credit(who=NoOne(CreditKind.COMMON), proposed_account_id=uuid4())
+        Credit(who=NoOne(CreditKind.COMMON), proposed_creator_id=uuid4())

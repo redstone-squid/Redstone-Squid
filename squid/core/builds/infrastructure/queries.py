@@ -25,8 +25,8 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager, joinedload, load_only
 
-from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
-from squid.core.accounts.models import Account, CreatorAlias
+from squid.core.accounts.infrastructure.attribution import attributed_credits, creator_public_ids
+from squid.core.accounts.models import Creator, CreatorAlias
 from squid.core.builds.application.durations import TICKS_PER_SECOND
 from squid.core.builds.application.queries import (
     COLLABORATORS_SHOWN,
@@ -943,7 +943,7 @@ class PostgresBuildQueries:
     ) -> tuple[CreatorCollaborator, ...]:
         """Rank the other people credited on `build_ids` by how many of those builds they share.
 
-        A person is their public account, else their provider ID, else their alias, so one
+        A person is their public page, else their provider ID, else their alias, so one
         person credited under several names counts once. Credits to no one are not people.
         Credits matching the listing's own account or name filter are the subject, not
         collaborators. Each person shows the name printed on their newest shared build.
@@ -951,11 +951,11 @@ class PostgresBuildQueries:
         if not build_ids:
             return ()
         # A retired public ID still filters the listing, but credits carry the current one.
-        public_ids = public_account_ids()
+        public_ids = creator_public_ids()
         subjects = set(
             await session.scalars(
-                select(Account.public_account_id)
-                .join(public_ids, public_ids.c.account_id == Account.id)
+                select(Creator.public_id)
+                .join(public_ids, public_ids.c.creator_id == Creator.id)
                 .where(public_ids.c.public_id.in_(filters.public_account_ids))
             )
         )
@@ -983,19 +983,13 @@ class PostgresBuildQueries:
     async def count_creators(self) -> int:
         """Count the distinct people credited as creators or designers on approved builds, as cards list them.
 
-        A credit counts as its public account when it has one, so one person credited
+        A credit counts as its public creator when it has one, so one person credited
         under several names or identities counts once. Other credits count by provider
         subject, then alias. Credits to no one are not counted.
         """
         public = attributed_credits()
-        account = (
-            select(func.min(public.c.account_id))
-            .where(public.c.build_id == BuildCredit.build_id, public.c.position == BuildCredit.position)
-            .correlate(BuildCredit)
-            .scalar_subquery()
-        )
         person = func.coalesce(
-            literal("account:") + account.cast(String),
+            literal("creator:") + public.c.creator_id.cast(String),
             BuildCredit.kind.cast(String) + ":" + BuildCredit.subject,
             "alias:" + BuildCredit.alias_id.cast(String),
         )
@@ -1003,6 +997,9 @@ class PostgresBuildQueries:
             select(func.count(func.distinct(person)))
             .select_from(BuildCredit)
             .join(Build, Build.id == BuildCredit.build_id)
+            .outerjoin(
+                public, (public.c.build_id == BuildCredit.build_id) & (public.c.position == BuildCredit.position)
+            )
             .where(
                 Build.submission_status == BuildStatus.APPROVED,
                 BuildCredit.role.in_((CreditRole.CREATOR, CreditRole.DESIGNER)),

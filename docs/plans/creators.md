@@ -4,7 +4,7 @@ A **creator** is a public person: a page, names, handles and credits. An **accou
 someone signs in, with its permissions and settings. Today they are one row, so we cannot show
 that a credited Discord user also runs a YouTube channel until they sign in and say so.
 
-Cleanup started, the split has not. Agreed on 2027-01-02: the split, and that staff can edit creators nobody has claimed
+The split is built on local master and not deployed. Part of its cleanup and the later steps remain. Agreed on 2027-01-02: the split, and that staff can edit creators nobody has claimed
 while everyone else suggests changes to them.
 
 ## Rules
@@ -147,10 +147,11 @@ it finds in a post, quoting the message as the source.
 
 Each step can ship alone.
 
-1. **Split the tables with no visible change.** Move profiles, links, credits, claims, collections and
-   redirects to creators. Rename `proposed_account_id` to `proposed_creator_id`. While rewriting this
-   code, do the cleanup below.
-2. **Staff editing.** Unclaimed creators, several handles, merge and undo, and creator pages for them.
+1. **Split the tables with no visible change.** Built. Creators replace profiles and redirects, and own
+   credits and collection entries. An account's creator shares its public ID. Links stay on the creator
+   and automatic credits still match `account_identities`, so handles can wait for step 2 and suggestions
+   for step 4. `merged_into_id` points straight at the survivor until step 2 makes merges undoable.
+2. **Staff editing.** Unclaimed creators, `creator_handles`, `canonical_id`, merge and undo, and creator pages for them.
 3. **Submission form.** Creator search and "Name on this build", then details and their review. Web
    first, then the bot.
 4. **Suggestions from everywhere else**, the People queue, and claiming through a linked ID.
@@ -160,12 +161,8 @@ Each step can ship alone.
 
 Step 1 rewrites all of this code anyway. Done so far: the Minecraft link prompt counts the builds it
 attributes, claim conflicts name the current owner, `/creator-aliases` is `/credited-names`, and the
-records class named `BuildCredit` is `EntrantBuilds`. The rest changes stored values or tables, so it
-goes in the same migration as the split.
-
-**One rule for ownership.** `build_credit_accounts()` in SQL and `attributed_credits()` in Python both
-decide who owns a credit, and some queries join both. Keep one SQL view that returns the
-creator and whether the public may know. Everything else filters it.
+records class named `BuildCredit` is `EntrantBuilds`. The SQL function `credit_creators` is the one rule
+for who owns a credit and whether the public may know. The rest below is still to do.
 
 **One list of platforms.** `IdentityProvider` says `java` where `CreditKind` says `minecraft_java`, so
 the translation is written out in three SQL functions and three Python modules. Use one `Platform`
@@ -178,8 +175,7 @@ The `creator_aliases` table and `CreatorAlias` follow the API's rename, and crea
 
 **Split `accounts`.** Its service has 818 lines and its repository 1,369, covering sign-in, profiles,
 claims, merges and verification codes. Creators, handles, suggestions and attribution become
-`squid/core/creators`. Builds use it directly, so `BUILD_CREDITS` no longer needs to be a
-hand-written copy of the table.
+`squid/core/creators`.
 
 **Fewer ways to say where a credit came from.** `attribution` has four values, but only
 `assumed_sender` changes behaviour. Nothing writes `confirmed`, and `legacy` is only set when
@@ -188,10 +184,8 @@ hand-written copy of the table.
 **Suggestions in one search.** Forms query `creators` and `creator_profiles` and join the results
 themselves. Return people and bare names from one source, with the second line described above.
 
-**Delete what no longer does anything.**
-
-- `account_source = 'conflict'`, which nothing writes.
-- The empty `selected_credits` path for old claims, after the migration fills in or closes them.
+**Delete what no longer does anything.** The empty `selected_credits` path for old claims, after a
+migration fills in or closes them.
 
 ## Migration
 
@@ -205,7 +199,8 @@ every credit.
   fails instead of finding the wrong person.
 - **Rewrite stored credit JSON.** Drafts, change operations, staged edits, proposals, reviews,
   inference runs and finalization payloads can hold `proposed_account_id`. `Credit.from_json` ignores
-  unknown keys, so a missed one silently loses the nomination. Make it reject the old key.
+  unknown keys, so a missed one silently loses the nomination. Finalization payloads also store their own
+  hash, which must be recomputed.
 - **Leave build history alone.** Old snapshots keep `account_id`, new ones have `creator_id`, and the
   redaction functions must read both. A missed case leaves a deleted person's name in history.
 - **Avoid a reindex.** Build documents index public IDs, which do not change. Backfilling credits must not

@@ -22,7 +22,7 @@ from squid.core.accounts.domain import (
     IdentityRefresh,
     PrivacyNoticeReceipt,
 )
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
+from squid.core.accounts.models import Account, AccountIdentity, Creator
 from squid.core.errors import AuthenticationError
 from tests.support.accounts import InMemoryAccountService
 
@@ -49,13 +49,13 @@ class AccountRecorder(InMemoryAccountService):
         self,
         *,
         account: Account | None = None,
-        profile: AccountProfile | None = None,
+        profile: Creator | None = None,
         refresh: IdentityRefresh | None = None,
     ) -> None:
         super().__init__(actor=_caller().to_actor())
         self.account = account or _account()
         self.repository.accounts[1] = self.account
-        self.repository.profiles[1] = profile or AccountProfile.empty(1)
+        self.repository.profiles[1] = profile or Creator(account_id=1)
         self.refresh = refresh
         self.consent_grants: list[int] = []
         self.refreshes: list[tuple[int, UUID | None]] = []
@@ -75,7 +75,7 @@ class AccountRecorder(InMemoryAccountService):
 def _accounts(
     *,
     account: Account | None = None,
-    profile: AccountProfile | None = None,
+    profile: Creator | None = None,
     refresh: IdentityRefresh | None = None,
 ) -> AccountRecorder:
     return AccountRecorder(account=account, profile=profile, refresh=refresh)

@@ -11,10 +11,10 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir EXTENSIONS/pg_trgm.sql
 \ir EXTENSIONS/unaccent.sql
 \ir EXTENSIONS/vector.sql
+\ir public/FUNCTIONS/account_creator_ids.sql
 \ir public/TRIGGER_FUNCTIONS/advance_record_input_generation.sql
 \ir public/FUNCTIONS/backfill_build_compatibility.sql
 \ir public/FUNCTIONS/begin_build_edit.sql
-\ir public/FUNCTIONS/build_credit_accounts.sql
 \ir public/FUNCTIONS/build_history_credit_names_account.sql
 \ir public/FUNCTIONS/build_history_snapshot_v1.sql
 \ir public/TRIGGER_FUNCTIONS/bump_collection_membership_revision.sql
@@ -23,6 +23,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TRIGGER_FUNCTIONS/capture_build_edit_trigger.sql
 \ir public/TRIGGER_FUNCTIONS/check_permission_role_include_cycle.sql
 \ir public/FUNCTIONS/close_build_edit.sql
+\ir public/FUNCTIONS/credit_creators.sql
 \ir public/TRIGGER_FUNCTIONS/delete_vote_session_after_build_vote_session_delete.sql
 \ir public/TRIGGER_FUNCTIONS/emit_domain_event.sql
 \ir public/TRIGGER_FUNCTIONS/enforce_build_category_subtype.sql
@@ -63,7 +64,6 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/account_identities.sql
 \ir public/SEQUENCES/account_identities_id_seq.sql
 \ir public/TABLES/account_merge_tickets.sql
-\ir public/TABLES/account_profiles.sql
 \ir public/TABLES/accounts.sql
 \ir public/SEQUENCES/accounts_id_seq.sql
 \ir public/TABLES/alembic_migration_history.sql
@@ -123,6 +123,8 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/creator_alias_claims_id_seq.sql
 \ir public/TABLES/creator_aliases.sql
 \ir public/SEQUENCES/creator_aliases_id_seq.sql
+\ir public/TABLES/creators.sql
+\ir public/SEQUENCES/creators_id_seq.sql
 \ir public/TABLES/discord_locale_preferences.sql
 \ir public/TABLES/discord_post_sends.sql
 \ir public/SEQUENCES/discord_post_sends_id_seq.sql
@@ -190,7 +192,6 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/poll_schedules.sql
 \ir public/SEQUENCES/poll_schedules_id_seq.sql
 \ir public/TABLES/profile_clear_audit.sql
-\ir public/TABLES/public_account_redirects.sql
 \ir public/TABLES/record_categories.sql
 \ir public/SEQUENCES/record_categories_id_seq.sql
 \ir public/TABLES/record_category_memberships.sql

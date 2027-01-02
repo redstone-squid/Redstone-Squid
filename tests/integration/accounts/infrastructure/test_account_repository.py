@@ -28,7 +28,7 @@ from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
 from squid.core.builds.models import BuildCredit
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.build_edits import transact_build_edit as transact
-from tests.support.creator_credits import publish_credits
+from tests.support.creator_credits import creator_of, publish_credits
 from tests.support.database import TEST_WORKER
 
 CONSENT = PrivacyNoticeReceipt(PRIVACY_NOTICE_VERSION, Instant.from_utc(2026, 8, 4))
@@ -169,5 +169,5 @@ async def test_claim_request_and_approval_credits_the_claimant(
     async with async_session_factory() as session:
         credit = await session.scalar(select(BuildCredit).where(BuildCredit.alias_id == alias_id))
         assert credit is not None
-        assert credit.account_id == account.id
-        assert credit.account_source == "reviewed"
+        assert credit.creator_id == (await creator_of(session, account.id)).id
+        assert credit.creator_source == "reviewed"

@@ -14,7 +14,7 @@ from squid.core.accounts.domain.profiles import CreatorViewer
 from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.infrastructure.attribution import attributed_credits
 from squid.core.accounts.infrastructure.names import account_names
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
+from squid.core.accounts.models import Account, AccountIdentity, Creator
 from squid.core.auth.application.viewer import SessionCounts, SessionUser, ViewerBallot
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history_models import BuildHistorySnapshot
@@ -296,10 +296,10 @@ class PostgresViewerRepository:
             )
             .select_from(Account)
             .join(draft_counts, true())
-            .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
+            .outerjoin(Creator, Creator.account_id == Account.id)
             .outerjoin(
                 AccountIdentity,
-                (AccountIdentity.id == func.coalesce(AccountProfile.avatar_identity_id, discord_identity))
+                (AccountIdentity.id == func.coalesce(Creator.avatar_identity_id, discord_identity))
                 & (AccountIdentity.account_id == Account.id),
             )
             .where(Account.id == account_id)

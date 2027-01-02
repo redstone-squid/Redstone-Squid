@@ -8,8 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.domain.models import IdentityDetails
 from squid.core.accounts.domain.profiles import CreditedAlias, account_name
-from squid.core.accounts.infrastructure.attribution import attributed_credits
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
+from squid.core.accounts.infrastructure.attribution import attributed_credits, credit_creators
+from squid.core.accounts.models import Account, AccountIdentity, Creator
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history import HistoryActor
 from squid.core.builds.models import Build
@@ -27,18 +27,18 @@ async def account_names(
     if not account_ids:
         return {}
     accounts = (
-        select(Account.id, AccountProfile.display_name)
-        .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
+        select(Account.id, Creator.display_name)
+        .join(Creator, Creator.account_id == Account.id)
         .where(Account.id.in_(account_ids), Account.deleted_at.is_(None))
     )
     if not private:
-        accounts = accounts.where(AccountProfile.hidden.is_not(True))
+        accounts = accounts.where(~Creator.hidden)
     display_names: dict[int, str | None] = {account_id: name for account_id, name in await session.execute(accounts)}
     unnamed = [account_id for account_id, name in display_names.items() if not name]
     aliases: defaultdict[int, list[CreditedAlias]] = defaultdict(list)
     identities: defaultdict[int, list[IdentityDetails]] = defaultdict(list)
     if unnamed:
-        credits = attributed_credits(private=private)
+        credits = credit_creators() if private else attributed_credits()
         rows = await session.execute(
             select(credits.c.account_id, credits.c.name, func.count(func.distinct(credits.c.build_id)))
             .join(Build, Build.id == credits.c.build_id)

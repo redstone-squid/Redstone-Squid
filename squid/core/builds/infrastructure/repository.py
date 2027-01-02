@@ -24,7 +24,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from whenever import Instant
 
 from squid.core.accounts.domain import fold_creator_name
-from squid.core.accounts.models import Account, AccountProfile, CreatorAlias
+from squid.core.accounts.models import Account, Creator, CreatorAlias
 from squid.core.builds.application.queries import (
     BuildAccess,
 )
@@ -391,25 +391,25 @@ class PostgresBuildRepository:
             )
         return build.submitter_account_id
 
-    async def nominated_accounts(self, credits: Iterable[Credit]) -> dict[uuid.UUID, int]:
-        """Map the public IDs of the accounts `credits` nominate to account IDs.
+    async def nominated_creators(self, credits: Iterable[Credit]) -> dict[uuid.UUID, int]:
+        """Map the public IDs of the creators `credits` nominate to creator IDs.
 
         Raises:
-            InvalidBuildError: If a nominated account does not exist or hides its profile.
+            InvalidBuildError: If a nominated creator does not exist, was merged or hides their page.
         """
-        proposed = {credit.proposed_account_id for credit in credits if credit.proposed_account_id is not None}
+        proposed = {credit.proposed_creator_id for credit in credits if credit.proposed_creator_id is not None}
         if not proposed:
             return {}
         rows = await self._active_session().execute(
-            select(Account.public_account_id, Account.id)
-            .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
-            .where(Account.public_account_id.in_(proposed), AccountProfile.hidden.is_not(True))
+            select(Creator.public_id, Creator.id).where(
+                Creator.public_id.in_(proposed), Creator.merged_into_id.is_(None), ~Creator.hidden
+            )
         )
-        accounts = {public_id: account_id for public_id, account_id in rows}
-        if accounts.keys() != proposed:
+        creators = {public_id: creator_id for public_id, creator_id in rows}
+        if creators.keys() != proposed:
             msg = "A nominated profile is unavailable."
             raise InvalidBuildError(msg)
-        return accounts
+        return creators
 
     async def _setup_relationships(
         self, build: Build, session: AsyncSession, sql_build: Build, previous_credits: Sequence[BuildCredit] = ()
@@ -417,7 +417,7 @@ class PostgresBuildRepository:
         """Rebuild creator, version, and tag relationships from the prepared build."""
         sql_build.build_versions = []
         aliases = await self._get_or_create_aliases(session, build.credits)
-        accounts = await self.nominated_accounts(build.credits)
+        creators = await self.nominated_creators(build.credits)
         by_id = {row.id: row for row in previous_credits}
         by_value: dict[Credit, list[BuildCredit]] = defaultdict(list)
         reserved = {credit.credit_id for credit in build.credits if credit.credit_id is not None}
@@ -428,7 +428,7 @@ class PostgresBuildRepository:
         rows = []
         for position, credit in enumerate(build.credits):
             if credit.credit_id is None:
-                matches = by_value[replace(credit, proposed_account_id=None)]
+                matches = by_value[replace(credit, proposed_creator_id=None)]
                 row = matches.pop() if matches else BuildCredit(position=position, name=credit.name)
             else:
                 existing = by_id.pop(credit.credit_id, None)
@@ -449,11 +449,11 @@ class PostgresBuildRepository:
             row.attribution = credit.attribution
             row.source_message_id = credit.source_message_id
             row.alias_id = None if isinstance(credit.who, NoOne) else aliases[fold_creator_name(credit.name)]
-            row.proposed_account_id = accounts[credit.proposed_account_id] if credit.proposed_account_id else None
-            if build.submission_status is BuildStatus.APPROVED and row.proposed_account_id is not None:
+            row.proposed_creator_id = creators[credit.proposed_creator_id] if credit.proposed_creator_id else None
+            if build.submission_status is BuildStatus.APPROVED and row.proposed_creator_id is not None:
                 # Only staff or an approved proposal can change a published build's credits.
-                row.account_id, row.account_source = row.proposed_account_id, "reviewed"
-                row.proposed_account_id = None
+                row.creator_id, row.creator_source = row.proposed_creator_id, "reviewed"
+                row.proposed_creator_id = None
             rows.append(row)
         sql_build.build_credits = rows
 
@@ -708,8 +708,8 @@ class PostgresBuildRepository:
                 build.tags.append(TagAssignment(definition, created_by_account_id=build.submitter_account_id))
             await session.execute(
                 update(BuildCredit)
-                .where(BuildCredit.build_id == build.id, BuildCredit.proposed_account_id.is_not(None))
-                .values(account_id=BuildCredit.proposed_account_id, account_source="reviewed", proposed_account_id=None)
+                .where(BuildCredit.build_id == build.id, BuildCredit.proposed_creator_id.is_not(None))
+                .values(creator_id=BuildCredit.proposed_creator_id, creator_source="reviewed", proposed_creator_id=None)
             )
         for name, value in zip(("submission_status", "revision", "edited_time"), updated, strict=True):
             set_committed_value(build, name, value)

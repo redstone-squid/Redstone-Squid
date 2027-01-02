@@ -16,6 +16,7 @@ from squid.core.versions.infrastructure.catalogue import ReleaseSnapshot
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.creator_credits import creator_of
 from tests.support.database import TEST_WORKER, record_queries
 from tests.support.releases import declared
 
@@ -118,9 +119,8 @@ async def test_private_provider_identity_does_not_reveal_credit_ownership_on_a_p
     )
     await transact(repository, lambda uow: uow.builds.save(build), commit=True)
     async with migrated_session_factory() as session:
-        account = await session.get(Account, account_id)
-        assert account is not None
-        public_id = account.public_account_id
+        public_id = (await creator_of(session, account_id)).public_id
+        await session.commit()
     profile = await transact(repository, lambda uow: uow.accounts.get_creator_profile_record(public_id))
     assert profile is not None
     assert [alias.name for alias in profile.aliases] == ["Private Discord name"]

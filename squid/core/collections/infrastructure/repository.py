@@ -7,13 +7,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.domain.profiles import avatar_url_for
-from squid.core.accounts.infrastructure.attribution import public_account_ids
+from squid.core.accounts.infrastructure.attribution import creator_public_ids
 from squid.core.accounts.infrastructure.names import account_names
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
+from squid.core.accounts.models import Account, AccountIdentity, Creator
 from squid.core.builds.application.queries import BuildQueries, PublicBuildSummary
 from squid.core.builds.domain.models import BuildStatus
 from squid.core.builds.models import Build
@@ -47,29 +47,36 @@ from squid.core.tags.domain.models import TagModerationStatus
 from squid.core.tags.models import TagDefinition
 
 
-async def public_people(session: AsyncSession, account_ids: set[int]) -> dict[int, CollectionPerson]:
-    if not account_ids:
-        return {}
-    names = await account_names(session, account_ids)
-    rows = await session.execute(
-        select(Account, AccountIdentity)
-        .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
-        .outerjoin(
-            AccountIdentity,
-            and_(
-                AccountIdentity.id == AccountProfile.avatar_identity_id,
-                AccountIdentity.account_id == Account.id,
-                AccountIdentity.is_public,
+async def public_people(
+    session: AsyncSession, condition: ColumnElement[bool]
+) -> list[tuple[Creator, CollectionPerson]]:
+    """The visible creators matching `condition`, each with their card."""
+    rows = (
+        await session.execute(
+            select(Creator, AccountIdentity)
+            .outerjoin(
+                AccountIdentity,
+                and_(
+                    AccountIdentity.id == Creator.avatar_identity_id,
+                    AccountIdentity.account_id == Creator.account_id,
+                    AccountIdentity.is_public,
+                ),
+            )
+            .where(condition, ~Creator.hidden)
+        )
+    ).all()
+    names = await account_names(session, {creator.account_id for creator, _ in rows if creator.account_id is not None})
+    return [
+        (
+            creator,
+            CollectionPerson(
+                creator.public_id,
+                names.get(creator.account_id) if creator.account_id is not None else creator.display_name,
+                avatar_url_for(identity) if identity else None,
             ),
         )
-        .where(Account.id.in_(account_ids), Account.deleted_at.is_(None), AccountProfile.hidden.is_not(True))
-    )
-    return {
-        account.id: CollectionPerson(
-            account.public_account_id, names.get(account.id), avatar_url_for(identity) if identity else None
-        )
-        for account, identity in rows
-    }
+        for creator, identity in rows
+    ]
 
 
 class PostgresCollectionRepository:
@@ -111,15 +118,13 @@ class PostgresCollectionRepository:
     ) -> Page[CollectionSummary]:
         statement = select(Collection)
         if isinstance(owner, UUID):
-            ids = public_account_ids()
+            ids = creator_public_ids()
             statement = (
-                statement.join(Account, Account.id == Collection.owner_account_id)
-                .join(ids, ids.c.account_id == Account.id)
-                .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
+                statement.join(Creator, Creator.account_id == Collection.owner_account_id)
+                .join(ids, ids.c.creator_id == Creator.id)
                 .where(
                     ids.c.public_id == owner,
-                    Account.deleted_at.is_(None),
-                    AccountProfile.hidden.is_not(True),
+                    ~Creator.hidden,
                     Collection.visibility == CollectionVisibility.PUBLIC,
                 )
             )
@@ -138,7 +143,10 @@ class PostgresCollectionRepository:
             return []
         session = self._active_session()
         owner_ids = {row.owner_account_id for row in rows}
-        people = await public_people(session, owner_ids)
+        people = {
+            creator.account_id: person
+            for creator, person in await public_people(session, Creator.account_id.in_(owner_ids))
+        }
         e = CollectionEntry
         available_build = (
             select(Build.id).where(Build.id == e.build_id, Build.submission_status == BuildStatus.APPROVED).exists()
@@ -153,12 +161,7 @@ class PostgresCollectionRepository:
             .exists()
         )
         available_record = select(RecordTitle.id).where(RecordTitle.record_id == e.record_id).exists()
-        available_creator = (
-            select(Account.id)
-            .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
-            .where(Account.id == e.creator_id, Account.deleted_at.is_(None), AccountProfile.hidden.is_not(True))
-            .exists()
-        )
+        available_creator = select(Creator.id).where(Creator.id == e.creator_id, ~Creator.hidden).exists()
         visible = or_(available_build, available_tag, available_record, available_creator)
         ids = [row.id for row in rows]
         owned = [row.id for row in rows if row.owner_account_id == viewer]
@@ -175,8 +178,8 @@ class PostgresCollectionRepository:
         if target is not None:
             predicate = getattr(e, f"{target.kind}_id") == target.id
             if isinstance(target, CreatorTarget):
-                public_ids = public_account_ids()
-                predicate = e.creator_id.in_(select(public_ids.c.account_id).where(public_ids.c.public_id == target.id))
+                public_ids = creator_public_ids()
+                predicate = e.creator_id.in_(select(public_ids.c.creator_id).where(public_ids.c.public_id == target.id))
             for collection_id, entry_id in await session.execute(
                 select(e.collection_id, e.id).where(e.collection_id.in_(ids), predicate).order_by(e.position)
             ):
@@ -227,13 +230,13 @@ class PostgresCollectionRepository:
         entries = await self.entries(row.id)
         items = tuple(item for item in await self.resolve(entries) if owned or item.target is not None)
         builds = [item.card for item in items if isinstance(item.card, PublicBuildSummary)]
-        people = await public_people(session, {row.owner_account_id})
+        owner = await public_people(session, Creator.account_id == row.owner_account_id)
         return CollectionDetail(
             row.id,
             row.title,
             row.visibility,
             row.revision,
-            people.get(row.owner_account_id),
+            owner[0][1] if owner else None,
             row.description,
             row.updated_at.to_stdlib(),
             len(items),
@@ -330,7 +333,8 @@ class PostgresCollectionRepository:
             if tag_ids
             else {}
         )
-        people = await public_people(session, {row.creator_id for row in entries if row.creator_id is not None})
+        creator_ids = {row.creator_id for row in entries if row.creator_id is not None}
+        people = {creator.id: person for creator, person in await public_people(session, Creator.id.in_(creator_ids))}
         items = []
         for row in entries:
             target: CollectionTarget | None = None
@@ -356,9 +360,9 @@ class PostgresCollectionRepository:
         entry = CollectionEntry(collection_id=collection_id, position=position, note=note)
         match target:
             case CreatorTarget():
-                ids = public_account_ids()
+                ids = creator_public_ids()
                 entry.creator_id = await self._active_session().scalar(
-                    select(ids.c.account_id).where(ids.c.public_id == target.id)
+                    select(ids.c.creator_id).where(ids.c.public_id == target.id)
                 )
             case CatalogueTarget(kind="build"):
                 entry.build_id = target.id

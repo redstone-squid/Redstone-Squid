@@ -39,7 +39,7 @@ the account. The archive has a 16 MiB limit.
 
 ## What happens to each reference
 
-- **Erased.** Profile, identities, the language saved for their Discord IDs, sessions, CLI devices, API keys they own,
+- **Erased.** Their creator page and its place in others' collections, identities, the language saved for their Discord IDs, sessions, CLI devices, API keys they own,
   Minecraft server installations and grants, notification state, catalogue
   preferences, build favourites, saved filters, unsaved build edits, scheduled polls, time zone, alias claims, permissions granted to them, editor seats on
   others' drafts, and their unsubmitted drafts, even shared ones.
